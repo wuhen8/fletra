@@ -26,6 +26,8 @@ import (
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/text/encoding/simplifiedchinese"
+
+	"github.com/wuhen8/fletra/internal/textenc"
 )
 
 type testSSH struct {
@@ -881,7 +883,7 @@ func TestSFTPEditPreservesGB18030(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if doc.Text != string(original) || doc.Encoding != textEncodingGB18030 {
+	if doc.Text != string(original) || doc.Encoding != textenc.TextEncodingGB18030 {
 		t.Fatalf("decoded document = %+v", doc)
 	}
 	if _, err := files.SaveTextRevisionEncoded(context.Background(), host.ID, "gbk.conf", "中文配置\nkey=新值\n", doc.Encoding, doc.Revision); err != nil {

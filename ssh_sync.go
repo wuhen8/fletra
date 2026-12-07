@@ -9,10 +9,6 @@ import (
 	"github.com/wuhen8/fletra/internal/sshconfig"
 )
 
-func init() {
-	sshconfig.SetTranslator(func(source string) string { return L(source) })
-}
-
 func localSSHUser() string {
 	return sshconfig.LocalSSHUser()
 }

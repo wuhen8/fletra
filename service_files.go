@@ -18,6 +18,8 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/pkg/sftp"
+
+	"github.com/wuhen8/fletra/internal/textenc"
 )
 
 // Files is the service for browsing and transferring files over SFTP.
@@ -290,7 +292,7 @@ func (f *Files) ReadText(ctx context.Context, hostID, remotePath string) (FileDo
 	if int64(len(data)) > maxEditableFileSize {
 		return FileDocument{}, errors.New(L("文件超过编辑上限 32 MB，请下载后编辑"))
 	}
-	text, encoding, decodeErr := decodeEditableText(data)
+	text, encoding, decodeErr := textenc.DecodeEditableText(data)
 	if decodeErr != nil {
 		return FileDocument{}, decodeErr
 	}
@@ -347,7 +349,7 @@ func (f *Files) SaveText(ctx context.Context, hostID, remotePath, text string) e
 // save is refused if another program changed it after the editor loaded it.
 // It returns the revision of the bytes now on disk.
 func (f *Files) SaveTextRevision(ctx context.Context, hostID, remotePath, text, expectedRevision string) (string, error) {
-	return f.SaveTextRevisionEncoded(ctx, hostID, remotePath, text, textEncodingUTF8, expectedRevision)
+	return f.SaveTextRevisionEncoded(ctx, hostID, remotePath, text, textenc.TextEncodingUTF8, expectedRevision)
 }
 
 // SaveTextRevisionEncoded preserves the encoding detected when the file was
@@ -358,7 +360,7 @@ func (f *Files) SaveTextRevisionEncoded(ctx context.Context, hostID, remotePath,
 	if f.isFTPHost(hostID) {
 		return ftpWriteTextRevisionEncoded(ctx, f, hostID, remotePath, text, encoding, expectedRevision)
 	}
-	encoded, err := encodeEditableText(text, encoding)
+	encoded, err := textenc.EncodeEditableText(text, encoding)
 	if err != nil {
 		return "", err
 	}

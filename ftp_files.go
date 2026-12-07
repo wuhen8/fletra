@@ -18,6 +18,8 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/jlaffaye/ftp"
+
+	"github.com/wuhen8/fletra/internal/textenc"
 )
 
 func (f *Files) isFTPHost(hostID string) bool {
@@ -300,7 +302,7 @@ func ftpReadText(ctx context.Context, f *Files, hostID, remotePath string) (File
 	if int64(len(data)) > maxEditableFileSize {
 		return FileDocument{}, errors.New(L("文件超过编辑上限 32 MB，请下载后编辑"))
 	}
-	text, encoding, decodeErr := decodeEditableText(data)
+	text, encoding, decodeErr := textenc.DecodeEditableText(data)
 	if decodeErr != nil {
 		return FileDocument{}, decodeErr
 	}
@@ -313,11 +315,11 @@ func ftpWriteText(ctx context.Context, f *Files, hostID, remotePath, text string
 }
 
 func ftpWriteTextRevision(ctx context.Context, f *Files, hostID, remotePath, text, expectedRevision string) (string, error) {
-	return ftpWriteTextRevisionEncoded(ctx, f, hostID, remotePath, text, textEncodingUTF8, expectedRevision)
+	return ftpWriteTextRevisionEncoded(ctx, f, hostID, remotePath, text, textenc.TextEncodingUTF8, expectedRevision)
 }
 
 func ftpWriteTextRevisionEncoded(ctx context.Context, f *Files, hostID, remotePath, text, encoding, expectedRevision string) (string, error) {
-	encoded, err := encodeEditableText(text, encoding)
+	encoded, err := textenc.EncodeEditableText(text, encoding)
 	if err != nil {
 		return "", err
 	}
