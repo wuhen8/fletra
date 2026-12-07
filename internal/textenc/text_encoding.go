@@ -9,6 +9,8 @@ import (
 
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/unicode"
+
+	"github.com/wuhen8/fletra/internal/i18n"
 )
 
 // Text files on older Unix and Windows servers are not always UTF-8. The
@@ -28,17 +30,6 @@ const (
 	TextEncodingGB18030 = textEncodingGB18030
 )
 
-var translate = func(source string) string {
-	return source
-}
-
-// SetTranslator installs the application localizer for editor diagnostics.
-func SetTranslator(fn func(string) string) {
-	if fn != nil {
-		translate = fn
-	}
-}
-
 func DecodeEditableText(data []byte) (string, string, error) {
 	return decodeEditableText(data)
 }
@@ -48,7 +39,7 @@ func EncodeEditableText(text, encoding string) ([]byte, error) {
 }
 
 func unsupportedTextEncodingError() error {
-	return errors.New(translate("无法识别文本编码（支持 UTF-8、UTF-16、GB18030）"))
+	return errors.New(i18n.L("无法识别文本编码（支持 UTF-8、UTF-16、GB18030）"))
 }
 
 func decodeEditableText(data []byte) (string, string, error) {
@@ -74,7 +65,7 @@ func decodeEditableText(data []byte) (string, string, error) {
 		return text, textEncodingUTF16BE, nil
 	}
 	if bytes.IndexByte(data, 0) >= 0 {
-		return "", "", errors.New(translate("这是二进制文件，内置编辑器只支持文本"))
+		return "", "", errors.New(i18n.L("这是二进制文件，内置编辑器只支持文本"))
 	}
 	if utf8.Valid(data) {
 		return string(data), textEncodingUTF8, nil
@@ -103,23 +94,23 @@ func encodeEditableText(text, encoding string) ([]byte, error) {
 	case textEncodingUTF16LE:
 		body, err := unicode.UTF16(unicode.LittleEndian, unicode.IgnoreBOM).NewEncoder().Bytes([]byte(text))
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", translate("转换为 UTF-16LE 失败"), err)
+			return nil, fmt.Errorf("%s: %w", i18n.L("转换为 UTF-16LE 失败"), err)
 		}
 		return append([]byte{0xFF, 0xFE}, body...), nil
 	case textEncodingUTF16BE:
 		body, err := unicode.UTF16(unicode.BigEndian, unicode.IgnoreBOM).NewEncoder().Bytes([]byte(text))
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", translate("转换为 UTF-16BE 失败"), err)
+			return nil, fmt.Errorf("%s: %w", i18n.L("转换为 UTF-16BE 失败"), err)
 		}
 		return append([]byte{0xFE, 0xFF}, body...), nil
 	case textEncodingGB18030:
 		body, err := simplifiedchinese.GB18030.NewEncoder().Bytes([]byte(text))
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", translate("转换为 GB18030 失败"), err)
+			return nil, fmt.Errorf("%s: %w", i18n.L("转换为 GB18030 失败"), err)
 		}
 		return body, nil
 	default:
-		return nil, errors.New(translate("未知文本编码：") + strings.TrimSpace(encoding))
+		return nil, errors.New(i18n.L("未知文本编码：") + strings.TrimSpace(encoding))
 	}
 }
 

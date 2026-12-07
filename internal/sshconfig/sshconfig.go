@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/wuhen8/fletra/internal/i18n"
 )
 
 // SSHConfigHost is one concrete Host entry from ssh_config, after applying
@@ -59,7 +61,7 @@ func ParseSSHConfig(path string) (SSHConfigImport, error) {
 		abs = expanded
 	}
 	if _, err := os.Stat(abs); err != nil {
-		return SSHConfigImport{}, fmt.Errorf("%s: %w", translate("读取 SSH 配置失败"), err)
+		return SSHConfigImport{}, fmt.Errorf("%s: %w", i18n.L("读取 SSH 配置失败"), err)
 	}
 	var blocks []*sshConfigBlock
 	var warnings []string
@@ -90,7 +92,7 @@ func ParseSSHConfig(path string) (SSHConfigImport, error) {
 					if n, err := strconv.Atoi(val); err == nil && n > 0 && n <= 65535 {
 						hc.Port = n
 					} else {
-						hc.Warnings = append(hc.Warnings, translate("端口无效，已使用 22：")+val)
+						hc.Warnings = append(hc.Warnings, i18n.L("端口无效，已使用 22：")+val)
 					}
 				case "identityfile":
 					hc.IdentityFile = expandSSHPath(val, hc.Alias, hc.User)
@@ -111,13 +113,13 @@ func ParseSSHConfig(path string) (SSHConfigImport, error) {
 						hc.KeepAliveInterval = seconds
 						hc.KeepAliveDisabled = seconds == 0
 					} else {
-						hc.Warnings = append(hc.Warnings, translate("ServerAliveInterval 无效，已忽略：")+val)
+						hc.Warnings = append(hc.Warnings, i18n.L("ServerAliveInterval 无效，已忽略：")+val)
 					}
 				case "serveralivecountmax":
 					if count, err := strconv.Atoi(strings.TrimSpace(val)); err == nil && count >= 0 {
 						hc.KeepAliveCountMax = count
 					} else {
-						hc.Warnings = append(hc.Warnings, translate("ServerAliveCountMax 无效，已忽略：")+val)
+						hc.Warnings = append(hc.Warnings, i18n.L("ServerAliveCountMax 无效，已忽略：")+val)
 					}
 				}
 			}
@@ -139,21 +141,21 @@ func ParseSSHConfig(path string) (SSHConfigImport, error) {
 		}
 		if hc.IdentityFile != "" {
 			if _, err := os.Stat(hc.IdentityFile); err != nil {
-				hc.Warnings = append(hc.Warnings, translate("私钥文件不存在：")+hc.IdentityFile)
+				hc.Warnings = append(hc.Warnings, i18n.L("私钥文件不存在：")+hc.IdentityFile)
 			}
 		}
 		if hc.CertificateFile != "" {
 			if _, err := os.Stat(hc.CertificateFile); err != nil {
-				hc.Warnings = append(hc.Warnings, translate("证书文件不存在：")+hc.CertificateFile)
+				hc.Warnings = append(hc.Warnings, i18n.L("证书文件不存在：")+hc.CertificateFile)
 			}
 		}
 		if hc.ProxyCommand != "" {
-			hc.Warnings = append(hc.Warnings, translate("ProxyCommand 暂不支持，导入后将是直连"))
+			hc.Warnings = append(hc.Warnings, i18n.L("ProxyCommand 暂不支持，导入后将是直连"))
 		}
 		hosts = append(hosts, hc)
 	}
 	if len(hosts) == 0 {
-		warnings = append(warnings, translate("没有找到可导入的具体 Host；Host *、通配符块不会作为主机导入"))
+		warnings = append(warnings, i18n.L("没有找到可导入的具体 Host；Host *、通配符块不会作为主机导入"))
 	}
 	return SSHConfigImport{Path: abs, Hosts: hosts, Warnings: warnings}, nil
 }
@@ -196,12 +198,12 @@ func readSSHConfig(filename string, seen map[string]bool, blocks *[]*sshConfigBl
 			current = &sshConfigBlock{patterns: patterns, values: map[string]string{}, source: abs, line: lineNo}
 			*blocks = append(*blocks, current)
 		case "match":
-			*warnings = append(*warnings, fmt.Sprintf(translate("%s:%d 的 Match 条件未导入"), abs, lineNo))
+			*warnings = append(*warnings, fmt.Sprintf(i18n.L("%s:%d 的 Match 条件未导入"), abs, lineNo))
 			current = nil
 			skipping = true
 		case "include":
 			if current != nil {
-				*warnings = append(*warnings, fmt.Sprintf(translate("%s:%d 在 Host 块内 Include，已按顶层配置读取"), abs, lineNo))
+				*warnings = append(*warnings, fmt.Sprintf(i18n.L("%s:%d 在 Host 块内 Include，已按顶层配置读取"), abs, lineNo))
 			}
 			dir := filepath.Dir(abs)
 			for _, pattern := range splitSSHFields(val) {
@@ -213,7 +215,7 @@ func readSSHConfig(filename string, seen map[string]bool, blocks *[]*sshConfigBl
 				sort.Strings(matches)
 				for _, m := range matches {
 					if err := readSSHConfig(m, seen, blocks, warnings); err != nil {
-						*warnings = append(*warnings, fmt.Sprintf(translate("Include %s 读取失败：%v"), m, err))
+						*warnings = append(*warnings, fmt.Sprintf(i18n.L("Include %s 读取失败：%v"), m, err))
 					}
 				}
 			}
@@ -392,21 +394,6 @@ func parseSSHSeconds(value string) (int, bool) {
 		return 0, false
 	}
 	return seconds, true
-}
-
-// translate is installed by the application so parser diagnostics follow the
-// selected interface language. Package tests and standalone callers fall back
-// to the Chinese source strings.
-var translate = func(source string) string {
-	return source
-}
-
-// SetTranslator installs the application localizer. It should be called once
-// during startup, before parsing any ssh_config file.
-func SetTranslator(fn func(string) string) {
-	if fn != nil {
-		translate = fn
-	}
 }
 
 func expandHome(p string) string {
