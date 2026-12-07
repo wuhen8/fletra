@@ -17,7 +17,7 @@ jobs:
   test:
     name: test / vet
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -28,11 +28,17 @@ jobs:
         run: go vet ./...
       - name: go test
         run: go test ./...
+      - name: agent go vet
+        working-directory: agent
+        run: go vet ./...
+      - name: agent go test
+        working-directory: agent
+        run: go test ./...
 
   race:
     name: race
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -46,17 +52,22 @@ jobs:
     name: build ${{ matrix.platform }}
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: darwin/arm64
-            artifact: myssh-darwin-arm64
+            artifact: fletra-darwin-arm64
+            path: build/darwin-arm64/*.zip
           - platform: linux/amd64
-            artifact: myssh-linux-amd64
+            artifact: fletra-linux-amd64
+            path: build/linux-amd64/*.tar.gz
           - platform: windows/amd64
-            artifact: myssh-windows-amd64
+            artifact: fletra-windows-amd64
+            path: |
+              build/windows-amd64/fletra-setup-*.exe
+              build/windows-amd64/Fletra.exe
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -68,13 +79,18 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y nsis
       - name: mygo build
         run: go tool mygo build -platform ${{ matrix.platform }}
+      - name: package macOS app
+        if: matrix.platform == 'darwin/arm64'
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("mygo.json"))["version"])')
+          cd build/darwin-arm64
+          zip -qry "fletra-${version}-macos-arm64.zip" Fletra.app
+      - name: verify Windows installer
+        if: matrix.platform == 'windows/amd64'
+        run: ls build/windows-amd64/fletra-setup-*.exe
       - name: upload package
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: |
-            build/darwin-arm64/MySSH.app
-            build/linux-amd64/myssh-*.tar.gz
-            build/windows-amd64/myssh-setup-*.exe
-            build/windows-amd64/MySSH.exe
-          if-no-files-found: ignore
+          path: ${{ matrix.path }}
+          if-no-files-found: error

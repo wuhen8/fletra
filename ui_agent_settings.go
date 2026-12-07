@@ -14,7 +14,7 @@ func (d *desk) settingsAgentPanel(c *ui.Context) {
 	pubKey, keyErr := d.app.agents.EnsureMasterKey()
 
 	card(c, func() {
-		settingsCardHeader(c, iconActivity, L("MQTT Agent 自动发现"), L("Agent 连上 Broker 后会自动上报状态；MySSH 订阅 sys/+/status 并自动建立主机"), nil)
+		settingsCardHeader(c, iconActivity, L("MQTT Agent 自动发现"), L("Agent 连上 Broker 后会自动上报状态；Fletra 订阅 sys/+/status 并自动建立主机"), nil)
 		ui.Checkbox(c, &d.settings.MQTTEnabled, L("启用 MQTT Agent 自动发现"))
 		ui.Field(c, L("Broker 地址"), func() {
 			ui.TextInput(c, &d.settings.MQTTBrokerURL).Height(34).
@@ -112,8 +112,8 @@ func (d *desk) settingsAgentPanel(c *ui.Context) {
 		if keyErr != nil {
 			ui.Text(c, keyErr.Error()).FontSize(11).TextColor(t.Danger).Selectable()
 		} else {
-			ui.Text(c, L("把下面的公钥填到每台 Agent 的 AGENT_MASTER_PUBKEY，Agent 才会执行 MySSH 发出的命令。Agent 端至少还需要设置 MQTT_BROKER_URL；用户名、密码和 CA 按 Broker 配置。")).FontSize(10).TextColor(t.TextMuted)
-			ui.Text(c, L("命令签名带 ±300 秒时间窗，请保持 MySSH 与 Agent 的时钟同步。")).FontSize(10).TextColor(t.TextMuted)
+			ui.Text(c, L("把下面的公钥填到每台 Agent 的 AGENT_MASTER_PUBKEY，Agent 才会执行 Fletra 发出的命令。Agent 端至少还需要设置 MQTT_BROKER_URL；用户名、密码和 CA 按 Broker 配置。")).FontSize(10).TextColor(t.TextMuted)
+			ui.Text(c, L("命令签名带 ±300 秒时间窗，请保持 Fletra 与 Agent 的时钟同步。")).FontSize(10).TextColor(t.TextMuted)
 			ui.Row(c).Padding(10, 12).Gap(8).AlignItems(ui.Center).Radius(8).Background(t.Background).Border(1, t.Border).Children(func() {
 				ui.Text(c, valueOr(pubKey, L("尚未生成"))).Font("monospace").FontSize(10).Grow(1).Selectable().SingleLine()
 				if iconButton(c, iconCopy, L("复制公钥")).Clicked() && pubKey != "" {

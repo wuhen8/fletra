@@ -1,0 +1,121 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: verify release version
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("mygo.json"))["version"])')
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match mygo.json version ${version}" >&2
+            exit 1
+          fi
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        run: go test ./...
+      - name: agent go test
+        working-directory: agent
+        run: go test ./...
+
+  build:
+    name: build ${{ matrix.platform }}
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: darwin/arm64
+            artifact: fletra-darwin-arm64
+            path: build/darwin-arm64/*.zip
+          - platform: linux/amd64
+            artifact: fletra-linux-amd64
+            path: build/linux-amd64/*.tar.gz
+          - platform: windows/amd64
+            artifact: fletra-windows-amd64
+            path: |
+              build/windows-amd64/fletra-setup-*.exe
+              build/windows-amd64/Fletra.exe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: install NSIS for the Windows installer
+        if: matrix.platform == 'windows/amd64'
+        run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: mygo build
+        run: go tool mygo build -platform ${{ matrix.platform }}
+      - name: package macOS app
+        if: matrix.platform == 'darwin/arm64'
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("mygo.json"))["version"])')
+          cd build/darwin-arm64
+          zip -qry "fletra-${version}-macos-arm64.zip" Fletra.app
+      - name: verify Windows installer
+        if: matrix.platform == 'windows/amd64'
+        run: ls build/windows-amd64/fletra-setup-*.exe
+      - name: upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+
+  publish:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: download package artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: generate checksums
+        working-directory: release-assets
+        run: |
+          ls -lh
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release-assets/* \
+              --title "Fletra $GITHUB_REF_NAME" \
+              --generate-notes
+          fi

@@ -23,12 +23,12 @@ func TestSettingsRequireLogDirectory(t *testing.T) {
 	}
 	logDir := filepath.Join(t.TempDir(), "logs")
 	d.settings.LogDir = logDir
-	d.settings.LogFileName = "myssh-${date}.log"
+	d.settings.LogFileName = "fletra-${date}.log"
 	if !d.saveSettings(true) {
 		t.Fatalf("valid settings rejected: %s", d.settingsErr)
 	}
 	got := d.app.store.Settings()
-	if !got.LogEnabled || got.LogDir != logDir || got.LogFileName != "myssh-${date}.log" {
+	if !got.LogEnabled || got.LogDir != logDir || got.LogFileName != "fletra-${date}.log" {
 		t.Fatalf("persisted settings = %+v", got)
 	}
 	info, err := os.Stat(logDir)

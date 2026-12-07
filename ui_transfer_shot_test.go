@@ -59,7 +59,7 @@ func TestUIPastePromptShot(t *testing.T) {
 	d.reloadHosts()
 	d.pastePrompt = pastePromptState{
 		Open:         true,
-		Text:         "cd /var/www/release\nsystemctl stop myssh-demo\ncp release.tar.gz /opt/demo/\nsystemctl start myssh-demo",
+		Text:         "cd /var/www/release\nsystemctl stop fletra-demo\ncp release.tar.gz /opt/demo/\nsystemctl start fletra-demo",
 		FenceRemoved: true,
 		TrailingLine: false,
 	}

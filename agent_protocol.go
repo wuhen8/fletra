@@ -92,7 +92,7 @@ type AgentPtyOutput struct {
 	Ts      int64  `json:"ts"`
 }
 
-// AgentSnapshot is the latest state MySSH has for one auto-discovered agent.
+// AgentSnapshot is the latest state Fletra has for one auto-discovered agent.
 type AgentSnapshot struct {
 	AgentID   string             `json:"agentId"`
 	Online    bool               `json:"online"`

@@ -1,17 +1,17 @@
 {
-  "name": "MySSH",
-  "identifier": "com.myssh.app",
-  "version": "0.1.146",
+  "name": "Fletra",
+  "identifier": "io.github.wuhen8.fletra",
+  "version": "0.2.0",
   "out": "build",
   "webview": false,
   "linux": {
-    "maintainer": "MySSH",
-    "comment": "Native SSH, Telnet, serial and FTP workbench with orchestration packages, repeatable tasks, SFTP, local terminal and optional auto-discovered MQTT agents",
+    "maintainer": "Fletra",
+    "comment": "Fletra is a native orchestration-first SSH workbench: run repeatable flows across hosts, with terminal, SFTP, local terminal and optional auto-discovered MQTT agents",
     "categories": [
       "Utility",
       "Network"
     ],
-    "command": "myssh",
+    "command": "fletra",
     "formats": []
   }
 }

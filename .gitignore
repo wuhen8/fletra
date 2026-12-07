@@ -5,11 +5,14 @@ node_modules/
 mygo_windows_*.syso
 
 # Local binaries and test artifacts
+/fletra
+/fletra.exe
 /myssh
 /myssh.exe
 /term.test
 *.test
 *.dmg
+/agent/fletra-agent.exe
 /agent/myssh-agent.exe
 /agent/build/
 .DS_Store

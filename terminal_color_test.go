@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"myssh/internal/term"
+	"github.com/wuhen8/fletra/internal/term"
 )
 
 func TestTerminalReverseVideoDefaults(t *testing.T) {

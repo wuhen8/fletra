@@ -37,7 +37,7 @@ func remoteTempPath(remote string) (string, error) {
 	if name == "" || name == "." || name == ".." {
 		return "", errors.New(L("远程路径无效"))
 	}
-	return path.Join(dir, "."+name+".myssh-tmp-"+atomicTempSuffix()), nil
+	return path.Join(dir, "."+name+".fletra-tmp-"+atomicTempSuffix()), nil
 }
 
 // writeLocalAtomic writes through a sibling temporary file and renames only
@@ -57,7 +57,7 @@ func writeLocalAtomicNotify(local string, mode os.FileMode, onTemp func(string),
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf(L("创建本地目录失败：%w"), err)
 	}
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(local)+".myssh-*")
+	tmp, err := os.CreateTemp(dir, "."+filepath.Base(local)+".fletra-*")
 	if err != nil {
 		return fmt.Errorf(L("创建临时文件失败：%w"), err)
 	}

@@ -109,7 +109,7 @@ func (f *Files) openTransferClient(ctx context.Context, hostID string) (client *
 }
 
 func transferPartSuffix(taskID, generation int) string {
-	return fmt.Sprintf(".myssh-part-%d-%d", taskID, generation)
+	return fmt.Sprintf(".fletra-part-%d-%d", taskID, generation)
 }
 
 func remoteTransferPart(target string, taskID, generation int) string {

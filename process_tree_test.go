@@ -31,7 +31,7 @@ func TestLocalShellCloseKillsBackgroundTree(t *testing.T) {
 		output.Write(data)
 		mu.Unlock()
 	})
-	if err := sh.Write([]byte("sh -c 'trap \"\" HUP; sleep 30' >/dev/null 2>&1 & echo MYSSH_CHILD:$!\n")); err != nil {
+	if err := sh.Write([]byte("sh -c 'trap \"\" HUP; sleep 30' >/dev/null 2>&1 & echo FLETRA_CHILD:$!\n")); err != nil {
 		t.Fatalf("write command: %v", err)
 	}
 
@@ -41,8 +41,8 @@ func TestLocalShellCloseKillsBackgroundTree(t *testing.T) {
 		mu.Lock()
 		text := output.String()
 		mu.Unlock()
-		if i := strings.LastIndex(text, "MYSSH_CHILD:"); i >= 0 {
-			rest := text[i+len("MYSSH_CHILD:"):]
+		if i := strings.LastIndex(text, "FLETRA_CHILD:"); i >= 0 {
+			rest := text[i+len("FLETRA_CHILD:"):]
 			field := strings.Fields(rest)
 			if len(field) > 0 {
 				child, _ = strconv.Atoi(field[0])

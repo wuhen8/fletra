@@ -57,7 +57,7 @@ func (d *desk) settingsSecretsPanel(c *ui.Context) {
 			})
 		}
 		divider(c)
-		ui.Text(c, L("终端代码块写作 {{secret.变量名}}；编排脚本使用环境变量 MYSSH_SECRET_变量名。值不会写入代码块或脚本，也不会进入任务日志。")).FontSize(10).TextColor(t.TextMuted)
+		ui.Text(c, L("终端代码块写作 {{secret.变量名}}；编排脚本使用环境变量 FLETRA_SECRET_变量名。值不会写入代码块或脚本，也不会进入任务日志。")).FontSize(10).TextColor(t.TextMuted)
 		names := d.app.SecretVariableNames()
 		if len(names) == 0 {
 			ui.Text(c, L("还没有加密变量。点右上角「新增加密变量」创建第一条，例如 DEPLOY_TOKEN。")).FontSize(11).TextColor(t.TextMuted)

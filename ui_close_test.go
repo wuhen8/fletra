@@ -45,7 +45,7 @@ func TestQuitPromptTextListsWork(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	title, message, detail := d.quitPromptText(activeWork{Connections: 2, LocalCommands: 1, Tasks: 1, Transfers: 1})
-	if title != "退出 MySSH？" || message == "" {
+	if title != "退出 Fletra？" || message == "" {
 		t.Fatalf("quit prompt title/message = %q / %q", title, message)
 	}
 	for _, want := range []string{"2 个连接正在使用", "1 个本地终端命令正在运行", "1 个任务正在运行", "文件传输仍在进行", "未保存的工作可能会丢失"} {
@@ -62,7 +62,7 @@ func TestQuitPromptUsesInjectedConfirmer(t *testing.T) {
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	d.quitConfirm = func(title, message, detail string) bool {
-		if title != "退出 MySSH？" || !strings.Contains(detail, "1 个连接正在使用") {
+		if title != "退出 Fletra？" || !strings.Contains(detail, "1 个连接正在使用") {
 			t.Errorf("prompt = %q / %q / %q", title, message, detail)
 		}
 		close(entered)
@@ -186,7 +186,7 @@ func TestQuitModalUsesSharedDialog(t *testing.T) {
 	d.closePrompting.Store(true)
 	d.quitModal = quitPromptState{
 		Open:    true,
-		Title:   "退出 MySSH？",
+		Title:   "退出 Fletra？",
 		Message: "还有正在使用的连接或运行中的任务。",
 		Detail:  "1 个连接正在使用\n\n未保存的工作可能会丢失。",
 	}
@@ -205,7 +205,7 @@ func TestQuitModalUsesSharedDialog(t *testing.T) {
 	d.closePrompting.Store(true)
 	d.quitModal = quitPromptState{
 		Open:    true,
-		Title:   "退出 MySSH？",
+		Title:   "退出 Fletra？",
 		Message: "还有正在使用的连接或运行中的任务。",
 		Detail:  "1 个连接正在使用\n\n未保存的工作可能会丢失。",
 		Then:    func() { ran++ },

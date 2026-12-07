@@ -424,7 +424,7 @@ func makeKeyFile(t *testing.T, dir string) (string, ssh.PublicKey) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	block, err := ssh.MarshalPrivateKey(priv, "myssh-test")
+	block, err := ssh.MarshalPrivateKey(priv, "fletra-test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -445,7 +445,7 @@ func makeRSAKeyFile(t *testing.T, dir string) (string, ssh.PublicKey) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	block, err := ssh.MarshalPrivateKey(priv, "myssh-rsa")
+	block, err := ssh.MarshalPrivateKey(priv, "fletra-rsa")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	secretVaultPrefix = "app/secret/"
-	secretEnvPrefix   = "MYSSH_SECRET_"
+	secretVaultPrefix     = "app/secret/"
+	secretEnvPrefix       = "FLETRA_SECRET_"
+	legacySecretEnvPrefix = "MYSSH_SECRET_"
 )
 
 var (
@@ -53,6 +54,8 @@ func normalizeSecretName(name string) string {
 }
 
 func secretEnvName(name string) string { return secretEnvPrefix + name }
+
+func legacySecretEnvName(name string) string { return legacySecretEnvPrefix + name }
 
 func hashSecretPassword(password string) (saltB64, hashB64 string, err error) {
 	salt := make([]byte, 16)
@@ -190,13 +193,19 @@ func (a *App) FlowSecretEnvironment(script string) map[string]string {
 	out := map[string]string{}
 	for _, name := range a.SecretVariableNames() {
 		env := secretEnvName(name)
-		// Word boundaries stop MYSSH_SECRET_TOKEN matching a longer
-		// MYSSH_SECRET_TOKEN_2 reference.
-		if !regexp.MustCompile(`\b` + regexp.QuoteMeta(env) + `\b`).MatchString(script) {
+		legacy := legacySecretEnvName(name)
+		// Word boundaries stop FLETRA_SECRET_TOKEN matching a longer
+		// FLETRA_SECRET_TOKEN_2 reference.
+		newRef := regexp.MustCompile(`\b` + regexp.QuoteMeta(env) + `\b`).MatchString(script)
+		legacyRef := regexp.MustCompile(`\b` + regexp.QuoteMeta(legacy) + `\b`).MatchString(script)
+		if !newRef && !legacyRef {
 			continue
 		}
 		if value := a.SecretVariableValue(name); value != "" {
 			out[env] = value
+			if legacyRef {
+				out[legacy] = value
+			}
 		}
 	}
 	return out

@@ -24,9 +24,9 @@ type localSSHControl struct {
 
 func (c *localSSHControl) Env() []string {
 	return []string{
-		"MYSSH_REAL_SSH=" + c.SSHPath,
-		"MYSSH_CONTROL_DIR=" + c.Dir,
-		"MYSSH_WRAPPER_BIN=" + c.BinDir,
+		"FLETRA_REAL_SSH=" + c.SSHPath,
+		"FLETRA_CONTROL_DIR=" + c.Dir,
+		"FLETRA_WRAPPER_BIN=" + c.BinDir,
 	}
 }
 

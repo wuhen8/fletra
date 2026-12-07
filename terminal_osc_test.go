@@ -12,8 +12,8 @@ func TestTerminalTitleTracksOSC0And2(t *testing.T) {
 	if ts.title != "vim README.md" {
 		t.Fatalf("OSC 0 title = %q", ts.title)
 	}
-	ts.feed([]byte("\x1b]2;~/src/myssh\x1b\\"))
-	if ts.title != "~/src/myssh" {
+	ts.feed([]byte("\x1b]2;~/src/fletra\x1b\\"))
+	if ts.title != "~/src/fletra" {
 		t.Fatalf("OSC 2 title = %q", ts.title)
 	}
 }

@@ -96,7 +96,7 @@ func (d *desk) newFlow() {
 		ScriptType: FlowShell,
 		RunAs:      ExecAsUser,
 		Script:     defaultFlowScript(FlowShell),
-		RemoteDir:  "/tmp/myssh-orchestrate",
+		RemoteDir:  "/tmp/fletra-orchestrate",
 	}
 	d.flowArtifactText = ""
 	d.flowScroll.Y = 0
@@ -280,7 +280,7 @@ func (d *desk) deleteFlow(id string) {
 				d.currentFlow = ""
 				d.screen = screenFlow
 				d.section = "flows"
-				d.flowDraft = OrchestrationConfig{ScriptType: FlowShell, RunAs: ExecAsUser, Script: defaultFlowScript(FlowShell), RemoteDir: "/tmp/myssh-orchestrate"}
+				d.flowDraft = OrchestrationConfig{ScriptType: FlowShell, RunAs: ExecAsUser, Script: defaultFlowScript(FlowShell), RemoteDir: "/tmp/fletra-orchestrate"}
 				d.flowArtifactText = ""
 			}
 			d.reloadFlows()
@@ -461,15 +461,15 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 		update(func(s *taskHostState) { s.Uploaded = idx })
 	}
 
-	scriptName := "_myssh_orchestrate.sh"
+	scriptName := "_fletra_orchestrate.sh"
 	if normalizeFlowScriptType(flow.ScriptType) == FlowPython {
-		scriptName = "_myssh_orchestrate.py"
+		scriptName = "_fletra_orchestrate.py"
 	}
 	remoteScript := path.Join(work, scriptName)
 	if err := uploadRemoteBytes(sc, remoteScript, []byte(flow.Script)); err != nil {
 		return fail(fmt.Errorf(L("写入脚本失败：%w"), err))
 	}
-	secretName := "_myssh_secrets.sh"
+	secretName := "_fletra_secrets.sh"
 	secretPath := path.Join(work, secretName)
 	secretEnv := d.app.FlowSecretEnvironment(flow.Script)
 	if len(secretEnv) > 0 {
@@ -605,7 +605,7 @@ func (d *desk) taskRunDir(runID string) string {
 func flowRemoteWorkDir(sc *sftp.Client, home, remoteDir, runID, hostFolder string) (string, error) {
 	base := strings.TrimSpace(remoteDir)
 	if base == "" {
-		base = "/tmp/myssh-orchestrate"
+		base = "/tmp/fletra-orchestrate"
 	}
 	if base == "~" {
 		base = home
@@ -658,6 +658,16 @@ func shellQuote(s string) string {
 func flowRunCommand(kind, work, runID string, flow OrchestrationConfig, task TaskConfig, h HostSummary, scriptName string) string {
 	kind = normalizeFlowScriptType(kind)
 	env := strings.Join([]string{
+		"FLETRA_WORKDIR=" + shellQuote(work),
+		"FLETRA_RUN_ID=" + shellQuote(runID),
+		"FLETRA_FLOW_ID=" + shellQuote(flow.ID),
+		"FLETRA_FLOW_NAME=" + shellQuote(flow.Name),
+		"FLETRA_TASK_ID=" + shellQuote(task.ID),
+		"FLETRA_TASK_NAME=" + shellQuote(task.Name),
+		"FLETRA_HOST_ID=" + shellQuote(h.ID),
+		"FLETRA_HOST_NAME=" + shellQuote(h.Name),
+		// Keep the pre-0.2 names available so existing orchestration
+		// scripts keep working after the Fletra rename.
 		"MYSSH_WORKDIR=" + shellQuote(work),
 		"MYSSH_RUN_ID=" + shellQuote(runID),
 		"MYSSH_FLOW_ID=" + shellQuote(flow.ID),
@@ -668,7 +678,7 @@ func flowRunCommand(kind, work, runID string, flow OrchestrationConfig, task Tas
 		"MYSSH_HOST_NAME=" + shellQuote(h.Name),
 	}, " ")
 	script := "./" + scriptName
-	secret := "if [ -f ./_myssh_secrets.sh ]; then set -a; . ./_myssh_secrets.sh; set +a; fi; "
+	secret := "if [ -f ./_fletra_secrets.sh ]; then set -a; . ./_fletra_secrets.sh; set +a; fi; "
 	if kind == FlowPython {
 		return "cd " + shellQuote(work) + " && export " + env +
 			" && " + secret + "if command -v python3 >/dev/null 2>&1; then python3 " + script +
@@ -729,7 +739,7 @@ func flowStageArtifact(ctx context.Context, sc *sftp.Client, target *execTarget,
 	if strings.HasPrefix(work+"/", remote+"/") {
 		return "", errors.New(L("结果路径不能是工作目录的上级目录"))
 	}
-	stagingBase := path.Join(work, "_myssh_results")
+	stagingBase := path.Join(work, "_fletra_results")
 	if err := mkdirAll(sc, stagingBase); err != nil {
 		return "", fmt.Errorf(L("创建结果暂存目录失败：%w"), err)
 	}
@@ -792,7 +802,7 @@ func (d *desk) packageTaskResults(runID string, task TaskConfig) (string, error)
 	}
 	if len(files) == 1 {
 		// A script that already produced one archive or file is passed through
-		// as-is; MySSH does not wrap it in a second ZIP.
+		// as-is; Fletra does not wrap it in a second ZIP.
 		return files[0], nil
 	}
 	name := safeLogFileName(task.Name)

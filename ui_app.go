@@ -1226,8 +1226,8 @@ func (d *desk) hostSidebar(c *ui.Context) {
 	ui.Column(c).Width(leftSidebarWidth).FillHeight().Children(func() {
 		ui.Row(c).Padding(12, 10, 8, 10).Gap(5).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Gap(3).Grow(1).Children(func() {
-				ui.Text(c, "MySSH").FontSize(16).Bold()
-				ui.Text(c, L("SSH · Telnet · 串口 · FTP")).FontSize(9).TextColor(t.TextMuted)
+				ui.Text(c, "Fletra").FontSize(16).Bold()
+				ui.Text(c, L("编排 · 终端 · 文件")).FontSize(9).TextColor(t.TextMuted)
 			})
 			if iconButtonSmall(c, iconChevronLeft, L("收起左侧列表")).Clicked() {
 				d.leftCollapsed = true

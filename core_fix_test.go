@@ -30,7 +30,7 @@ func TestWriteLocalAtomicKeepsExistingOnFailure(t *testing.T) {
 	if string(data) != "old-content" {
 		t.Fatalf("original file was modified: %q", data)
 	}
-	matches, err := filepath.Glob(filepath.Join(dir, ".config.txt.myssh-*"))
+	matches, err := filepath.Glob(filepath.Join(dir, ".config.txt.fletra-*"))
 	if err != nil {
 		t.Fatal(err)
 	}

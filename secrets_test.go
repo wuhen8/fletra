@@ -78,7 +78,7 @@ func TestTerminalSecretReferenceExpansion(t *testing.T) {
 	if len(values) != 1 || values[0] != "a b'c" {
 		t.Fatalf("mask values = %v", values)
 	}
-	if strings.Contains(expanded, "{{secret.") || strings.Contains(expanded, ".myssh-") || strings.Contains(expanded, "nohup") {
+	if strings.Contains(expanded, "{{secret.") || strings.Contains(expanded, ".fletra-") || strings.Contains(expanded, "nohup") {
 		t.Fatalf("direct expansion left staging syntax: %q", expanded)
 	}
 	escaped, _, err := expandTerminalSecretCommand(app, `echo \{{secret.TOKEN}}`)
@@ -116,16 +116,34 @@ func TestFlowSecretEnvironmentOnlyReferenced(t *testing.T) {
 	if err := app.SaveSecretVariable("UNUSED_TOKEN", "unused"); err != nil {
 		t.Fatal(err)
 	}
-	env := app.FlowSecretEnvironment("echo $MYSSH_SECRET_USED_TOKEN")
-	if len(env) != 1 || env["MYSSH_SECRET_USED_TOKEN"] != "used" {
+	env := app.FlowSecretEnvironment("echo $FLETRA_SECRET_USED_TOKEN")
+	if len(env) != 1 || env["FLETRA_SECRET_USED_TOKEN"] != "used" {
 		t.Fatalf("env = %v", env)
 	}
 	body := flowSecretFileContent(env)
-	if !strings.Contains(body, "export MYSSH_SECRET_USED_TOKEN='used'") {
+	if !strings.Contains(body, "export FLETRA_SECRET_USED_TOKEN='used'") {
 		t.Fatalf("secret file = %q", body)
 	}
 	if strings.Contains(body, "unused") {
 		t.Fatalf("secret file leaked unused value: %q", body)
+	}
+}
+
+func TestFlowSecretEnvironmentLegacyName(t *testing.T) {
+	app := newTestApp(t)
+	defer app.Close()
+	if err := app.SetSecretProtectionPassword("", "localpw"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.SaveSecretVariable("LEGACY_TOKEN", "legacy"); err != nil {
+		t.Fatal(err)
+	}
+	env := app.FlowSecretEnvironment("echo $MYSSH_SECRET_LEGACY_TOKEN")
+	if env["MYSSH_SECRET_LEGACY_TOKEN"] != "legacy" {
+		t.Fatalf("env = %v", env)
+	}
+	if _, ok := env["FLETRA_SECRET_LEGACY_TOKEN"]; !ok {
+		t.Fatalf("new alias missing: %v", env)
 	}
 }
 

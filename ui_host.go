@@ -10,7 +10,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"myssh/internal/term"
+	"github.com/wuhen8/fletra/internal/term"
 )
 
 func (d *desk) hostView(c *ui.Context) {
@@ -347,7 +347,7 @@ func (d *desk) detailsTab(c *ui.Context, h HostSummary) {
 			card(c, func() {
 				sectionTitle(c, L("危险操作"), L("删除主机不会删除凭据库中的凭据"))
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, L("从 MySSH 移除这台主机及其单独保存的密码与口令。")).FontSize(11).TextColor(t.TextMuted).Grow(1)
+					ui.Text(c, L("从 Fletra 移除这台主机及其单独保存的密码与口令。")).FontSize(11).TextColor(t.TextMuted).Grow(1)
 					if ui.Button(c, L("删除主机")).Clicked() {
 						d.confirmDeleteHost(h)
 					}

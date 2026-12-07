@@ -714,7 +714,7 @@ func (e *Emulator) handleCSI(body []byte, final byte) {
 			}
 			e.scr.cur.CursorStyle = style
 		case priv == '>':
-			e.reply("\x1bP>|MySSH\x1b\\")
+			e.reply("\x1bP>|Fletra\x1b\\")
 		}
 	case 'p':
 		switch {

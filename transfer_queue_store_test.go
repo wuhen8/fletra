@@ -17,7 +17,7 @@ func TestTransferQueueRestoresInterruptedRowsAsRetryable(t *testing.T) {
 			ID: 7, Kind: transferUpload, HostID: "h1", Protocol: "sftp",
 			HostName: "web", Title: "site", RemoteDir: "/srv", Paths: []string{"index.html"},
 			Status: transferRunning, Started: started, Total: 100, Done: 40,
-			TempRemote: "/srv/.myssh-part-7-index.html",
+			TempRemote: "/srv/.fletra-part-7-index.html",
 			State:      &transferState{Generation: 2, Completed: map[string]bool{"a": true}, UploadSigs: map[string]string{"a": "1:2"}},
 		},
 		{
@@ -52,7 +52,7 @@ func TestTransferQueueRestoresInterruptedRowsAsRetryable(t *testing.T) {
 	if run.State == nil || !run.State.Completed["a"] || run.State.UploadSigs["a"] != "1:2" || run.State.Generation != 2 {
 		t.Fatalf("resume state lost: %+v", run.State)
 	}
-	if run.TempRemote != "/srv/.myssh-part-7-index.html" || run.Done != 40 {
+	if run.TempRemote != "/srv/.fletra-part-7-index.html" || run.Done != 40 {
 		t.Fatalf("task metadata lost: %+v", run)
 	}
 	paused := dst.transfers[1]

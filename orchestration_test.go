@@ -97,7 +97,7 @@ func TestFlowRunOverSSHWithFilesAndZip(t *testing.T) {
 mkdir -p out
 cat input.txt > out/copied.txt
 printf 'from-remote\n' > out/result.txt
-printf 'work=%s\n' "$MYSSH_WORKDIR"
+printf 'work=%s\n' "$FLETRA_WORKDIR"
 `
 	d.newFlow()
 	d.flowArtifactText = "out"
@@ -220,12 +220,15 @@ printf 'user=%s
 }
 
 func TestFlowCommandAndArtifactPath(t *testing.T) {
-	cmd := flowRunCommand(FlowShell, "/tmp/a b", "run-1", OrchestrationConfig{ID: "f1", Name: "巡检", ScriptType: FlowShell}, TaskConfig{ID: "t1", Name: "巡检任务"}, HostSummary{ID: "h1", Name: "web"}, "_myssh_orchestrate.sh")
-	if !strings.Contains(cmd, "cd '/tmp/a b'") || !strings.Contains(cmd, "MYSSH_RUN_ID='run-1'") || !strings.Contains(cmd, "MYSSH_TASK_ID='t1'") {
+	cmd := flowRunCommand(FlowShell, "/tmp/a b", "run-1", OrchestrationConfig{ID: "f1", Name: "巡检", ScriptType: FlowShell}, TaskConfig{ID: "t1", Name: "巡检任务"}, HostSummary{ID: "h1", Name: "web"}, "_fletra_orchestrate.sh")
+	if !strings.Contains(cmd, "cd '/tmp/a b'") || !strings.Contains(cmd, "FLETRA_RUN_ID='run-1'") || !strings.Contains(cmd, "FLETRA_TASK_ID='t1'") {
 		t.Fatalf("shell command = %s", cmd)
 	}
-	cmd = flowRunCommand(FlowPython, "/tmp/work", "run-2", OrchestrationConfig{ID: "f2", Name: "py", ScriptType: FlowPython}, TaskConfig{ID: "t2", Name: "py 任务"}, HostSummary{ID: "h2", Name: "db"}, "_myssh_orchestrate.py")
-	if !strings.Contains(cmd, "python3 ./_myssh_orchestrate.py") {
+	if !strings.Contains(cmd, "MYSSH_RUN_ID='run-1'") || !strings.Contains(cmd, "MYSSH_TASK_ID='t1'") {
+		t.Fatalf("legacy environment aliases missing: %s", cmd)
+	}
+	cmd = flowRunCommand(FlowPython, "/tmp/work", "run-2", OrchestrationConfig{ID: "f2", Name: "py", ScriptType: FlowPython}, TaskConfig{ID: "t2", Name: "py 任务"}, HostSummary{ID: "h2", Name: "db"}, "_fletra_orchestrate.py")
+	if !strings.Contains(cmd, "python3 ./_fletra_orchestrate.py") {
 		t.Fatalf("python command = %s", cmd)
 	}
 	remote, local, err := flowArtifactPath("/home/u", "/tmp/work", "out/result.txt")
@@ -288,7 +291,7 @@ func TestFlowRunPythonOverSSH(t *testing.T) {
 	d.flowDraft.Script = `import os, socket
 os.makedirs("out", exist_ok=True)
 open("out/py.txt", "w").write(socket.gethostname() + "\n")
-print("python-ok", os.getenv("MYSSH_RUN_ID")[:5])
+print("python-ok", os.getenv("FLETRA_RUN_ID")[:5])
 `
 	d.flowDraft.RemoteDir = filepath.Join(t.TempDir(), "remote")
 	d.flowArtifactText = "out"
@@ -604,7 +607,7 @@ func TestFlowUsesEncryptedVariableEnvironment(t *testing.T) {
 	d.flowDraft.RemoteDir = filepath.Join(base, "remote")
 	d.flowArtifactText = "out.txt"
 	d.flowDraft.Script = `set -eu
-if [ "$MYSSH_SECRET_DEPLOY_TOKEN" = "token value" ]; then
+if [ "$FLETRA_SECRET_DEPLOY_TOKEN" = "token value" ]; then
   printf 'secret-env-ok\n' > out.txt
 else
   printf 'secret-env-missing\n' > out.txt

@@ -16,7 +16,8 @@ import (
 )
 
 const (
-	flowPackageFormat         = "myssh-flow"
+	flowPackageFormat         = "fletra-flow"
+	legacyFlowPackageFormat   = "myssh-flow"
 	flowPackageVersion        = 1
 	flowPackageManifestName   = "flow.json"
 	flowPackageInputsDir      = "inputs"
@@ -43,7 +44,7 @@ func flowPackageFileName(o OrchestrationConfig) string {
 	if base == "" || base == "execution" || base == "input" {
 		base = "orchestration"
 	}
-	return base + ".mysshflow"
+	return base + ".fletraflow"
 }
 
 func archiveSafeName(name string) string {
@@ -143,7 +144,7 @@ func addFlowInputToPackage(zw *zip.Writer, archivePath, local string, info os.Fi
 	})
 }
 
-// ExportFlowPackage writes a portable .mysshflow ZIP containing the script,
+// ExportFlowPackage writes a portable .fletraflow ZIP containing the script,
 // all settings, and every local input file or folder. Host selection and run
 // history are intentionally absent: the receiver creates a task and chooses
 // their own hosts.
@@ -200,7 +201,7 @@ func ExportFlowPackage(appDir string, original OrchestrationConfig, dest string)
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(dest), ".mysshflow-*")
+	tmp, err := os.CreateTemp(filepath.Dir(dest), ".fletraflow-*")
 	if err != nil {
 		return err
 	}
@@ -358,7 +359,7 @@ func ImportFlowPackage(appDir, src string) (OrchestrationConfig, error) {
 		}
 	}
 	if manifestFile == nil {
-		return OrchestrationConfig{}, errors.New(L("不是有效的 MySSH 编排包：缺少 flow.json"))
+		return OrchestrationConfig{}, errors.New(L("不是有效的 Fletra 编排包：缺少 flow.json"))
 	}
 	if manifestFile.UncompressedSize64 > flowPackageMaxManifestLen {
 		return OrchestrationConfig{}, errors.New(L("编排包描述文件过大"))
@@ -374,7 +375,8 @@ func ImportFlowPackage(appDir, src string) (OrchestrationConfig, error) {
 	if err != nil {
 		return OrchestrationConfig{}, fmt.Errorf(L("读取编排包描述失败：%w"), err)
 	}
-	if manifest.Format != flowPackageFormat || manifest.Version < 1 || manifest.Version > flowPackageVersion {
+	if (manifest.Format != flowPackageFormat && manifest.Format != legacyFlowPackageFormat) ||
+		manifest.Version < 1 || manifest.Version > flowPackageVersion {
 		return OrchestrationConfig{}, errors.New(L("编排包格式或版本不受支持"))
 	}
 
@@ -445,7 +447,7 @@ func (d *desk) exportFlowByID(id string) {
 			DefaultPath: flowPackageFileName(o),
 			ButtonLabel: L("导出"),
 			Filters: []mygo.FileFilter{
-				{Name: L("MySSH 编排包"), Extensions: []string{"mysshflow"}},
+				{Name: L("Fletra 编排包"), Extensions: []string{"fletraflow", "mysshflow"}},
 				{Name: L("ZIP 压缩包"), Extensions: []string{"zip"}},
 			},
 		})
@@ -470,7 +472,7 @@ func (d *desk) importFlowPackage() {
 			Parent: d.win,
 			Title:  L("导入编排包"),
 			Filters: []mygo.FileFilter{
-				{Name: L("MySSH 编排包"), Extensions: []string{"mysshflow", "zip"}},
+				{Name: L("Fletra 编排包"), Extensions: []string{"fletraflow", "mysshflow", "zip"}},
 			},
 		})
 		if err != nil {

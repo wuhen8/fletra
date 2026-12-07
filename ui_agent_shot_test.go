@@ -64,8 +64,8 @@ func TestUIAgentSettingsShot(t *testing.T) {
 	defer d.app.Close()
 	d.settings.MQTTEnabled = true
 	d.settings.MQTTBrokerURL = "ssl://mqtt.example.com:8883"
-	d.settings.MQTTUsername = "myssh"
-	d.settings.MQTTClientID = "myssh-bastion"
+	d.settings.MQTTUsername = "fletra"
+	d.settings.MQTTClientID = "fletra-bastion"
 	if err := d.app.store.SetSettings(d.settings); err != nil {
 		t.Fatal(err)
 	}
@@ -84,8 +84,8 @@ func TestUIEnglishAgentShots(t *testing.T) {
 	d.settings = d.app.store.Settings()
 	d.settings.MQTTEnabled = true
 	d.settings.MQTTBrokerURL = "ssl://mqtt.example.com:8883"
-	d.settings.MQTTUsername = "myssh"
-	d.settings.MQTTClientID = "myssh-bastion"
+	d.settings.MQTTUsername = "fletra"
+	d.settings.MQTTClientID = "fletra-bastion"
 	if err := d.app.store.SetSettings(d.settings); err != nil {
 		t.Fatal(err)
 	}

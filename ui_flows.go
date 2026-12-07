@@ -234,7 +234,7 @@ func (d *desk) flowScriptCard(c *ui.Context) {
 		ui.TextArea(c, &d.flowDraft.Script).Height(258).Label(L("编排脚本")).Font("monospace").
 			Placeholder(ternary(d.flowDraft.ScriptType == FlowPython, L("填写 Python 3 脚本"), L("填写 POSIX Shell 脚本")))
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, L("运行时注入 MYSSH_WORKDIR / MYSSH_RUN_ID / MYSSH_HOST_NAME；加密变量以 MYSSH_SECRET_变量名 环境变量引用")).FontSize(10).TextColor(t.TextMuted).Grow(1).MaxLines(2)
+			ui.Text(c, L("运行时注入 FLETRA_WORKDIR / FLETRA_RUN_ID / FLETRA_HOST_NAME；加密变量以 FLETRA_SECRET_变量名 环境变量引用")).FontSize(10).TextColor(t.TextMuted).Grow(1).MaxLines(2)
 			if ui.Button(c, L("管理加密变量")).Clicked() {
 				d.openSettings()
 				d.settingsTab = "secrets"
@@ -251,9 +251,9 @@ func (d *desk) flowIOCard(c *ui.Context) {
 			ui.Text(c, L("传入文件与结果")).FontSize(15).Bold().Grow(1)
 		})
 		ui.Field(c, L("远端工作目录"), func() {
-			ui.TextInput(c, &d.flowDraft.RemoteDir).Height(34).Placeholder("/tmp/myssh-orchestrate").
+			ui.TextInput(c, &d.flowDraft.RemoteDir).Height(34).Placeholder("/tmp/fletra-orchestrate").
 				Label(L("远端工作目录")).Font("monospace")
-		}).Description(L("每次运行会在该目录下创建一个独立子目录；留空使用 /tmp/myssh-orchestrate。"))
+		}).Description(L("每次运行会在该目录下创建一个独立子目录；留空使用 /tmp/fletra-orchestrate。"))
 		divider(c)
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Gap(2).Grow(1).Children(func() {

@@ -17,7 +17,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
-	"myssh/internal/term"
+	"github.com/wuhen8/fletra/internal/term"
 )
 
 const (

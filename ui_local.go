@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"myssh/internal/term"
+	"github.com/wuhen8/fletra/internal/term"
 )
 
 type localSession struct {

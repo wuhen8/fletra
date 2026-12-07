@@ -139,7 +139,7 @@ func (h *AgentHub) clientOptions(settings Settings, url string) (*mqtt.ClientOpt
 	opts := mqtt.NewClientOptions().AddBroker(url)
 	clientID := strings.TrimSpace(settings.MQTTClientID)
 	if clientID == "" {
-		clientID = "myssh-bastion-" + randomHex(6)
+		clientID = "fletra-bastion-" + randomHex(6)
 	}
 	opts.SetClientID(clientID)
 	if strings.TrimSpace(settings.MQTTUsername) != "" {

@@ -88,7 +88,7 @@ func (d *desk) hasActiveWork() bool {
 }
 
 func (d *desk) quitPromptText(w activeWork) (string, string, string) {
-	title := L("退出 MySSH？")
+	title := L("退出 Fletra？")
 	message := L("还有正在使用的连接或运行中的任务。")
 	var lines []string
 	if w.Connections > 0 {

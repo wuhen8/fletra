@@ -82,12 +82,12 @@ func TestUISettingsLogsShot(t *testing.T) {
 	d.screen = screenSettings
 	d.settingsTab = "logs"
 	d.settings.LogEnabled = true
-	d.settings.LogDir = "/Users/me/Library/Logs/MySSH"
-	d.settings.LogFileName = "myssh-${date}.log"
+	d.settings.LogDir = "/Users/me/Library/Logs/Fletra"
+	d.settings.LogFileName = "fletra-${date}.log"
 	d.settings.TaskLogEnabled = true
-	d.settings.TaskLogSuccessDir = "/Users/me/Library/Logs/MySSH/Tasks"
+	d.settings.TaskLogSuccessDir = "/Users/me/Library/Logs/Fletra/Tasks"
 	d.settings.TaskLogSuccessName = "task-success-${date}.log"
-	d.settings.TaskLogFailureDir = "/Users/me/Library/Logs/MySSH/Tasks"
+	d.settings.TaskLogFailureDir = "/Users/me/Library/Logs/Fletra/Tasks"
 	d.settings.TaskLogFailureName = "task-failure-${date}.log"
 	writeShot(t, "/tmp/ui-settings-logs.png", d.view, 1358, 1050)
 }

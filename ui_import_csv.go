@@ -364,12 +364,12 @@ func (d *desk) saveCSVTemplate() {
 		d.toastErr(L("下载模板失败：") + err.Error())
 		return
 	}
-	path := filepath.Join(dir, "myssh-hosts-template.csv")
+	path := filepath.Join(dir, "fletra-hosts-template.csv")
 	for i := 2; ; i++ {
 		if _, err := os.Stat(path); os.IsNotExist(err) {
 			break
 		}
-		path = filepath.Join(dir, fmt.Sprintf("myssh-hosts-template-%d.csv", i))
+		path = filepath.Join(dir, fmt.Sprintf("fletra-hosts-template-%d.csv", i))
 	}
 	if err := os.WriteFile(path, []byte(csvHostTemplate), 0o644); err != nil {
 		d.toastErr(L("下载模板失败：") + err.Error())

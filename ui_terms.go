@@ -767,7 +767,7 @@ func (d *desk) sendPlainCommand(command, activeID string, clearInput bool) bool 
 
 // sendSecretCommand expands encrypted values directly into the command
 // text. The old staging path wrote a temporary script and sourced it, which
-// made the terminal show a long nohup/.myssh-*.sh line. Values are added to
+// made the terminal show a long nohup/.fletra-*.sh line. Values are added to
 // the output masker before the write, so the echoed command and program
 // output show *** instead. The shell history still receives the value, as
 // discussed; this path does not try to rewrite history.

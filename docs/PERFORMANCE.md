@@ -1,6 +1,6 @@
 # 编排 1000 台性能实测
 
-测试日期：2026-11-21。测试对象是 MySSH 的「编排」：每条编排对 N 台主机各建一条一次性 SSH 连接，SFTP 上传脚本，执行 Shell/Python，收集 stdout/stderr，最后打包结果 ZIP。
+测试日期：2026-11-21。测试对象是 Fletra 的「编排」：每条编排对 N 台主机各建一条一次性 SSH 连接，SFTP 上传脚本，执行 Shell/Python，收集 stdout/stderr，最后打包结果 ZIP。
 
 ## 测试环境
 
@@ -93,32 +93,32 @@
 
 ```bash
 # 默认：1000 台，8/16/32/64/128 并发，client-fast
-MYSSH_PERF=1 go test -run TestFlowPerf1000 -v -timeout 10m
+FLETRA_PERF=1 go test -run TestFlowPerf1000 -v -timeout 10m
 
 # 只测一个并发值
-MYSSH_PERF=1 MYSSH_PERF_HOSTS=1000 MYSSH_PERF_CONCURRENCY=64 \
+FLETRA_PERF=1 FLETRA_PERF_HOSTS=1000 FLETRA_PERF_CONCURRENCY=64 \
   go test -run TestFlowPerf1000 -v -timeout 10m
 
 # 模拟 20ms RTT
-MYSSH_PERF=1 MYSSH_PERF_RTT_MS=20 MYSSH_PERF_CONCURRENCY=64 \
+FLETRA_PERF=1 FLETRA_PERF_RTT_MS=20 FLETRA_PERF_CONCURRENCY=64 \
   go test -run TestFlowPerf1000 -v -timeout 10m
 
 # 真实执行上传的 shell 脚本
-MYSSH_PERF=1 MYSSH_PERF_REAL_EXEC=1 MYSSH_PERF_CONCURRENCY=32 \
+FLETRA_PERF=1 FLETRA_PERF_REAL_EXEC=1 FLETRA_PERF_CONCURRENCY=32 \
   go test -run TestFlowPerf1000 -v -timeout 10m
 
 # 开启执行日志
-MYSSH_PERF=1 MYSSH_PERF_LOG=1 MYSSH_PERF_CONCURRENCY=32 \
+FLETRA_PERF=1 FLETRA_PERF_LOG=1 FLETRA_PERF_CONCURRENCY=32 \
   go test -run TestFlowPerf1000 -v -timeout 10m
 ```
 
 环境变量：
 
-- `MYSSH_PERF_HOSTS`：主机数，默认 1000
-- `MYSSH_PERF_CONCURRENCY`：只跑一个并发值；不设置时跑 8/16/32/64/128
-- `MYSSH_PERF_RTT_MS`：给回环链路加固定 RTT，单位毫秒
-- `MYSSH_PERF_REAL_EXEC`：设置后 fixture 真正启动 shell；默认只返回固定输出
-- `MYSSH_PERF_LOG`：设置后开启执行日志
+- `FLETRA_PERF_HOSTS`：主机数，默认 1000
+- `FLETRA_PERF_CONCURRENCY`：只跑一个并发值；不设置时跑 8/16/32/64/128
+- `FLETRA_PERF_RTT_MS`：给回环链路加固定 RTT，单位毫秒
+- `FLETRA_PERF_REAL_EXEC`：设置后 fixture 真正启动 shell；默认只返回固定输出
+- `FLETRA_PERF_LOG`：设置后开启执行日志
 
 ## 限制
 

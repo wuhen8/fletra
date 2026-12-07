@@ -1,4 +1,4 @@
-module myssh
+module github.com/wuhen8/fletra
 
 go 1.27.4
 

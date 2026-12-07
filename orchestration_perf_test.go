@@ -17,21 +17,21 @@ import (
 // scheduler, connection setup, SFTP, exec and result packaging all run for
 // every host. Run with:
 //
-//	MYSSH_PERF=1 go test -run TestFlowPerf1000 -v -timeout 15m
+//	FLETRA_PERF=1 go test -run TestFlowPerf1000 -v -timeout 15m
 func TestFlowPerf1000(t *testing.T) {
-	if os.Getenv("MYSSH_PERF") == "" {
-		t.Skip("set MYSSH_PERF=1 to run the 1000-host load test")
+	if os.Getenv("FLETRA_PERF") == "" {
+		t.Skip("set FLETRA_PERF=1 to run the 1000-host load test")
 	}
-	hostCount := envInt("MYSSH_PERF_HOSTS", 1000)
+	hostCount := envInt("FLETRA_PERF_HOSTS", 1000)
 	concurrencies := []int{8, 16, 32, 64, 128}
-	rttMs := envInt("MYSSH_PERF_RTT_MS", 0)
-	if v := os.Getenv("MYSSH_PERF_CONCURRENCY"); v != "" {
+	rttMs := envInt("FLETRA_PERF_RTT_MS", 0)
+	if v := os.Getenv("FLETRA_PERF_CONCURRENCY"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			concurrencies = []int{n}
 		}
 	}
 	var srv *testSSH
-	if os.Getenv("MYSSH_PERF_REAL_EXEC") != "" {
+	if os.Getenv("FLETRA_PERF_REAL_EXEC") != "" {
 		srv = startTestSSHQuiet(t, "pw", true)
 	} else {
 		srv = startTestSSHFast(t, "pw")
@@ -39,7 +39,7 @@ func TestFlowPerf1000(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	saveTestDefaultCredential(t, d.app, testDefaultCredentialInput{Username: "perf", Password: "pw", PasswordChanged: true})
-	if os.Getenv("MYSSH_PERF_LOG") != "" {
+	if os.Getenv("FLETRA_PERF_LOG") != "" {
 		st := d.app.store.Settings()
 		st.LogEnabled = true
 		st.LogDir = t.TempDir()
@@ -67,7 +67,7 @@ func TestFlowPerf1000(t *testing.T) {
 	}
 	d.reloadHosts()
 	mode := "client-fast"
-	if os.Getenv("MYSSH_PERF_REAL_EXEC") != "" {
+	if os.Getenv("FLETRA_PERF_REAL_EXEC") != "" {
 		mode = "real-shell"
 	}
 	t.Logf("setup hosts=%d elapsed=%s mode=%s rtt=%dms", hostCount, time.Since(setupStart).Round(time.Millisecond), mode, rttMs)

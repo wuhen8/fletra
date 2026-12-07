@@ -27,7 +27,7 @@ func TestTaskRetryAllFailedHosts(t *testing.T) {
 	if err := os.MkdirAll(marks, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	script := fmt.Sprintf(`m="%s/$MYSSH_HOST_NAME"; if [ -f "$m" ]; then echo retried; exit 0; fi; touch "$m"; echo first-run; exit 7`, marks)
+	script := fmt.Sprintf(`m="%s/$FLETRA_HOST_NAME"; if [ -f "$m" ]; then echo retried; exit 0; fi; touch "$m"; echo first-run; exit 7`, marks)
 	d.newFlow()
 	d.flowDraft.Name = "重试编排"
 	d.flowDraft.RemoteDir = filepath.Join(t.TempDir(), "remote")

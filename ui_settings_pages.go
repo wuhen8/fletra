@@ -326,14 +326,14 @@ func (d *desk) settingsTerminalPanel(c *ui.Context) {
 		ui.Checkbox(c, &d.settings.LogEnabled, L("启用终端执行日志"))
 		ui.Field(c, L("日志目录"), func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.TextInput(c, &d.settings.LogDir).Height(34).Placeholder("~/MySSH/Logs").Label(L("终端日志目录")).Grow(1)
+				ui.TextInput(c, &d.settings.LogDir).Height(34).Placeholder("~/Fletra/Logs").Label(L("终端日志目录")).Grow(1)
 				if ui.Button(c, L("浏览…")).Clicked() {
 					d.pickDirectory(&d.settings.LogDir)
 				}
 			})
 		}).Description(L("只记录单机与批量终端命令，不包含任务日志；目录必须可创建。"))
 		ui.Field(c, L("文件名"), func() {
-			ui.TextInput(c, &d.settings.LogFileName).Height(34).Placeholder("myssh-${date}.log").Label(L("终端日志文件名"))
+			ui.TextInput(c, &d.settings.LogFileName).Height(34).Placeholder("fletra-${date}.log").Label(L("终端日志文件名"))
 		}).Description(L("支持 ${date}、${time}、${datetime}、${host}、${hostid}、${address}、${group}、${user}、${runas}、${kind}、${runid}。"))
 	})
 }
@@ -380,7 +380,7 @@ func (d *desk) settingsLogPanel(c *ui.Context) {
 		ui.Checkbox(c, &d.settings.TaskLogEnabled, L("启用任务日志"))
 		ui.Field(c, L("成功日志目录"), func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.TextInput(c, &d.settings.TaskLogSuccessDir).Height(34).Placeholder("~/MySSH/Logs/Tasks").Label(L("成功日志目录")).Grow(1)
+				ui.TextInput(c, &d.settings.TaskLogSuccessDir).Height(34).Placeholder("~/Fletra/Logs/Tasks").Label(L("成功日志目录")).Grow(1)
 				if ui.Button(c, L("浏览…")).Clicked() {
 					d.pickDirectory(&d.settings.TaskLogSuccessDir)
 				}
@@ -391,7 +391,7 @@ func (d *desk) settingsLogPanel(c *ui.Context) {
 		})
 		ui.Field(c, L("失败日志目录"), func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.TextInput(c, &d.settings.TaskLogFailureDir).Height(34).Placeholder("~/MySSH/Logs/Tasks").Label(L("失败日志目录")).Grow(1)
+				ui.TextInput(c, &d.settings.TaskLogFailureDir).Height(34).Placeholder("~/Fletra/Logs/Tasks").Label(L("失败日志目录")).Grow(1)
 				if ui.Button(c, L("浏览…")).Clicked() {
 					d.pickDirectory(&d.settings.TaskLogFailureDir)
 				}

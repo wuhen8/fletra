@@ -54,7 +54,7 @@ type LocalShell struct {
 var localShellSeq atomic.Uint64
 var liveLocalShells sync.Map // map[*LocalShell]struct{}
 
-const localLoginEnvMarker = "MYSSH_LOGIN_ENV"
+const localLoginEnvMarker = "FLETRA_LOGIN_ENV"
 
 var localLoginEnvCache sync.Map // map[string][]string
 
@@ -177,7 +177,7 @@ func (s *LocalShell) waitProcess() {
 // localShellEnv starts from the environment a login shell would see, then
 // applies per-session variables and keeps the temporary ssh wrapper first in
 // PATH. Capturing the login environment separately is what makes Homebrew,
-// pyenv, Go, and other profile exports match Terminal.app even though MySSH
+// pyenv, Go, and other profile exports match Terminal.app even though Fletra
 // itself was launched by Finder with launchd's minimal environment.
 func localShellEnv(shell string, extraEnv ...string) []string {
 	env := mergeEnv(localLoginEnv(shell), extraEnv)
@@ -338,7 +338,7 @@ func envGet(env []string, key string) (string, bool) {
 }
 
 func applyLocalWrapperPath(env []string) []string {
-	bin, ok := envGet(env, "MYSSH_WRAPPER_BIN")
+	bin, ok := envGet(env, "FLETRA_WRAPPER_BIN")
 	if !ok || bin == "" {
 		return env
 	}
@@ -349,7 +349,7 @@ func applyLocalWrapperPath(env []string) []string {
 	env = mergeEnv(env, []string{"PATH=" + bin + string(os.PathListSeparator) + path})
 	out := make([]string, 0, len(env))
 	for _, kv := range env {
-		if key, _, ok := strings.Cut(kv, "="); ok && key == "MYSSH_WRAPPER_BIN" {
+		if key, _, ok := strings.Cut(kv, "="); ok && key == "FLETRA_WRAPPER_BIN" {
 			continue
 		}
 		out = append(out, kv)
@@ -416,7 +416,7 @@ func normalizeLocalShellEnv(env []string, shell string) []string {
 	out = append(out,
 		"TERM=xterm-256color",
 		"COLORTERM=truecolor",
-		"TERM_PROGRAM=MySSH",
+		"TERM_PROGRAM=Fletra",
 	)
 	// SHELL is a Unix convention. Windows shells do not use it, and a
 	// Windows path in SHELL can confuse MSYS/Git Bash tools.

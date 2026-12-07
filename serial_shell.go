@@ -81,7 +81,7 @@ func serialPortKey(device string) string {
 	return key
 }
 
-// reserveSerialPort prevents two MySSH terminals from opening the same device.
+// reserveSerialPort prevents two Fletra terminals from opening the same device.
 // Windows also rejects the second CreateFile, but Unix drivers often permit
 // multiple opens; an in-process reservation gives both platforms one clear
 // error instead of two readers racing over the same wire.

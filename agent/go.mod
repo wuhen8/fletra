@@ -1,4 +1,4 @@
-module myssh-agent
+module github.com/wuhen8/fletra/agent
 
 go 1.27.4
 

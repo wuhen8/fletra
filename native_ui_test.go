@@ -25,7 +25,7 @@ func TestLeftSidebarCollapseAndExpand(t *testing.T) {
 	defer d.app.Close()
 	tt := ui.NewTester(d.view, 1358, 855)
 	tt.Frame()
-	if !tt.HasText("MySSH") || !tt.HasText("SSH · Telnet · 串口 · FTP") {
+	if !tt.HasText("Fletra") || !tt.HasText("编排 · 终端 · 文件") {
 		t.Fatalf("sidebar did not render: %v", tt.Texts())
 	}
 	if err := tt.Click("收起左侧列表"); err != nil {
@@ -35,7 +35,7 @@ func TestLeftSidebarCollapseAndExpand(t *testing.T) {
 	if !d.leftCollapsed {
 		t.Fatal("sidebar did not collapse")
 	}
-	if tt.HasText("MySSH") || tt.HasText("SSH · Telnet · 串口 · FTP") {
+	if tt.HasText("Fletra") || tt.HasText("编排 · 终端 · 文件") {
 		t.Fatalf("sidebar content still shown: %v", tt.Texts())
 	}
 	hosts, ok := tt.Find("主机")
@@ -44,7 +44,7 @@ func TestLeftSidebarCollapseAndExpand(t *testing.T) {
 	}
 	tt.ClickAt(hosts.X+hosts.W/2, hosts.Y+hosts.H/2)
 	tt.Frame()
-	if d.leftCollapsed || !tt.HasText("MySSH") {
+	if d.leftCollapsed || !tt.HasText("Fletra") {
 		t.Fatalf("active nav did not expand sidebar: collapsed=%v texts=%v", d.leftCollapsed, tt.Texts())
 	}
 }
@@ -53,7 +53,7 @@ func TestNativeOverviewAndHostModal(t *testing.T) {
 	d := newTestDesk(t)
 	tt := ui.NewTester(d.view, 1200, 800)
 
-	if !tt.HasText("MySSH") || !tt.HasText("编排写内容，任务选主机") {
+	if !tt.HasText("Fletra") || !tt.HasText("编排写内容，任务选主机") {
 		t.Fatalf("overview did not render: %q", tt.Texts())
 	}
 	if tt.HasText("总览") || tt.HasText("关闭标签") {

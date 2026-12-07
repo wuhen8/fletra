@@ -104,10 +104,10 @@ func (d *desk) closeEditorNativeWindow() {
 func editorNativeTitle(w *editorWindow) string {
 	if w != nil && w.Active >= 0 && w.Active < len(w.Tabs) {
 		if name := w.Tabs[w.Active].Entry.Name; name != "" {
-			return "MySSH — " + name
+			return "Fletra — " + name
 		}
 	}
-	return "MySSH — " + L("编辑器")
+	return "Fletra — " + L("编辑器")
 }
 
 func (d *desk) syncEditorWindowTitle() {

@@ -29,7 +29,7 @@ func TestFlowPackageRoundTripIncludesInputsAndNoHosts(t *testing.T) {
 		RemoteDir: "/srv/releases", ArtifactPaths: []string{"dist/release.tar.gz"}, RunAs: ExecAsRoot,
 		CreatedAt: time.Now().Add(-time.Hour), UpdatedAt: time.Now(),
 	}
-	out := filepath.Join(t.TempDir(), "release.mysshflow")
+	out := filepath.Join(t.TempDir(), "release.fletraflow")
 	if err := ExportFlowPackage(d.app.dir, flow, out); err != nil {
 		t.Fatal(err)
 	}
@@ -85,13 +85,42 @@ func TestFlowPackageRoundTripIncludesInputsAndNoHosts(t *testing.T) {
 	}
 }
 
+func TestImportLegacyFlowPackageFormat(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	pkg := filepath.Join(t.TempDir(), "legacy.mysshflow")
+	f, err := os.Create(pkg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zw := zip.NewWriter(f)
+	manifest := flowPackageManifest{
+		Format: legacyFlowPackageFormat, Version: flowPackageVersion,
+		Flow: OrchestrationConfig{Name: "旧包", ScriptType: FlowShell, Script: "echo legacy"},
+	}
+	body, _ := json.Marshal(manifest)
+	mw, _ := zw.CreateHeader(&zip.FileHeader{Name: flowPackageManifestName})
+	_, _ = mw.Write(body)
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	got, err := ImportFlowPackage(d.app.dir, pkg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "旧包" || got.Script != "echo legacy" {
+		t.Fatalf("imported legacy flow = %+v", got)
+	}
+}
+
 func TestFlowPackageExportFailsWhenInputMissing(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	err := ExportFlowPackage(d.app.dir, OrchestrationConfig{
 		ID: "flow_x", Name: "缺失", ScriptType: FlowShell, Script: "echo ok",
 		InputFiles: []string{filepath.Join(t.TempDir(), "not-there.txt")},
-	}, filepath.Join(t.TempDir(), "x.mysshflow"))
+	}, filepath.Join(t.TempDir(), "x.fletraflow"))
 	if err == nil || !strings.Contains(err.Error(), "输入文件") {
 		t.Fatalf("missing input export error = %v", err)
 	}
@@ -100,7 +129,7 @@ func TestFlowPackageExportFailsWhenInputMissing(t *testing.T) {
 func TestImportFlowPackageRejectsEscapingInputPath(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	pkg := filepath.Join(t.TempDir(), "bad.mysshflow")
+	pkg := filepath.Join(t.TempDir(), "bad.fletraflow")
 	f, err := os.Create(pkg)
 	if err != nil {
 		t.Fatal(err)

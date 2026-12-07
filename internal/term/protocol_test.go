@@ -51,7 +51,7 @@ func TestDeviceAttributesAndVersion(t *testing.T) {
 		t.Fatalf("DA2 = %q", got)
 	}
 	e.WriteString("\x1b[>q")
-	if got := takeReplies(t, e); !strings.HasPrefix(got, "\x1bP>|MySSH") {
+	if got := takeReplies(t, e); !strings.HasPrefix(got, "\x1bP>|Fletra") {
 		t.Fatalf("XTVERSION = %q", got)
 	}
 }
@@ -246,7 +246,7 @@ func TestKittySharedMemory(t *testing.T) {
 	if _, err := os.Stat(dir); err != nil {
 		t.Skip("no /dev/shm")
 	}
-	name := "myssh-test-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	name := "fletra-test-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	path := filepath.Join(dir, name)
 	raw, err := base64.StdEncoding.DecodeString(pngBase64(t))
 	if err != nil {

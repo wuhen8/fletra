@@ -436,7 +436,7 @@ func TestMQTTAgentSettingsPersist(t *testing.T) {
 	settings := app.store.Settings()
 	settings.MQTTEnabled = true
 	settings.MQTTBrokerURL = "broker.example.com:1883"
-	settings.MQTTClientID = "myssh-test"
+	settings.MQTTClientID = "fletra-test"
 	settings.MQTTUsername = "u"
 	settings.MQTTCommandTimeoutSec = 45
 	settings.MQTTDefaultGroup = "edge"
@@ -452,7 +452,7 @@ func TestMQTTAgentSettingsPersist(t *testing.T) {
 	}
 	defer app2.Close()
 	got := app2.store.Settings()
-	if !got.MQTTEnabled || got.MQTTBrokerURL != "broker.example.com:1883" || got.MQTTClientID != "myssh-test" || got.MQTTUsername != "u" || got.MQTTCommandTimeoutSec != 45 || got.MQTTDefaultGroup != "edge" {
+	if !got.MQTTEnabled || got.MQTTBrokerURL != "broker.example.com:1883" || got.MQTTClientID != "fletra-test" || got.MQTTUsername != "u" || got.MQTTCommandTimeoutSec != 45 || got.MQTTDefaultGroup != "edge" {
 		t.Fatalf("settings did not persist: %+v", got)
 	}
 	if len(got.MQTTIgnoredAgents) != 1 || got.MQTTIgnoredAgents[0] != "aabbcc112233" {

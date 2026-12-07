@@ -52,7 +52,7 @@ func TestUIFlowRunOnlyShot(t *testing.T) {
 	o := OrchestrationConfig{
 		ID: "flow-run-only", Name: "重建搜索索引", Description: "只执行重建任务，不收集结果文件。",
 		ScriptType: FlowShell, Script: "set -eu\nprintf 'rebuild index\\n'\n",
-		RemoteDir: "/srv/myssh", RunAs: ExecAsUser,
+		RemoteDir: "/srv/fletra", RunAs: ExecAsUser,
 		CreatedAt: time.Now().Add(-24 * time.Hour), UpdatedAt: time.Now(),
 	}
 	if err := d.app.store.UpsertOrchestration(o); err != nil {

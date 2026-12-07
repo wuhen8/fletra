@@ -45,7 +45,7 @@ var ptyRegistry = struct {
 	m map[string]*ptySession
 }{m: map[string]*ptySession{}}
 
-// ptyRequestToken is identical to MySSH's agentPtyRequestToken. It binds the
+// ptyRequestToken is identical to Fletra's agentPtyRequestToken. It binds the
 // request fields into the already-signed Cmd string, so a broker cannot alter
 // keystrokes or session parameters without invalidating the signature.
 func ptyRequestToken(req CommandReq) string {
@@ -298,7 +298,7 @@ func ptyEnv(shell string) []string {
 		}
 		out = append(out, kv)
 	}
-	program := "MySSH Agent"
+	program := "Fletra Agent"
 	return append(out,
 		"TERM=xterm-256color",
 		"COLORTERM=truecolor",

@@ -15,13 +15,13 @@ import (
 // TestAgentTerminalEndToEnd runs the real agent binary against a real MQTT
 // broker. It is opt-in so the normal test suite does not require a broker:
 //
-//	MYSSH_E2E_BROKER=tcp://127.0.0.1:18831 \
-//	MYSSH_E2E_AGENT=/path/to/myssh-agent go test -run TestAgentTerminalEndToEnd .
+//	FLETRA_E2E_BROKER=tcp://127.0.0.1:18831 \
+//	FLETRA_E2E_AGENT=/path/to/fletra-agent go test -run TestAgentTerminalEndToEnd .
 func TestAgentTerminalEndToEnd(t *testing.T) {
-	broker := strings.TrimSpace(os.Getenv("MYSSH_E2E_BROKER"))
-	agentBin := strings.TrimSpace(os.Getenv("MYSSH_E2E_AGENT"))
+	broker := strings.TrimSpace(os.Getenv("FLETRA_E2E_BROKER"))
+	agentBin := strings.TrimSpace(os.Getenv("FLETRA_E2E_AGENT"))
 	if broker == "" || agentBin == "" {
-		t.Skip("set MYSSH_E2E_BROKER and MYSSH_E2E_AGENT to run the real broker test")
+		t.Skip("set FLETRA_E2E_BROKER and FLETRA_E2E_AGENT to run the real broker test")
 	}
 	if _, err := os.Stat(agentBin); err != nil {
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestAgentTerminalEndToEnd(t *testing.T) {
 		output.Write(data)
 		mu.Unlock()
 	})
-	if err := shell.Write([]byte("cd /tmp && printf 'myssh-e2e-ok %s\\n' \"$PWD\"\n")); err != nil {
+	if err := shell.Write([]byte("cd /tmp && printf 'fletra-e2e-ok %s\\n' \"$PWD\"\n")); err != nil {
 		t.Fatal(err)
 	}
 	if err := shell.Resize(100, 30); err != nil {
@@ -110,7 +110,7 @@ func TestAgentTerminalEndToEnd(t *testing.T) {
 		mu.Lock()
 		got := output.String()
 		mu.Unlock()
-		if strings.Contains(got, "myssh-e2e-ok /tmp") {
+		if strings.Contains(got, "fletra-e2e-ok /tmp") {
 			return
 		}
 		time.Sleep(100 * time.Millisecond)

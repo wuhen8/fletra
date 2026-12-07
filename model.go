@@ -9,7 +9,7 @@ const (
 	ProtocolSerial = "serial"
 	ProtocolFTP    = "ftp"
 	// ProtocolAgent is an MQTT-discovered device. It has no TCP address and
-	// no interactive shell; MySSH talks to it through the MQTT broker.
+	// no interactive shell; Fletra talks to it through the MQTT broker.
 	ProtocolAgent = "agent"
 )
 

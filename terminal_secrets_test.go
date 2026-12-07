@@ -27,13 +27,13 @@ func TestLocalSecretCommandExpandsDirectly(t *testing.T) {
 	if command != "echo 123456\r" {
 		t.Fatalf("terminal command = %q, want direct expansion", command)
 	}
-	if strings.Contains(command, ".myssh-") || strings.Contains(command, "nohup") || strings.Contains(command, ". '") {
+	if strings.Contains(command, ".fletra-") || strings.Contains(command, "nohup") || strings.Contains(command, ". '") {
 		t.Fatalf("terminal command still stages a script: %q", command)
 	}
 	if d.commandText != "" {
 		t.Fatalf("command input not cleared: %q", d.commandText)
 	}
-	if files, err := filepath.Glob(filepath.Join(temp, ".myssh-*")); err != nil || len(files) != 0 {
+	if files, err := filepath.Glob(filepath.Join(temp, ".fletra-*")); err != nil || len(files) != 0 {
 		t.Fatalf("staged files = %v, %v", files, err)
 	}
 	if masked := string(ls.Term.maskTerminalOutput([]byte("result 123456\n"))); masked != "result ***\n" {

@@ -164,7 +164,7 @@ func (h *Hub) openProxyClient(ctx context.Context, jump HostConfig, parent *ssh.
 		Auth:            plan.methods,
 		HostKeyCallback: h.hostKeyCallback(ctx, jump),
 		Timeout:         timeout,
-		ClientVersion:   "SSH-2.0-MySSH_0.1",
+		ClientVersion:   "SSH-2.0-Fletra_0.2",
 	}
 	cc, chans, reqs, err := ssh.NewClientConn(raw, addr, cfg)
 	if err != nil {

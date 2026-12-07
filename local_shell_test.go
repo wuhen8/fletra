@@ -33,7 +33,7 @@ func TestLocalShellInteractive(t *testing.T) {
 	if err := sh.Resize(120, 40); err != nil {
 		t.Fatalf("resize: %v", err)
 	}
-	if err := sh.Write([]byte("printf 'MYSSH_LOCAL_OK\\n'\n")); err != nil {
+	if err := sh.Write([]byte("printf 'FLETRA_LOCAL_OK\\n'\n")); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 
@@ -42,7 +42,7 @@ func TestLocalShellInteractive(t *testing.T) {
 		mu.Lock()
 		got := out.String()
 		mu.Unlock()
-		if strings.Contains(got, "MYSSH_LOCAL_OK") {
+		if strings.Contains(got, "FLETRA_LOCAL_OK") {
 			if sh.ShellName() != "sh" {
 				t.Fatalf("shell name = %q", sh.ShellName())
 			}
@@ -299,32 +299,32 @@ func envValue(env []string, key string) (string, bool) {
 func TestLocalShellEnvLoadsLoginProfile(t *testing.T) {
 	home := t.TempDir()
 	profile := filepath.Join(home, ".profile")
-	if err := os.WriteFile(profile, []byte("export MYSSH_LOGIN_MARK=from-profile\nexport PATH=\"$HOME/myssh-bin:$PATH\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(profile, []byte("export FLETRA_LOGIN_MARK=from-profile\nexport PATH=\"$HOME/fletra-bin:$PATH\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
 	t.Setenv("PATH", "/usr/bin:/bin")
 
 	env := localShellEnv("/bin/sh")
-	if got, _ := envGet(env, "MYSSH_LOGIN_MARK"); got != "from-profile" {
+	if got, _ := envGet(env, "FLETRA_LOGIN_MARK"); got != "from-profile" {
 		t.Fatalf("login profile marker = %q, env=%v", got, env)
 	}
-	if path, _ := envGet(env, "PATH"); !strings.Contains(path, filepath.Join(home, "myssh-bin")) {
+	if path, _ := envGet(env, "PATH"); !strings.Contains(path, filepath.Join(home, "fletra-bin")) {
 		t.Fatalf("login profile PATH = %q", path)
 	}
 }
 
 func TestLocalShellEnvKeepsSSHWrapperFirst(t *testing.T) {
 	env := localShellEnv("/bin/sh",
-		"MYSSH_REAL_SSH=/usr/bin/ssh",
-		"MYSSH_WRAPPER_BIN=/tmp/myssh-wrapper",
+		"FLETRA_REAL_SSH=/usr/bin/ssh",
+		"FLETRA_WRAPPER_BIN=/tmp/fletra-wrapper",
 	)
 	path, _ := envGet(env, "PATH")
-	if !strings.HasPrefix(path, "/tmp/myssh-wrapper:") {
+	if !strings.HasPrefix(path, "/tmp/fletra-wrapper:") {
 		t.Fatalf("wrapper is not first in PATH: %q", path)
 	}
-	if _, ok := envGet(env, "MYSSH_WRAPPER_BIN"); ok {
-		t.Fatal("MYSSH_WRAPPER_BIN should not remain in the shell environment")
+	if _, ok := envGet(env, "FLETRA_WRAPPER_BIN"); ok {
+		t.Fatal("FLETRA_WRAPPER_BIN should not remain in the shell environment")
 	}
 }
 

@@ -33,6 +33,9 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+		if err := migrateLegacyUserData(dir); err != nil {
+			log.Printf("migrate MySSH data to Fletra: %v", err)
+		}
 		d, err := newDeskWithSSHSync(dir)
 		if err != nil {
 			log.Fatal(err)
@@ -47,7 +50,7 @@ func main() {
 		// the matching palette for this window.
 		mygo.Theme.SetSource(themeSourceFor(d.settings.Theme))
 		win = mygo.NewWindow(mygo.WindowOptions{
-			Title:     "MySSH",
+			Title:     "Fletra",
 			Width:     1360,
 			Height:    880,
 			MinWidth:  608,

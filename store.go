@@ -105,6 +105,15 @@ func (s *Store) load() error {
 		s.cfg.Settings.SSHConfigGroup = "ssh_config"
 		changed = true
 	}
+	if migrateLegacyFlowInputs(s.cfg.Flows, s.dir) {
+		changed = true
+	}
+	// A profile copied from MySSH may still carry the old default log
+	// filename. Keep the user's naming pattern but move it to Fletra.
+	if strings.HasPrefix(s.cfg.Settings.LogFileName, "myssh-") {
+		s.cfg.Settings.LogFileName = "fletra-" + strings.TrimPrefix(s.cfg.Settings.LogFileName, "myssh-")
+		changed = true
+	}
 	if s.cfg.Settings.MQTTCommandTimeoutSec <= 0 {
 		s.cfg.Settings.MQTTCommandTimeoutSec = def.MQTTCommandTimeoutSec
 		changed = true
@@ -948,7 +957,7 @@ func defaultSettings() Settings {
 		Concurrency:           4,
 		ConnectTimeoutSec:     15,
 		SSHConfigGroup:        "ssh_config",
-		LogFileName:           "myssh-${date}.log",
+		LogFileName:           "fletra-${date}.log",
 		TaskLogSuccessName:    "task-success-${date}.log",
 		TaskLogFailureName:    "task-failure-${date}.log",
 		TerminalView:          "tabs",

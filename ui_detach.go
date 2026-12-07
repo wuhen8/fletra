@@ -52,7 +52,7 @@ func (d *desk) detachTabAt(tabID string, x, y float32) bool {
 }
 
 func (d *desk) createDetachedTabWindow(tab workTab, x, y float32) *detachedTabWindow {
-	title := "MySSH — " + d.tabDisplayTitle(tab)
+	title := "Fletra — " + d.tabDisplayTitle(tab)
 	winW, winH := 980, 680
 	px, py := detachedWindowPosition(d, x, y, winW, winH)
 	dw := &detachedTabWindow{TabID: tab.ID, Title: title, ReadyAt: time.Now().Add(600 * time.Millisecond)}
@@ -496,7 +496,7 @@ func (d *desk) detachedTabView(c *ui.Context, tabID string) {
 	tab := d.tabs[i]
 	dw := d.detachedTabs[tabID]
 	if dw != nil && dw.Win != nil {
-		title := "MySSH — " + d.tabDisplayTitle(tab)
+		title := "Fletra — " + d.tabDisplayTitle(tab)
 		if title != dw.Title {
 			dw.Title = title
 			dw.Win.SetTitle(title)

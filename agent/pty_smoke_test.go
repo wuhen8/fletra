@@ -21,7 +21,7 @@ func TestPtySmoke(t *testing.T) {
 		t.Fatalf("start %q: %v", shell, err)
 	}
 	defer cmd.Process.Kill()
-	if _, err := term.Write([]byte("printf 'myssh-pty-ok\\n'\n")); err != nil {
+	if _, err := term.Write([]byte("printf 'fletra-pty-ok\\n'\n")); err != nil {
 		t.Fatal(err)
 	}
 	out := make(chan string, 1)
@@ -32,7 +32,7 @@ func TestPtySmoke(t *testing.T) {
 			n, err := term.Read(buf)
 			if n > 0 {
 				sb.Write(buf[:n])
-				if strings.Contains(sb.String(), "myssh-pty-ok") {
+				if strings.Contains(sb.String(), "fletra-pty-ok") {
 					out <- sb.String()
 					return
 				}
@@ -44,7 +44,7 @@ func TestPtySmoke(t *testing.T) {
 	}()
 	select {
 	case got := <-out:
-		if !strings.Contains(got, "myssh-pty-ok") {
+		if !strings.Contains(got, "fletra-pty-ok") {
 			t.Fatalf("unexpected pty output: %q", got)
 		}
 	case <-time.After(3 * time.Second):
