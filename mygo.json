@@ -1,0 +1,17 @@
+{
+  "name": "MySSH",
+  "identifier": "com.myssh.app",
+  "version": "0.1.146",
+  "out": "build",
+  "webview": false,
+  "linux": {
+    "maintainer": "MySSH",
+    "comment": "Native SSH, Telnet, serial and FTP workbench with orchestration packages, repeatable tasks, SFTP, local terminal and optional auto-discovered MQTT agents",
+    "categories": [
+      "Utility",
+      "Network"
+    ],
+    "command": "myssh",
+    "formats": []
+  }
+}

@@ -1,0 +1,22 @@
+node_modules/
+/dist/
+/build/
+/.mygo/
+mygo_windows_*.syso
+
+# Local binaries and test artifacts
+/myssh
+/myssh.exe
+/term.test
+*.test
+*.dmg
+/agent/myssh-agent.exe
+/agent/build/
+.DS_Store
+
+# Local runtime data
+/vault.bin
+/vault.key
+/config.json
+.env
+.env.*
