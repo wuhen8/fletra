@@ -6,6 +6,8 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/wuhen8/fletra/internal/migrate"
 )
 
 func main() {
@@ -32,7 +34,7 @@ func main() {
 		// Migrate before opening PathLogs: on Linux and Windows the crash
 		// log lives under the data directory, and creating it first would
 		// make the new profile look non-empty.
-		if err := migrateLegacyUserData(dir); err != nil {
+		if err := migrate.LegacyUserData(dir); err != nil {
 			log.Printf("migrate MySSH data to Fletra: %v", err)
 		}
 		// MyGo writes an unhandled panic to PathLogs/crash.log; point the

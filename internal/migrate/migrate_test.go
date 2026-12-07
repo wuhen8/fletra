@@ -1,4 +1,4 @@
-package main
+package migrate
 
 import (
 	"os"
@@ -21,7 +21,7 @@ func TestMigrateLegacyUserDataCopiesProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := migrateLegacyUserDataFrom(oldDir, newDir); err != nil {
+	if err := LegacyUserDataFrom(oldDir, newDir); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(filepath.Join(newDir, "config.json"))
@@ -55,7 +55,7 @@ func TestMigrateLegacyUserDataDoesNotOverwriteProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := migrateLegacyUserDataFrom(oldDir, newDir); err != nil {
+	if err := LegacyUserDataFrom(oldDir, newDir); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(filepath.Join(newDir, "config.json"))
@@ -82,7 +82,7 @@ func TestMigrateLegacyUserDataPreservesExistingLogs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := migrateLegacyUserDataFrom(oldDir, newDir); err != nil {
+	if err := LegacyUserDataFrom(oldDir, newDir); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.ReadFile(filepath.Join(newDir, "config.json")); err != nil || string(got) != "old-config" {
@@ -95,7 +95,7 @@ func TestMigrateLegacyUserDataPreservesExistingLogs(t *testing.T) {
 
 func TestMigrateLegacyUserDataMissingProfile(t *testing.T) {
 	newDir := t.TempDir()
-	if err := migrateLegacyUserDataFrom(filepath.Join(t.TempDir(), "missing"), newDir); err != nil {
+	if err := LegacyUserDataFrom(filepath.Join(t.TempDir(), "missing"), newDir); err != nil {
 		t.Fatal(err)
 	}
 }

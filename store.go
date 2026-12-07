@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 
+	"github.com/wuhen8/fletra/internal/migrate"
 	"github.com/wuhen8/fletra/internal/store"
 )
 
@@ -23,7 +24,7 @@ func OpenStore(dir string) (*Store, error) {
 		_ = s.SetSettings(settings)
 	}
 	flows := s.Orchestrations()
-	if migrateLegacyFlowInputs(flows, s.Dir()) {
+	if migrate.LegacyFlowInputs(flows, s.Dir()) {
 		for _, f := range flows {
 			_ = s.UpsertOrchestration(f)
 		}

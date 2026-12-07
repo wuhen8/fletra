@@ -1,4 +1,4 @@
-package main
+package migrate
 
 import (
 	"fmt"
@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/wuhen8/fletra/internal/model"
 )
 
 // legacyAppName is the application name used by MySSH through 0.1.146.
@@ -14,18 +16,18 @@ import (
 // credentials and window state do not disappear after the rename.
 const legacyAppName = "MySSH"
 
-// migrateLegacyUserData copies the old MySSH data directory into the new
+// LegacyUserData copies the old MySSH data directory into the new
 // Fletra directory. It only runs when the new directory is empty; an existing
 // Fletra profile is never overwritten.
-func migrateLegacyUserData(newDir string) error {
-	oldDir, err := legacyUserDataDir()
+func LegacyUserData(newDir string) error {
+	oldDir, err := LegacyUserDataDir()
 	if err != nil {
 		return err
 	}
-	return migrateLegacyUserDataFrom(oldDir, newDir)
+	return LegacyUserDataFrom(oldDir, newDir)
 }
 
-func legacyUserDataDir() (string, error) {
+func LegacyUserDataDir() (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
@@ -33,7 +35,7 @@ func legacyUserDataDir() (string, error) {
 	return filepath.Join(dir, legacyAppName), nil
 }
 
-func migrateLegacyUserDataFrom(oldDir, newDir string) error {
+func LegacyUserDataFrom(oldDir, newDir string) error {
 	oldDir = strings.TrimSpace(oldDir)
 	newDir = strings.TrimSpace(newDir)
 	if oldDir == "" || newDir == "" {
@@ -96,10 +98,10 @@ func migrateLegacyUserDataFrom(oldDir, newDir string) error {
 	return nil
 }
 
-// migrateLegacyFlowInputs rewrites only input paths that lived inside the
+// LegacyFlowInputs rewrites only input paths that lived inside the
 // old MySSH data directory. User files elsewhere are left untouched.
-func migrateLegacyFlowInputs(flows []OrchestrationConfig, newDir string) bool {
-	oldDir, err := legacyUserDataDir()
+func LegacyFlowInputs(flows []model.OrchestrationConfig, newDir string) bool {
+	oldDir, err := LegacyUserDataDir()
 	if err != nil || strings.TrimSpace(oldDir) == "" {
 		return false
 	}
