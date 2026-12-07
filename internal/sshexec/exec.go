@@ -1,4 +1,4 @@
-package main
+package sshexec
 
 import (
 	"bytes"
@@ -9,19 +9,21 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/wuhen8/fletra/internal/i18n"
 )
 
-// runOnClient runs a command and streams its output. The exit code is
+// Run runs a command and streams its output. The exit code is
 // returned even when the command exits non-zero; err reports a failure to
 // start or a broken connection.
-func runOnClient(ctx context.Context, client *ssh.Client, command string, onChunk func(kind string, data []byte), start time.Time) (int, error) {
-	return runOnClientStarted(ctx, client, command, nil, onChunk, start, nil)
+func Run(ctx context.Context, client *ssh.Client, command string, onChunk func(kind string, data []byte), start time.Time) (int, error) {
+	return RunStarted(ctx, client, command, nil, onChunk, start, nil)
 }
 
-// runOnClientStarted is runOnClient with a callback fired only after the
+// RunStarted is Run with a callback fired only after the
 // remote command was accepted by Start. Orchestration uses it to distinguish
 // "executed but failed" from "never executed".
-func runOnClientStarted(ctx context.Context, client *ssh.Client, command string, stdin []byte, onChunk func(kind string, data []byte), start time.Time, onStarted func()) (int, error) {
+func RunStarted(ctx context.Context, client *ssh.Client, command string, stdin []byte, onChunk func(kind string, data []byte), start time.Time, onStarted func()) (int, error) {
 	sess, err := client.NewSession()
 	if err != nil {
 		return -1, err
@@ -76,7 +78,7 @@ func runOnClientStarted(ctx context.Context, client *ssh.Client, command string,
 	wg.Wait()
 	waitErr := sess.Wait()
 	if ctx.Err() != nil {
-		return -1, errors.New(L("已取消"))
+		return -1, errors.New(i18n.L("已取消"))
 	}
 	if waitErr == nil {
 		return 0, nil

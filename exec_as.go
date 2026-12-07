@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/wuhen8/fletra/internal/sshexec"
 )
 
 const (
@@ -36,7 +38,7 @@ func (t *execTarget) prepare(command string) (string, []byte) {
 
 func (t *execTarget) run(ctx context.Context, command string, onChunk func(kind string, data []byte), start time.Time, onStarted func()) (int, error) {
 	wrapped, stdin := t.prepare(command)
-	return runOnClientStarted(ctx, t.client, wrapped, stdin, onChunk, start, onStarted)
+	return sshexec.RunStarted(ctx, t.client, wrapped, stdin, onChunk, start, onStarted)
 }
 
 // runQuiet runs a short helper command and reports a non-zero status as an

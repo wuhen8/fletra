@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"time"
+
+	"github.com/wuhen8/fletra/internal/sshexec"
 )
 
 // Sessions is the service for connections and interactive terminals.
@@ -88,7 +90,7 @@ func (s *Sessions) RunCommand(ctx context.Context, hostID, command string) (Comm
 	}
 	var out []byte
 	start := time.Now()
-	code, err := runOnClient(ctx, client, command, func(kind string, data []byte) {
+	code, err := sshexec.Run(ctx, client, command, func(kind string, data []byte) {
 		if kind == "stdout" || kind == "stderr" {
 			out = append(out, data...)
 		}
