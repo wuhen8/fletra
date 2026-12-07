@@ -5,7 +5,17 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/wuhen8/fletra/internal/sshconfig"
 )
+
+func init() {
+	sshconfig.SetTranslator(func(source string) string { return L(source) })
+}
+
+func localSSHUser() string {
+	return sshconfig.LocalSSHUser()
+}
 
 func defaultSSHConfigPath() string {
 	if home, err := os.UserHomeDir(); err == nil {
@@ -43,7 +53,7 @@ func (h *Hosts) SyncSSHConfig(path, group string) (SSHConfigSyncResult, error) {
 			return SSHConfigSyncResult{}, err
 		}
 	}
-	imported, err := ParseSSHConfig(path)
+	imported, err := sshconfig.ParseSSHConfig(path)
 	if err != nil {
 		return SSHConfigSyncResult{}, err
 	}
