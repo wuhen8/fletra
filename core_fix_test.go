@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/wuhen8/fletra/internal/atomicfile"
 )
 
 func TestWriteLocalAtomicKeepsExistingOnFailure(t *testing.T) {
@@ -14,7 +16,7 @@ func TestWriteLocalAtomicKeepsExistingOnFailure(t *testing.T) {
 	if err := os.WriteFile(path, []byte("old-content"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	err := writeLocalAtomic(path, 0o644, func(f *os.File) error {
+	err := atomicfile.WriteLocal(path, 0o644, func(f *os.File) error {
 		if _, err := f.Write([]byte("partial")); err != nil {
 			return err
 		}
@@ -45,7 +47,7 @@ func TestWriteLocalAtomicReplacesOnSuccess(t *testing.T) {
 	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeLocalAtomic(path, 0o640, func(f *os.File) error {
+	if err := atomicfile.WriteLocal(path, 0o640, func(f *os.File) error {
 		_, err := f.Write([]byte("new"))
 		return err
 	}); err != nil {

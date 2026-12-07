@@ -19,6 +19,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/pkg/sftp"
 
+	"github.com/wuhen8/fletra/internal/atomicfile"
 	"github.com/wuhen8/fletra/internal/textenc"
 )
 
@@ -370,7 +371,7 @@ func (f *Files) SaveTextRevisionEncoded(ctx context.Context, hostID, remotePath,
 	}
 	stopCancel := closeSFTPOnCancel(ctx, client)
 	defer stopCancel()
-	target, err := resolveRemoteWriteTarget(client, remotePath)
+	target, err := atomicfile.ResolveRemoteWriteTarget(client, remotePath)
 	if err != nil {
 		return "", err
 	}
@@ -483,7 +484,7 @@ func (f *Files) createFileViaShell(ctx context.Context, hostID, remotePath strin
 }
 
 func writeRemoteText(client *sftp.Client, remotePath string, data []byte) error {
-	target, err := resolveRemoteWriteTarget(client, remotePath)
+	target, err := atomicfile.ResolveRemoteWriteTarget(client, remotePath)
 	if err != nil {
 		return err
 	}
@@ -494,7 +495,7 @@ func writeRemoteText(client *sftp.Client, remotePath string, data []byte) error 
 	if info.IsDir() || !info.Mode().IsRegular() {
 		return errors.New(L("这不是普通文件，不能保存为文本文件"))
 	}
-	tmp, err := remoteTempPath(target)
+	tmp, err := atomicfile.RemoteTempPath(target)
 	if err != nil {
 		return err
 	}
@@ -524,7 +525,7 @@ func writeRemoteText(client *sftp.Client, remotePath string, data []byte) error 
 		// safe, so a permission-preservation failure should not reject the save.
 		_ = client.Chmod(tmp, mode)
 	}
-	if err := renameRemoteFile(client, tmp, target); err != nil {
+	if err := atomicfile.RenameRemoteFile(client, tmp, target); err != nil {
 		return err
 	}
 	cleanup = false
@@ -554,7 +555,7 @@ func (f *Files) writeTextViaShell(ctx context.Context, hostID, remotePath string
 	var stderr bytes.Buffer
 	sess.Stderr = &stderr
 	done := make(chan error, 1)
-	tmp, err := remoteTempPath(remotePath)
+	tmp, err := atomicfile.RemoteTempPath(remotePath)
 	if err != nil {
 		return err
 	}
@@ -613,7 +614,7 @@ func (f *Files) DownloadFolder(ctx context.Context, hostID, remotePath, localZip
 	if name == "." || name == "/" || name == "" {
 		name = "download"
 	}
-	return writeLocalAtomic(localZip, 0o644, func(dst *os.File) error {
+	return atomicfile.WriteLocal(localZip, 0o644, func(dst *os.File) error {
 		zw := zip.NewWriter(dst)
 		rootHdr := &zip.FileHeader{Name: name + "/", Method: zip.Store}
 		rootHdr.SetMode(info.Mode())
@@ -960,11 +961,11 @@ func copyLocalToRemote(ctx context.Context, client *sftp.Client, local, remote s
 	if err := mkdirAll(client, path.Dir(remote)); err != nil {
 		return err
 	}
-	target, err := resolveRemoteWriteTarget(client, remote)
+	target, err := atomicfile.ResolveRemoteWriteTarget(client, remote)
 	if err != nil {
 		return err
 	}
-	tmp, err := remoteTempPath(target)
+	tmp, err := atomicfile.RemoteTempPath(target)
 	if err != nil {
 		return err
 	}
@@ -1021,7 +1022,7 @@ func copyLocalToRemote(ctx context.Context, client *sftp.Client, local, remote s
 	if info.Mode().Perm() != 0 {
 		_ = client.Chmod(tmp, info.Mode().Perm())
 	}
-	if err := renameRemoteFile(client, tmp, target); err != nil {
+	if err := atomicfile.RenameRemoteFile(client, tmp, target); err != nil {
 		return err
 	}
 	cleanup = false
@@ -1043,7 +1044,7 @@ func downloadTo(ctx context.Context, client *sftp.Client, remote, local string) 
 	if info.IsDir() {
 		return errors.New(L("这是文件夹，不能直接下载为文件"))
 	}
-	return writeLocalAtomic(local, info.Mode(), func(dst *os.File) error {
+	return atomicfile.WriteLocal(local, info.Mode(), func(dst *os.File) error {
 		buf := make([]byte, 256*1024)
 		for {
 			if err := ctx.Err(); err != nil {

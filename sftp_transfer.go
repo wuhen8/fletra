@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/pkg/sftp"
+
+	"github.com/wuhen8/fletra/internal/atomicfile"
 )
 
 var (
@@ -219,7 +221,7 @@ func (f *Files) copyLocalToRemoteManaged(ctx context.Context, client *sftp.Clien
 	if err := mkdirAll(client, path.Dir(item.Remote)); err != nil {
 		return 0, err
 	}
-	target, err := resolveRemoteWriteTarget(client, item.Remote)
+	target, err := atomicfile.ResolveRemoteWriteTarget(client, item.Remote)
 	if err != nil {
 		return 0, err
 	}
@@ -292,7 +294,7 @@ func (f *Files) copyLocalToRemoteManaged(ctx context.Context, client *sftp.Clien
 	if info.Mode().Perm() != 0 {
 		_ = client.Chmod(tmp, info.Mode().Perm())
 	}
-	if err := renameRemoteFile(client, tmp, target); err != nil {
+	if err := atomicfile.RenameRemoteFile(client, tmp, target); err != nil {
 		return sent, err
 	}
 	cleanup = false
@@ -464,7 +466,7 @@ func (f *Files) DownloadFolderManaged(ctx context.Context, hostID, remotePath, l
 		name = "download"
 	}
 	cb.progress(0, 0, name)
-	return writeLocalAtomicNotify(localZip, 0o644, func(tmp string) { cb.temp("", tmp) }, func(dst *os.File) error {
+	return atomicfile.WriteLocalNotify(localZip, 0o644, func(tmp string) { cb.temp("", tmp) }, func(dst *os.File) error {
 		zw := zip.NewWriter(dst)
 		rootHdr := &zip.FileHeader{Name: name + "/", Method: zip.Store}
 		rootHdr.SetMode(info.Mode())

@@ -19,6 +19,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/jlaffaye/ftp"
 
+	"github.com/wuhen8/fletra/internal/atomicfile"
 	"github.com/wuhen8/fletra/internal/textenc"
 )
 
@@ -163,7 +164,7 @@ func ftpDownloadTo(ctx context.Context, client *ftp.ServerConn, remote, local st
 		return fmt.Errorf(L("打开远程文件失败：%w"), err)
 	}
 	defer src.Close()
-	return writeLocalAtomic(local, 0o644, func(dst *os.File) error {
+	return atomicfile.WriteLocal(local, 0o644, func(dst *os.File) error {
 		buf := make([]byte, 256*1024)
 		for {
 			if err := ctx.Err(); err != nil {
@@ -245,7 +246,7 @@ func ftpUploadPaths(ctx context.Context, f *Files, hostID, remoteDir string, loc
 			if err := ftpMkdirAll(client, path.Dir(item.Remote)); err != nil {
 				return err
 			}
-			tmp, err := remoteTempPath(item.Remote)
+			tmp, err := atomicfile.RemoteTempPath(item.Remote)
 			if err != nil {
 				return err
 			}
@@ -348,7 +349,7 @@ func ftpWriteTextRevisionEncoded(ctx context.Context, f *Files, hostID, remotePa
 		}
 	}
 	newRevision := textRevision(encoded)
-	tmp, err := remoteTempPath(remotePath)
+	tmp, err := atomicfile.RemoteTempPath(remotePath)
 	if err != nil {
 		return "", err
 	}
@@ -464,7 +465,7 @@ func ftpDownloadFolder(ctx context.Context, f *Files, hostID, remotePath, localZ
 	if name == "." || name == "/" || name == "" {
 		name = "download"
 	}
-	return writeLocalAtomic(localZip, 0o644, func(dst *os.File) error {
+	return atomicfile.WriteLocal(localZip, 0o644, func(dst *os.File) error {
 		zw := zip.NewWriter(dst)
 		rootHdr := &zip.FileHeader{Name: name + "/", Method: zip.Store}
 		rootHdr.SetMode(0o755)
