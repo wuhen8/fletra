@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/wuhen8/fletra/internal/hostimport"
 	"github.com/wuhen8/fletra/internal/sshconfig"
 	"github.com/wuhen8/fletra/internal/textenc"
 )
@@ -10,4 +11,5 @@ import (
 func init() {
 	sshconfig.SetTranslator(func(source string) string { return L(source) })
 	textenc.SetTranslator(func(source string) string { return L(source) })
+	hostimport.SetTranslator(func(source string) string { return L(source) })
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"github.com/wuhen8/fletra/internal/hostimport"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,7 +15,7 @@ func TestParseHostCSVHeadersAndPasswords(t *testing.T) {
 	data := []byte("名称,地址,端口,用户名,普通密码,分组,root执行密码\r\n" +
 		"生产 Web,10.0.0.10,2222,deploy,\"p,w\",生产,\"r,oot\"\r\n" +
 		"仅地址主机,10.0.0.11,,root,secret2,,rootpw2\r\n")
-	out, err := ParseHostCSV(data, ',', "导入组")
+	out, err := hostimport.ParseHostCSV(data, ',', "导入组")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,7 @@ func TestParseHostCSVAutoTrust(t *testing.T) {
 		"web-1,10.0.0.30,yes\n" +
 		"web-2,10.0.0.31,no\n" +
 		"web-3,10.0.0.32,是\n")
-	out, err := ParseHostCSV(data, ',', "导入组")
+	out, err := hostimport.ParseHostCSV(data, ',', "导入组")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +99,7 @@ func TestParseHostCSVPortAndCredential(t *testing.T) {
 	data := []byte("名称,IP地址,端口,认证凭据\n" +
 		"生产库,10.0.0.20,2222,prod-key\n" +
 		"默认端口,10.0.0.21,,prod-key\n")
-	out, err := ParseHostCSV(data, ',', "导入组")
+	out, err := hostimport.ParseHostCSV(data, ',', "导入组")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +116,7 @@ func TestParseHostCSVPortAndCredential(t *testing.T) {
 }
 
 func TestParseHostCSVRejectsBadPort(t *testing.T) {
-	out, err := ParseHostCSV([]byte("ip,port\n10.0.0.1,70000\n"), ',', "")
+	out, err := hostimport.ParseHostCSV([]byte("ip,port\n10.0.0.1,70000\n"), ',', "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +172,7 @@ func TestCSVImportMatchesCredentialName(t *testing.T) {
 }
 
 func TestParseHostCSVRequiresAddressHeader(t *testing.T) {
-	_, err := ParseHostCSV([]byte("name,port\nfoo,22\n"), ',', "")
+	_, err := hostimport.ParseHostCSV([]byte("name,port\nfoo,22\n"), ',', "")
 	if err == nil || !strings.Contains(err.Error(), "主机地址") {
 		t.Fatalf("err = %v", err)
 	}
@@ -275,7 +276,7 @@ func TestBatchRootExecution(t *testing.T) {
 }
 
 func TestCSVTemplateParses(t *testing.T) {
-	out, err := ParseHostCSV([]byte(csvHostTemplate), ',', "导入")
+	out, err := hostimport.ParseHostCSV([]byte(csvHostTemplate), ',', "导入")
 	if err != nil {
 		t.Fatal(err)
 	}

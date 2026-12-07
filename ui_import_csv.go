@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostimport"
 )
 
 const csvHostTemplate = "\ufeff名称,IP地址,端口,用户名,普通密码,普通用户密钥,认证凭据,分组,root执行密码,是否信任\n" +
@@ -19,7 +20,7 @@ const csvHostTemplate = "\ufeff名称,IP地址,端口,用户名,普通密码,普
 func (d *desk) openCSVImportForGroup(group string) {
 	d.csvGroup = group
 	d.csvPath = ""
-	d.csvData = HostImport{}
+	d.csvData = hostimport.HostImport{}
 	d.csvSel = map[int]bool{}
 	d.csvErr = ""
 	d.openCSVImport()
@@ -28,7 +29,7 @@ func (d *desk) openCSVImportForGroup(group string) {
 func (d *desk) openCSVImport() {
 	d.csvModal = true
 	d.csvErr = ""
-	d.csvData = HostImport{}
+	d.csvData = hostimport.HostImport{}
 	d.csvSel = map[int]bool{}
 
 	if d.csvPath != "" {
@@ -38,13 +39,13 @@ func (d *desk) openCSVImport() {
 
 func (d *desk) loadCSV() {
 	d.csvErr = ""
-	d.csvData = HostImport{}
+	d.csvData = hostimport.HostImport{}
 	d.csvSel = map[int]bool{}
 	if strings.TrimSpace(d.csvPath) == "" {
 		d.csvErr = L("请选择 CSV/TSV 文件")
 		return
 	}
-	data, err := ParseHostCSVFile(d.csvPath, d.csvGroup)
+	data, err := hostimport.ParseHostCSVFile(d.csvPath, d.csvGroup)
 	if err != nil {
 		d.csvErr = err.Error()
 		return
@@ -89,7 +90,7 @@ func csvHostKey(address string, port int, credentialID, username string) string 
 	return fmt.Sprintf("%s:%d:user:%s", address, port, username)
 }
 
-func (d *desk) csvHostExists(h ImportedHost) bool {
+func (d *desk) csvHostExists(h hostimport.ImportedHost) bool {
 	for _, existing := range d.hosts {
 		if existing.Name == h.Name {
 			return true
@@ -213,7 +214,7 @@ func (d *desk) csvImportView(c *ui.Context) {
 	})
 }
 
-func (d *desk) csvHostRow(c *ui.Context, idx int, h ImportedHost) {
+func (d *desk) csvHostRow(c *ui.Context, idx int, h hostimport.ImportedHost) {
 	t := c.Theme()
 	exists := d.csvHostExists(h)
 	on := d.csvSel[idx]

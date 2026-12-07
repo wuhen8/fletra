@@ -1,13 +1,26 @@
-package main
+package hostimport
 
 import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 )
+
+var translate = func(source string) string {
+	return source
+}
+
+// SetTranslator installs the application localizer for import diagnostics.
+func SetTranslator(fn func(string) string) {
+	if fn != nil {
+		translate = fn
+	}
+}
 
 // ImportedHost is one row read from a CSV/TSV host list. Password fields are
 // plaintext in memory only and are written to the vault during import.
@@ -71,7 +84,7 @@ func headerField(header string) string {
 func ParseHostCSVFile(path, group string) (HostImport, error) {
 	data, err := os.ReadFile(expandHome(path))
 	if err != nil {
-		return HostImport{}, fmt.Errorf(L("读取文件失败：%w"), err)
+		return HostImport{}, fmt.Errorf("%s: %w", translate("读取文件失败"), err)
 	}
 	comma := ','
 	if strings.EqualFold(strings.TrimSpace(pathExt(path)), ".tsv") {
@@ -96,7 +109,7 @@ func ParseHostCSV(data []byte, comma rune, group string) (HostImport, error) {
 	reader.LazyQuotes = true
 	records, err := reader.ReadAll()
 	if err != nil {
-		return HostImport{}, fmt.Errorf(L("CSV 解析失败：%w"), err)
+		return HostImport{}, fmt.Errorf("%s: %w", translate("CSV 解析失败"), err)
 	}
 	if group == "" {
 		group = "导入"
@@ -123,7 +136,7 @@ func ParseHostCSV(data []byte, comma rune, group string) (HostImport, error) {
 		break
 	}
 	if len(header) == 0 {
-		return HostImport{}, fmt.Errorf("%s", L("文件为空"))
+		return HostImport{}, fmt.Errorf("%s", translate("文件为空"))
 	}
 
 	mapping := map[string]int{}
@@ -131,18 +144,18 @@ func ParseHostCSV(data []byte, comma rune, group string) (HostImport, error) {
 		field := headerField(cell)
 		if field == "" {
 			if strings.TrimSpace(cell) != "" {
-				out.Warnings = append(out.Warnings, fmt.Sprintf(L("忽略未知列「%s」"), strings.TrimSpace(cell)))
+				out.Warnings = append(out.Warnings, fmt.Sprintf(translate("忽略未知列「%s」"), strings.TrimSpace(cell)))
 			}
 			continue
 		}
 		if _, ok := mapping[field]; ok {
-			out.Warnings = append(out.Warnings, fmt.Sprintf(L("列「%s」重复，使用第一列"), strings.TrimSpace(cell)))
+			out.Warnings = append(out.Warnings, fmt.Sprintf(translate("列「%s」重复，使用第一列"), strings.TrimSpace(cell)))
 			continue
 		}
 		mapping[field] = idx
 	}
 	if _, ok := mapping["address"]; !ok {
-		return HostImport{}, fmt.Errorf("%s", L("缺少主机地址列。表头示例：name,host,port,username,password,group,allow_root_login,root_password"))
+		return HostImport{}, fmt.Errorf("%s", translate("缺少主机地址列。表头示例：name,host,port,username,password,group,allow_root_login,root_password"))
 	}
 	out.Header = header
 
@@ -164,7 +177,7 @@ func ParseHostCSV(data []byte, comma rune, group string) (HostImport, error) {
 		}
 		count++
 		if count > 5000 {
-			return HostImport{}, fmt.Errorf("%s", L("单次最多导入 5000 台主机"))
+			return HostImport{}, fmt.Errorf("%s", translate("单次最多导入 5000 台主机"))
 		}
 		cell := func(field string) string {
 			idx, ok := mapping[field]
@@ -189,12 +202,12 @@ func ParseHostCSV(data []byte, comma rune, group string) (HostImport, error) {
 			Port:         22,
 		}
 		if ih.Address == "" {
-			ih.Err = L("缺少主机地址")
+			ih.Err = translate("缺少主机地址")
 		}
 		if p := cell("port"); p != "" {
 			n, err := strconv.Atoi(p)
 			if err != nil || n < 1 || n > 65535 {
-				ih.Err = L("端口需在 1 到 65535 之间")
+				ih.Err = translate("端口需在 1 到 65535 之间")
 			} else {
 				ih.Port = n
 			}
@@ -208,7 +221,7 @@ func ParseHostCSV(data []byte, comma rune, group string) (HostImport, error) {
 		out.Hosts = append(out.Hosts, ih)
 	}
 	if len(out.Hosts) == 0 {
-		return HostImport{}, fmt.Errorf("%s", L("没有数据行"))
+		return HostImport{}, fmt.Errorf("%s", translate("没有数据行"))
 	}
 	return out, nil
 }
@@ -238,4 +251,19 @@ func firstNonEmptyLine(data []byte) string {
 		}
 	}
 	return ""
+}
+
+func expandHome(p string) string {
+	if p == "" {
+		return ""
+	}
+	if p == "~" {
+		home, _ := os.UserHomeDir()
+		return home
+	}
+	if strings.HasPrefix(p, "~/") || (runtime.GOOS == "windows" && strings.HasPrefix(p, `~\`)) {
+		home, _ := os.UserHomeDir()
+		return filepath.Join(home, p[2:])
+	}
+	return p
 }

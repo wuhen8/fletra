@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/agentproto"
+	"github.com/wuhen8/fletra/internal/hostimport"
 )
 
 const (
@@ -321,7 +322,7 @@ type desk struct {
 
 	csvModal bool
 	csvPath  string
-	csvData  HostImport
+	csvData  hostimport.HostImport
 	csvErr   string
 	csvSel   map[int]bool
 	csvGroup string
