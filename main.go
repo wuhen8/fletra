@@ -25,17 +25,20 @@ func main() {
 	})
 
 	mygo.App.WhenReady(func() {
-		// MyGo writes an unhandled panic to PathLogs/crash.log; point the
-		// runtime at the same file from here as well so a panic raised
-		// before or outside MyGo's own hook is never silent.
-		setupCrashOutput()
 		dir, err := mygo.App.Path(mygo.PathUserData)
 		if err != nil {
 			log.Fatal(err)
 		}
+		// Migrate before opening PathLogs: on Linux and Windows the crash
+		// log lives under the data directory, and creating it first would
+		// make the new profile look non-empty.
 		if err := migrateLegacyUserData(dir); err != nil {
 			log.Printf("migrate MySSH data to Fletra: %v", err)
 		}
+		// MyGo writes an unhandled panic to PathLogs/crash.log; point the
+		// runtime at the same file from here as well so a panic raised
+		// before or outside MyGo's own hook is never silent.
+		setupCrashOutput()
 		d, err := newDeskWithSSHSync(dir)
 		if err != nil {
 			log.Fatal(err)

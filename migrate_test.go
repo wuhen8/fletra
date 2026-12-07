@@ -67,6 +67,32 @@ func TestMigrateLegacyUserDataDoesNotOverwriteProfile(t *testing.T) {
 	}
 }
 
+func TestMigrateLegacyUserDataPreservesExistingLogs(t *testing.T) {
+	oldDir := t.TempDir()
+	newDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(oldDir, "config.json"), []byte("old-config"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	logDir := filepath.Join(newDir, "logs")
+	if err := os.MkdirAll(logDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(logDir, "crash.log")
+	if err := os.WriteFile(logPath, []byte("new-crash"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := migrateLegacyUserDataFrom(oldDir, newDir); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(newDir, "config.json")); err != nil || string(got) != "old-config" {
+		t.Fatalf("config = %q err=%v", got, err)
+	}
+	if got, err := os.ReadFile(logPath); err != nil || string(got) != "new-crash" {
+		t.Fatalf("existing log = %q err=%v", got, err)
+	}
+}
+
 func TestMigrateLegacyUserDataMissingProfile(t *testing.T) {
 	newDir := t.TempDir()
 	if err := migrateLegacyUserDataFrom(filepath.Join(t.TempDir(), "missing"), newDir); err != nil {

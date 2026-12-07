@@ -180,6 +180,8 @@ make ci        # test + vet
 
 0.1.109 做核心层稳定性加固，不新增功能：SFTP/FTP 的文本保存、上传和下载全部改为同目录临时文件 + 原子替换，失败只清理临时文件，远端和本地原文件都不再被截断；重连后重建 keepalive 通道，避免半开连接被误判为在线；Shell 关闭先置状态再关会话，本地终端用 pid 快照和操作锁隔离 Close/Write/Resize，退出时短暂等待本地 shell 退出；配置、主机和凭据落盘在 rename 前 fsync 文件与目录；终端 resize 改为单 worker 合并，只把最新尺寸发给远端；SFTP 操作取消时只关闭 SFTP 通道，SSH 终端和其他会话不受影响。
 
+0.2.1 修复 Linux/Windows 首次升级时的数据迁移顺序：MyGo 的 crash 日志位于应用数据目录内，之前先创建 `PathLogs` 会让新 `Fletra` 目录看起来非空，从而跳过旧 `MySSH` 配置迁移。现在先迁移配置、vault 和窗口状态，再创建日志；如果新目录里只有上次失败启动留下的 `logs/`，会按“只补缺失文件、不覆盖”的方式合并旧数据。新增 `TestMigrateLegacyUserDataPreservesExistingLogs` 覆盖该场景；`go test ./...`、`go test -race ./...`、`go vet ./...` 通过后构建。
+
 0.2.0 完成品牌与仓库改名：产品名从 MySSH 改为 Fletra，Go module 改为 `github.com/wuhen8/fletra`，macOS bundle identifier 改为 `io.github.wuhen8.fletra`，应用数据目录、日志、二进制、Windows 安装器、MQTT Client ID、终端 `TERM_PROGRAM`、SSH 客户端标识和编排临时目录统一改为 Fletra。首次启动自动从旧 `MySSH` 数据目录迁移配置、vault 和窗口状态；旧 `.mysshflow` 包和 `MYSSH_*` 脚本环境变量保留兼容。新增 tag 触发的 GitHub Actions Release 工作流，三平台构建完成后自动创建 Release 并上传 macOS zip、Linux tar.gz、Windows 安装器和便携版 exe，同时生成 SHA256SUMS。`go test ./...`、`go test -race ./...`、`go vet ./...` 通过后构建。
 
 0.1.146 修复打开/关闭右侧 SFTP dock 时偶发整窗闪退。崩溃日志指向终端 reflow 的快速路径：滚动历史行末尾若是双宽字符，行被裁掉空白占位格后只剩 15 个单元格，但 `usedWidth` 仍按 16 列计算；终端从 dock 收起后的窄宽度恢复时，`rows[0].cells[:16]` 超过切片容量，触发 `slice bounds out of range [:16] with capacity 15`。现在快速路径在复制行时按实际单元格补齐缺失的宽字符占位格，不再越界，也不会丢字。新增 `TestReflowTrailingWideTrimmedLine` 复现 43→138 列切换，并让 SFTP 收起压力测试混入末尾为中文字符的历史行；`go test ./...`、`go test -race ./...`、`go vet ./...` 通过后重新构建三平台包。

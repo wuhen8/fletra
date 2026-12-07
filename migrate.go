@@ -59,6 +59,16 @@ func migrateLegacyUserDataFrom(oldDir, newDir string) error {
 		return fmt.Errorf("read new data directory: %w", err)
 	}
 	if len(entries) > 0 {
+		if _, err := os.Stat(filepath.Join(newDir, "config.json")); err == nil {
+			return nil
+		} else if !os.IsNotExist(err) {
+			return fmt.Errorf("stat new config: %w", err)
+		}
+		// A previous failed launch may have created only logs/ or a
+		// .DS_Store. Merge the old profile without overwriting anything.
+		if err := copyTree(oldDir, newDir, true); err != nil {
+			return fmt.Errorf("merge legacy data: %w", err)
+		}
 		return nil
 	}
 
@@ -72,7 +82,7 @@ func migrateLegacyUserDataFrom(oldDir, newDir string) error {
 	}
 	defer os.RemoveAll(staging)
 
-	if err := copyTree(oldDir, staging); err != nil {
+	if err := copyTree(oldDir, staging, false); err != nil {
 		return fmt.Errorf("copy legacy data: %w", err)
 	}
 	// PathUserData creates newDir before this runs. Removing the empty
@@ -140,7 +150,7 @@ func samePath(a, b string) bool {
 	return filepath.Clean(a) == filepath.Clean(b)
 }
 
-func copyTree(src, dst string) error {
+func copyTree(src, dst string, skipExisting bool) error {
 	return filepath.WalkDir(src, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -164,6 +174,13 @@ func copyTree(src, dst string) error {
 		if err != nil {
 			return err
 		}
+		if skipExisting {
+			if _, err := os.Stat(target); err == nil {
+				return nil
+			} else if !os.IsNotExist(err) {
+				return err
+			}
+		}
 		in, err := os.Open(path)
 		if err != nil {
 			return err
@@ -171,6 +188,9 @@ func copyTree(src, dst string) error {
 		defer in.Close()
 		out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
 		if err != nil {
+			if skipExisting && os.IsExist(err) {
+				return nil
+			}
 			return err
 		}
 		_, copyErr := io.Copy(out, in)

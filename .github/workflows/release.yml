@@ -75,6 +75,12 @@ jobs:
           version=$(python3 -c 'import json; print(json.load(open("mygo.json"))["version"])')
           cd build/darwin-arm64
           zip -qry "fletra-${version}-macos-arm64.zip" Fletra.app
+      - name: package Linux archive with installer
+        if: matrix.platform == 'linux/amd64'
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("mygo.json"))["version"])')
+          cd build/linux-amd64
+          tar -czf "fletra-${version}-linux-amd64.tar.gz" fletra fletra.desktop fletra.png icon-256.png icon-512.png icon.png .mygo-files install.sh
       - name: verify Windows installer
         if: matrix.platform == 'windows/amd64'
         run: ls build/windows-amd64/fletra-setup-*.exe
