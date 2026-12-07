@@ -235,8 +235,8 @@ func (h *Hub) ClientAs(ctx context.Context, hostID string, override *AuthOverrid
 		return nil, nil, err
 	}
 	cfg := &ssh.ClientConfig{
-		User:            plan.username,
-		Auth:            plan.methods,
+		User:            plan.Username,
+		Auth:            plan.Methods,
 		HostKeyCallback: h.hostKeyCallback(dialCtx, host),
 		Timeout:         timeout,
 		ClientVersion:   "SSH-2.0-Fletra_0.2",
@@ -316,8 +316,8 @@ func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, overr
 	conn.dialRaw = raw
 	conn.dialMu.Unlock()
 	cfg := &ssh.ClientConfig{
-		User:            plan.username,
-		Auth:            plan.methods,
+		User:            plan.Username,
+		Auth:            plan.Methods,
 		HostKeyCallback: h.hostKeyCallback(dialCtx, host),
 		Timeout:         timeout,
 		ClientVersion:   "SSH-2.0-Fletra_0.2",
@@ -335,8 +335,8 @@ func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, overr
 		if strings.Contains(err.Error(), "unable to authenticate") {
 			return fmt.Errorf(L("登录 %s 失败：%s（%w）"), addr, authFailureHint(plan), err)
 		}
-		if plan.warning != "" {
-			return fmt.Errorf("%s：%w", plan.warning, err)
+		if plan.Warning != "" {
+			return fmt.Errorf("%s：%w", plan.Warning, err)
 		}
 		return fmt.Errorf(L("登录 %s 失败：%w"), addr, err)
 	}
@@ -349,10 +349,10 @@ func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, overr
 	conn.proxies = proxies
 	conn.serverVersion = string(cc.ServerVersion())
 	conn.auth = "password"
-	conn.authSource = plan.passwordSource
-	if plan.keyUsed.Load() {
+	conn.authSource = plan.PasswordSource
+	if plan.KeyUsed.Load() {
 		conn.auth = "key"
-		conn.authSource = plan.keySource
+		conn.authSource = plan.KeySource
 	}
 	conn.latency = time.Since(start)
 	conn.connectedAt = time.Now()
@@ -387,11 +387,11 @@ func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, overr
 // that names the missing credential instead of only the attempted methods.
 func authFailureHint(plan *authPlan) string {
 	switch {
-	case plan.key && plan.password:
+	case plan.Key && plan.Password:
 		return L("服务器拒绝了私钥和密码。请检查用户名、私钥/口令、密码，以及服务器允许的认证方式")
-	case plan.key:
+	case plan.Key:
 		return L("服务器拒绝了私钥，且没有配置可回退的密码。请为这台主机填写密码，或在「默认凭据」中设置默认密码")
-	case plan.password:
+	case plan.Password:
 		return L("服务器拒绝了密码。请检查密码，或改用私钥登录")
 	default:
 		return L("没有可用的凭据。请填写密码或指定私钥，或在「默认凭据」中设置")

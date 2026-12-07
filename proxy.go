@@ -160,8 +160,8 @@ func (h *Hub) openProxyClient(ctx context.Context, jump HostConfig, parent *ssh.
 		}
 	}
 	cfg := &ssh.ClientConfig{
-		User:            plan.username,
-		Auth:            plan.methods,
+		User:            plan.Username,
+		Auth:            plan.Methods,
 		HostKeyCallback: h.hostKeyCallback(ctx, jump),
 		Timeout:         timeout,
 		ClientVersion:   "SSH-2.0-Fletra_0.2",

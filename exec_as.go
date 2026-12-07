@@ -94,7 +94,7 @@ func (a *App) execClient(ctx context.Context, hostID, as string, once bool) (*ex
 	if !isSSHProtocol(host.Protocol) {
 		return nil, nil, errors.New(L("该主机不是 SSH 协议"))
 	}
-	login := resolveHost(a.store, host).username
+	login := resolveHost(a.store, host).Username
 	if login == "" {
 		login = host.Username
 	}
@@ -136,7 +136,7 @@ func (a *App) loginTarget(ctx context.Context, hostID string, once bool) (*execT
 			cleanup()
 			return nil, nil, err
 		}
-		user := resolveHost(a.store, host).username
+		user := resolveHost(a.store, host).Username
 		return &execTarget{client: client, loginUser: user}, cleanup, nil
 	}
 	conn, err := a.hub.Ensure(ctx, hostID)
@@ -153,7 +153,7 @@ func (a *App) loginTarget(ctx context.Context, hostID string, once bool) (*execT
 	if err != nil {
 		return nil, nil, err
 	}
-	user := resolveHost(a.store, host).username
+	user := resolveHost(a.store, host).Username
 	return &execTarget{client: client, loginUser: user}, func() {}, nil
 }
 

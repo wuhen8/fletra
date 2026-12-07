@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/wuhen8/fletra/internal/auth"
 )
 
 func writeUserCertificate(t *testing.T, dir string) (keyPath, certPath string, ca ssh.PublicKey) {
@@ -58,7 +60,7 @@ func writeUserCertificate(t *testing.T, dir string) (keyPath, certPath string, c
 
 func TestLoadSignerFindsSiblingCertificate(t *testing.T) {
 	keyPath, _, _ := writeUserCertificate(t, t.TempDir())
-	signer, err := loadSigner(keyPath, "", "")
+	signer, err := auth.LoadSigner(keyPath, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +95,7 @@ func TestLoadSignerRejectsMismatchedCertificate(t *testing.T) {
 	if err := os.WriteFile(badCert, otherData, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadSigner(keyPath, "", badCert); err == nil {
+	if _, err := auth.LoadSigner(keyPath, "", badCert); err == nil {
 		t.Fatal("mismatched certificate should fail")
 	}
 }

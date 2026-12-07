@@ -330,7 +330,7 @@ func (a *App) summary(hc HostConfig) HostSummary {
 	if protocol == ProtocolSSH {
 		label, keySource, passwordSource, credID, credName, hasKey, _ = credentialSummary(a.store, hc)
 		effective := resolveHost(a.store, hc)
-		username = effective.username
+		username = effective.Username
 		hasPassword = a.store.Vault().Has(hostPasswordKey(hc.ID)) || a.store.HasTempPassword(hc.ID)
 		hasPassphrase = a.store.Vault().Has(hostPassphraseKey(hc.ID))
 		hasRootPassword = a.store.Vault().Has(hostRootPasswordKey(hc.ID))
