@@ -1,6 +1,6 @@
 //go:build !windows
 
-package main
+package localssh
 
 import (
 	"os"
@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-func newLocalSSHControl() (*localSSHControl, error) {
+func New() (*Control, error) {
 	sshPath, err := exec.LookPath("ssh")
 	if err != nil {
 		return nil, err
@@ -17,7 +17,7 @@ func newLocalSSHControl() (*localSSHControl, error) {
 	// os.TempDir() under /var/folders/... with a long machine-specific prefix.
 	// Control sockets live in a short private directory instead: /tmp plus
 	// a random name and the 40-byte %C hash stay far below the limit.
-	dir, err := os.MkdirTemp(controlTempRoot(), "fletra-ssh-")
+	dir, err := os.MkdirTemp(TempRoot(), "fletra-ssh-")
 	if err != nil {
 		return nil, err
 	}
@@ -33,13 +33,13 @@ func newLocalSSHControl() (*localSSHControl, error) {
 		_ = os.RemoveAll(dir)
 		return nil, err
 	}
-	return &localSSHControl{Dir: dir, BinDir: bin, SSHPath: sshPath}, nil
+	return &Control{Dir: dir, BinDir: bin, SSHPath: sshPath}, nil
 }
 
-// controlTempRoot prefers /tmp because the path is baked into ControlPath,
+// TempRoot prefers /tmp because the path is baked into ControlPath,
 // where every byte counts. It falls back to the platform temp dir when /tmp
 // is missing or not writable.
-func controlTempRoot() string {
+func TempRoot() string {
 	if fi, err := os.Stat("/tmp"); err == nil && fi.IsDir() {
 		return "/tmp"
 	}

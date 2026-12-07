@@ -1,4 +1,4 @@
-package main
+package localssh
 
 import (
 	"os"
@@ -8,7 +8,7 @@ import (
 )
 
 func TestLocalSSHControlPathStaysShort(t *testing.T) {
-	c, err := newLocalSSHControl()
+	c, err := New()
 	if err != nil {
 		t.Skipf("ssh not available: %v", err)
 	}
