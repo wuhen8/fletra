@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/wuhen8/fletra/internal/agentproto"
 	"testing"
 	"time"
 )
@@ -14,7 +15,7 @@ func (agentShotWriter) Resize(int, int) error { return nil }
 func agentShotHost(t *testing.T, d *desk) (HostSummary, string) {
 	t.Helper()
 	id := "aabbcc112233"
-	status := AgentStatusPayload{
+	status := agentproto.AgentStatusPayload{
 		ID: id, Ts: time.Now().Unix(), Uptime: 93600, CPUPercent: 18.4, MemPercent: 42.1,
 		LocalIP: "10.0.0.42", PublicIPv4: "203.0.113.24", PublicIPv6: "2001:db8::24",
 		OS: "linux 6.1", Arch: "amd64", CPUModel: "AMD Ryzen 7 5800X", CPUCores: 8, MemTotal: "16.0 GB",
@@ -29,7 +30,7 @@ func agentShotHost(t *testing.T, d *desk) (HostSummary, string) {
 	d.app.agents.lastError = ""
 	d.app.agents.mu.Unlock()
 	d.reloadHosts()
-	h, err := d.app.store.Host(agentHostID(id))
+	h, err := d.app.store.Host(agentproto.HostID(id))
 	if err != nil {
 		t.Fatal(err)
 	}

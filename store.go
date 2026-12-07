@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/wuhen8/fletra/internal/agentproto"
 	"io"
 	"os"
 	"path/filepath"
@@ -208,14 +209,14 @@ func (s *Store) SetSettings(v Settings) error {
 
 // HostByAgentID returns the discovered host for one MQTT agent ID.
 func (s *Store) HostByAgentID(agentID string) (HostConfig, bool) {
-	agentID = normalizeAgentID(agentID)
+	agentID = agentproto.NormalizeAgentID(agentID)
 	if agentID == "" {
 		return HostConfig{}, false
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for _, h := range s.cfg.Hosts {
-		if normalizeAgentID(h.AgentID) == agentID {
+		if agentproto.NormalizeAgentID(h.AgentID) == agentID {
 			return h, true
 		}
 	}

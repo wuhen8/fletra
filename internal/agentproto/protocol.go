@@ -1,4 +1,4 @@
-package main
+package agentproto
 
 import (
 	"crypto/ed25519"
@@ -11,22 +11,22 @@ import (
 )
 
 const (
-	agentTopicPrefix = "sys"
-	agentTopicCmd    = "cmd"
-	agentTopicRes    = "res"
-	agentTopicStatus = "status"
-	agentTopicPty    = "pty"
+	TopicPrefix = "sys"
+	TopicCmd    = "cmd"
+	TopicRes    = "res"
+	TopicStatus = "status"
+	TopicPty    = "pty"
 
 	// An agent publishes a heartbeat every 10 seconds. Keep it online for
 	// three missed heartbeats before showing it as offline.
-	agentOnlineWindow = 35 * time.Second
+	OnlineWindow = 35 * time.Second
 
-	agentPtyOpen   = "open"
-	agentPtyInput  = "input"
-	agentPtyResize = "resize"
-	agentPtyClose  = "close"
+	PtyOpen   = "open"
+	PtyInput  = "input"
+	PtyResize = "resize"
+	PtyClose  = "close"
 
-	agentPtyOpenResult = "pty_open"
+	PtyOpenResult = "pty_open"
 )
 
 // AgentStatusPayload is exactly the payload the uploaded MQTT agent sends on
@@ -117,7 +117,7 @@ type AgentEvent struct {
 	NewHost bool
 }
 
-func normalizeAgentID(v string) string {
+func NormalizeAgentID(v string) string {
 	v = strings.TrimSpace(strings.ToLower(v))
 	v = strings.ReplaceAll(v, ":", "")
 	v = strings.ReplaceAll(v, "-", "")
@@ -133,13 +133,13 @@ func normalizeAgentID(v string) string {
 	return v
 }
 
-func agentHostID(agentID string) string {
-	sum := sha256.Sum256([]byte(normalizeAgentID(agentID)))
+func HostID(agentID string) string {
+	sum := sha256.Sum256([]byte(NormalizeAgentID(agentID)))
 	return "agent_" + hex.EncodeToString(sum[:])[:12]
 }
 
-func agentDisplayName(agentID string) string {
-	id := normalizeAgentID(agentID)
+func DisplayName(agentID string) string {
+	id := NormalizeAgentID(agentID)
 	if len(id) > 6 {
 		id = id[len(id)-6:]
 	}
@@ -149,75 +149,81 @@ func agentDisplayName(agentID string) string {
 	return "Agent " + id
 }
 
-func agentTopic(agentID, suffix string) string {
-	return fmt.Sprintf("%s/%s/%s", agentTopicPrefix, normalizeAgentID(agentID), suffix)
+func Topic(agentID, suffix string) string {
+	return fmt.Sprintf("%s/%s/%s", TopicPrefix, NormalizeAgentID(agentID), suffix)
 }
 
-func parseAgentTopic(topic string) (agentID, suffix string, ok bool) {
+func ParseTopic(topic string) (agentID, suffix string, ok bool) {
 	parts := strings.Split(strings.TrimSpace(topic), "/")
-	if len(parts) != 3 || parts[0] != agentTopicPrefix {
+	if len(parts) != 3 || parts[0] != TopicPrefix {
 		return "", "", false
 	}
-	agentID = normalizeAgentID(parts[1])
+	agentID = NormalizeAgentID(parts[1])
 	if agentID == "" {
 		return "", "", false
 	}
 	switch parts[2] {
-	case agentTopicStatus, agentTopicRes, agentTopicPty:
+	case TopicStatus, TopicRes, TopicPty:
 		return agentID, parts[2], true
 	default:
 		return "", "", false
 	}
 }
 
-func agentSigningData(cmd string, ts int64, nonce string) string {
+func SigningData(cmd string, ts int64, nonce string) string {
 	return fmt.Sprintf("%s%d%s", cmd, ts, nonce)
 }
 
-func signAgentCommand(key ed25519.PrivateKey, req AgentCommandRequest) string {
-	return hex.EncodeToString(ed25519.Sign(key, []byte(agentSigningData(req.Cmd, req.Ts, req.Nonce))))
+func SignCommand(key ed25519.PrivateKey, req AgentCommandRequest) string {
+	return hex.EncodeToString(ed25519.Sign(key, []byte(SigningData(req.Cmd, req.Ts, req.Nonce))))
 }
 
-// agentPtyRequestToken binds every functional field of a terminal request
+// PtyRequestToken binds every functional field of a terminal request
 // into the signed Cmd string. The common verifier still sees the original
 // cmd+ts+nonce formula, so an old agent only needs the existing crypto code.
-func agentPtyRequestToken(req AgentCommandRequest) string {
+func PtyRequestToken(req AgentCommandRequest) string {
 	sum := sha256.Sum256([]byte(strings.TrimSpace(req.Data)))
 	return fmt.Sprintf("pty|%s|%s|%s|%d|%d|%d|%s",
 		req.ID, req.Kind, req.Session, req.Seq, req.Cols, req.Rows, hex.EncodeToString(sum[:]))
 }
 
-func signAgentPtyCommand(key ed25519.PrivateKey, req AgentCommandRequest) AgentCommandRequest {
-	req.Cmd = agentPtyRequestToken(req)
-	req.Sign = signAgentCommand(key, req)
+func SignPtyCommand(key ed25519.PrivateKey, req AgentCommandRequest) AgentCommandRequest {
+	req.Cmd = PtyRequestToken(req)
+	req.Sign = SignCommand(key, req)
 	return req
 }
 
-func newAgentSessionID() string {
+func NewSessionID() string {
 	return "s_" + randomHex(10)
 }
 
-func verifyAgentCommand(pub ed25519.PublicKey, req AgentCommandRequest) bool {
+func randomHex(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func VerifyCommand(pub ed25519.PublicKey, req AgentCommandRequest) bool {
 	sig, err := hex.DecodeString(req.Sign)
 	if err != nil {
 		return false
 	}
-	return ed25519.Verify(pub, []byte(agentSigningData(req.Cmd, req.Ts, req.Nonce)), sig)
+	return ed25519.Verify(pub, []byte(SigningData(req.Cmd, req.Ts, req.Nonce)), sig)
 }
 
-func newAgentCommandID() string {
+func NewCommandID() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	return "c_" + hex.EncodeToString(b)
 }
 
-func newAgentNonce() string {
+func NewNonce() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
 }
 
-func mergeAgentStatus(prev AgentStatusPayload, next AgentStatusPayload) AgentStatusPayload {
+func MergeStatus(prev AgentStatusPayload, next AgentStatusPayload) AgentStatusPayload {
 	if next.ID == "" {
 		next.ID = prev.ID
 	}

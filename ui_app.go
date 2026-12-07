@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/agentproto"
 )
 
 const (
@@ -426,7 +427,7 @@ func newDesk(dir string) (*desk, error) {
 	d.reloadCredentials()
 	d.uploadDir = "."
 	d.restoreTransferQueue()
-	app.agents.SetNotify(func(ev AgentEvent) {
+	app.agents.SetNotify(func(ev agentproto.AgentEvent) {
 		d.update(func() {
 			if ev.Kind == "host" || ev.NewHost {
 				d.reloadHosts()

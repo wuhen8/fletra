@@ -18,6 +18,7 @@ import (
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
+	"github.com/wuhen8/fletra/internal/agentproto"
 )
 
 type mqttClient interface {
@@ -39,9 +40,9 @@ type AgentHub struct {
 	state      string
 	lastError  string
 	closed     bool
-	notifyFn   func(AgentEvent)
-	agents     map[string]*AgentSnapshot
-	waiters    map[string]chan AgentCommandResult
+	notifyFn   func(agentproto.AgentEvent)
+	agents     map[string]*agentproto.AgentSnapshot
+	waiters    map[string]chan agentproto.AgentCommandResult
 	ptyShells  map[string]*AgentShell
 	cmdShells  map[string]*AgentCommandShell
 	tickerStop chan struct{}
@@ -52,8 +53,8 @@ func NewAgentHub(store *Store) *AgentHub {
 	h := &AgentHub{
 		store:      store,
 		state:      "disabled",
-		agents:     map[string]*AgentSnapshot{},
-		waiters:    map[string]chan AgentCommandResult{},
+		agents:     map[string]*agentproto.AgentSnapshot{},
+		waiters:    map[string]chan agentproto.AgentCommandResult{},
 		ptyShells:  map[string]*AgentShell{},
 		cmdShells:  map[string]*AgentCommandShell{},
 		tickerStop: make(chan struct{}),
@@ -62,13 +63,13 @@ func NewAgentHub(store *Store) *AgentHub {
 	return h
 }
 
-func (h *AgentHub) SetNotify(fn func(AgentEvent)) {
+func (h *AgentHub) SetNotify(fn func(agentproto.AgentEvent)) {
 	h.mu.Lock()
 	h.notifyFn = fn
 	h.mu.Unlock()
 }
 
-func (h *AgentHub) notify(ev AgentEvent) {
+func (h *AgentHub) notify(ev agentproto.AgentEvent) {
 	h.mu.Lock()
 	fn := h.notifyFn
 	h.mu.Unlock()
@@ -90,7 +91,7 @@ func (h *AgentHub) Start() {
 		h.state = "disabled"
 		h.lastError = ""
 		h.mu.Unlock()
-		h.notify(AgentEvent{Kind: "broker"})
+		h.notify(agentproto.AgentEvent{Kind: "broker"})
 		return
 	}
 	h.mu.Unlock()
@@ -119,7 +120,7 @@ func (h *AgentHub) Start() {
 	h.state = "connecting"
 	h.lastError = ""
 	h.mu.Unlock()
-	h.notify(AgentEvent{Kind: "broker"})
+	h.notify(agentproto.AgentEvent{Kind: "broker"})
 
 	go h.connect(client)
 }
@@ -198,11 +199,11 @@ func (h *AgentHub) onConnect(client mqtt.Client) {
 	h.state = "connected"
 	h.lastError = ""
 	h.mu.Unlock()
-	h.notify(AgentEvent{Kind: "broker"})
+	h.notify(agentproto.AgentEvent{Kind: "broker"})
 	for _, topic := range []string{
-		agentTopicPrefix + "/+/" + agentTopicStatus,
-		agentTopicPrefix + "/+/" + agentTopicRes,
-		agentTopicPrefix + "/+/" + agentTopicPty,
+		agentproto.TopicPrefix + "/+/" + agentproto.TopicStatus,
+		agentproto.TopicPrefix + "/+/" + agentproto.TopicRes,
+		agentproto.TopicPrefix + "/+/" + agentproto.TopicPty,
 	} {
 		token := client.Subscribe(topic, 1, func(_ mqtt.Client, msg mqtt.Message) {
 			h.onMessage(msg.Topic(), msg.Payload())
@@ -226,7 +227,7 @@ func (h *AgentHub) onConnectionLost(client mqtt.Client, err error) {
 	}
 	h.mu.Unlock()
 	h.closeAllPty(L("MQTT Broker 已断开"))
-	h.notify(AgentEvent{Kind: "broker"})
+	h.notify(agentproto.AgentEvent{Kind: "broker"})
 }
 
 func (h *AgentHub) currentClient(client mqttClient) bool {
@@ -250,26 +251,26 @@ func (h *AgentHub) fail(client mqttClient, message string) {
 	if client != nil {
 		client.Disconnect(0)
 	}
-	h.notify(AgentEvent{Kind: "broker"})
+	h.notify(agentproto.AgentEvent{Kind: "broker"})
 }
 
 func (h *AgentHub) onMessage(topic string, payload []byte) {
-	agentID, kind, ok := parseAgentTopic(topic)
+	agentID, kind, ok := agentproto.ParseTopic(topic)
 	if !ok {
 		return
 	}
 	switch kind {
-	case agentTopicStatus:
+	case agentproto.TopicStatus:
 		_ = h.applyStatusFor(agentID, payload)
-	case agentTopicRes:
+	case agentproto.TopicRes:
 		h.handleResult(payload)
-	case agentTopicPty:
+	case agentproto.TopicPty:
 		h.handlePtyOutput(agentID, payload)
 	}
 }
 
 func (h *AgentHub) handleResult(payload []byte) {
-	var res AgentCommandResult
+	var res agentproto.AgentCommandResult
 	if err := json.Unmarshal(payload, &res); err != nil || res.ID == "" {
 		return
 	}
@@ -288,15 +289,15 @@ func (h *AgentHub) handleResult(payload []byte) {
 }
 
 func (h *AgentHub) handlePtyOutput(topicAgentID string, payload []byte) {
-	var out AgentPtyOutput
+	var out agentproto.AgentPtyOutput
 	if err := json.Unmarshal(payload, &out); err != nil || strings.TrimSpace(out.Session) == "" {
 		return
 	}
-	out.ID = normalizeAgentID(out.ID)
+	out.ID = agentproto.NormalizeAgentID(out.ID)
 	if out.ID == "" {
-		out.ID = normalizeAgentID(topicAgentID)
+		out.ID = agentproto.NormalizeAgentID(topicAgentID)
 	}
-	if normalizeAgentID(topicAgentID) != out.ID {
+	if agentproto.NormalizeAgentID(topicAgentID) != out.ID {
 		return
 	}
 	h.mu.Lock()
@@ -337,7 +338,7 @@ func (h *AgentHub) removePtyShell(session string, shell *AgentShell) {
 // signed sys/<id>/cmd request, and the Agent decides what it supports. There is
 // deliberately no local cwd or prompt state.
 func (h *AgentHub) OpenCommandTerminal(agentID, hostID string) (*AgentCommandShell, error) {
-	agentID = normalizeAgentID(agentID)
+	agentID = agentproto.NormalizeAgentID(agentID)
 	if agentID == "" {
 		return nil, errors.New(L("Agent ID 无效"))
 	}
@@ -352,7 +353,7 @@ func (h *AgentHub) OpenCommandTerminal(agentID, hostID string) (*AgentCommandShe
 	if snap == nil || !snap.Online {
 		return nil, errors.New(L("Agent 当前离线，无法打开终端"))
 	}
-	shell := newAgentCommandShell(h, hostID, agentID, newAgentSessionID())
+	shell := newAgentCommandShell(h, hostID, agentID, agentproto.NewSessionID())
 	h.mu.Lock()
 	h.cmdShells[shell.session] = shell
 	h.mu.Unlock()
@@ -366,7 +367,7 @@ func (h *AgentHub) removeCommandShell(session string) {
 }
 
 func (h *AgentHub) OpenTerminal(ctx context.Context, agentID, hostID string, cols, rows int) (*AgentShell, error) {
-	agentID = normalizeAgentID(agentID)
+	agentID = agentproto.NormalizeAgentID(agentID)
 	if agentID == "" {
 		return nil, errors.New(L("Agent ID 无效"))
 	}
@@ -394,23 +395,23 @@ func (h *AgentHub) OpenTerminal(ctx context.Context, agentID, hostID string, col
 	if err != nil {
 		return nil, err
 	}
-	session := newAgentSessionID()
+	session := agentproto.NewSessionID()
 	shell := newAgentShell(h, hostID, agentID, session)
-	req := AgentCommandRequest{
-		ID:      newAgentCommandID(),
-		Kind:    agentPtyOpen,
+	req := agentproto.AgentCommandRequest{
+		ID:      agentproto.NewCommandID(),
+		Kind:    agentproto.PtyOpen,
 		Session: session,
 		Cols:    cols,
 		Rows:    rows,
 		Ts:      time.Now().Unix(),
-		Nonce:   newAgentNonce(),
+		Nonce:   agentproto.NewNonce(),
 	}
-	req = signAgentPtyCommand(key, req)
+	req = agentproto.SignPtyCommand(key, req)
 	payload, err := json.Marshal(req)
 	if err != nil {
 		return nil, err
 	}
-	ch := make(chan AgentCommandResult, 1)
+	ch := make(chan agentproto.AgentCommandResult, 1)
 	h.mu.Lock()
 	h.ptyShells[session] = shell
 	h.waiters[req.ID] = ch
@@ -420,7 +421,7 @@ func (h *AgentHub) OpenTerminal(ctx context.Context, agentID, hostID string, col
 		delete(h.waiters, req.ID)
 		h.mu.Unlock()
 	}
-	token := client.Publish(agentTopic(agentID, agentTopicCmd), 1, false, payload)
+	token := client.Publish(agentproto.Topic(agentID, agentproto.TopicCmd), 1, false, payload)
 	if !token.WaitTimeout(5 * time.Second) {
 		removeWaiter()
 		shell.markClosed(L("打开 Agent 终端超时：MQTT Broker 没有响应"))
@@ -447,7 +448,7 @@ func (h *AgentHub) OpenTerminal(ctx context.Context, agentID, hostID string, col
 			shell.markClosed(res.Error)
 			return nil, errors.New(res.Error)
 		}
-		if res.Kind != "" && res.Kind != agentPtyOpenResult {
+		if res.Kind != "" && res.Kind != agentproto.PtyOpenResult {
 			shell.markClosed(L("Agent 返回了未知的终端响应"))
 			return nil, errors.New(L("Agent 返回了未知的终端响应"))
 		}
@@ -461,7 +462,7 @@ func (h *AgentHub) OpenTerminal(ctx context.Context, agentID, hostID string, col
 }
 
 func (h *AgentHub) publishPtyRequest(agentID, session, kind string, data []byte, cols, rows int, seq uint64) error {
-	agentID = normalizeAgentID(agentID)
+	agentID = agentproto.NormalizeAgentID(agentID)
 	h.mu.Lock()
 	client := h.client
 	state := h.state
@@ -473,25 +474,25 @@ func (h *AgentHub) publishPtyRequest(agentID, session, kind string, data []byte,
 	if err != nil {
 		return err
 	}
-	req := AgentCommandRequest{
-		ID:      newAgentCommandID(),
+	req := agentproto.AgentCommandRequest{
+		ID:      agentproto.NewCommandID(),
 		Kind:    kind,
 		Session: session,
 		Cols:    cols,
 		Rows:    rows,
 		Seq:     seq,
 		Ts:      time.Now().Unix(),
-		Nonce:   newAgentNonce(),
+		Nonce:   agentproto.NewNonce(),
 	}
 	if len(data) > 0 {
 		req.Data = base64.StdEncoding.EncodeToString(data)
 	}
-	req = signAgentPtyCommand(key, req)
+	req = agentproto.SignPtyCommand(key, req)
 	payload, err := json.Marshal(req)
 	if err != nil {
 		return err
 	}
-	token := client.Publish(agentTopic(agentID, agentTopicCmd), 1, false, payload)
+	token := client.Publish(agentproto.Topic(agentID, agentproto.TopicCmd), 1, false, payload)
 	if !token.WaitTimeout(5 * time.Second) {
 		return errors.New(L("发送终端数据超时"))
 	}
@@ -548,15 +549,15 @@ func (h *AgentHub) closeAllPty(reason string) {
 // applyStatusFor parses one sys/<id>/status payload and updates the cache and
 // the auto-discovered host. It is exported as an internal method for tests.
 func (h *AgentHub) applyStatusFor(topicAgentID string, payload []byte) error {
-	var status AgentStatusPayload
+	var status agentproto.AgentStatusPayload
 	if err := json.Unmarshal(payload, &status); err != nil {
 		return fmt.Errorf(L("解析 Agent 状态失败：%w"), err)
 	}
-	status.ID = normalizeAgentID(status.ID)
+	status.ID = agentproto.NormalizeAgentID(status.ID)
 	if status.ID == "" {
-		status.ID = normalizeAgentID(topicAgentID)
+		status.ID = agentproto.NormalizeAgentID(topicAgentID)
 	}
-	if status.ID == "" || normalizeAgentID(topicAgentID) != status.ID {
+	if status.ID == "" || agentproto.NormalizeAgentID(topicAgentID) != status.ID {
 		return errors.New(L("Agent 状态中的 ID 与主题不一致"))
 	}
 	if h.isIgnored(status.ID) {
@@ -568,9 +569,9 @@ func (h *AgentHub) applyStatusFor(topicAgentID string, payload []byte) error {
 	firstSeen := now
 	if ok {
 		firstSeen = prev.FirstSeen
-		status = mergeAgentStatus(prev.Status, status)
+		status = agentproto.MergeStatus(prev.Status, status)
 	}
-	snap := &AgentSnapshot{
+	snap := &agentproto.AgentSnapshot{
 		AgentID:   status.ID,
 		Online:    true,
 		LastSeen:  now,
@@ -581,11 +582,11 @@ func (h *AgentHub) applyStatusFor(topicAgentID string, payload []byte) error {
 	h.mu.Unlock()
 
 	hostID, created := h.ensureAgentHost(status)
-	h.notify(AgentEvent{Kind: "status", AgentID: status.ID, HostID: hostID, NewHost: created})
+	h.notify(agentproto.AgentEvent{Kind: "status", AgentID: status.ID, HostID: hostID, NewHost: created})
 	return nil
 }
 
-func (h *AgentHub) ensureAgentHost(status AgentStatusPayload) (string, bool) {
+func (h *AgentHub) ensureAgentHost(status agentproto.AgentStatusPayload) (string, bool) {
 	h.ensureMu.Lock()
 	defer h.ensureMu.Unlock()
 	if h.isIgnored(status.ID) {
@@ -606,14 +607,14 @@ func (h *AgentHub) ensureAgentHost(status AgentStatusPayload) (string, bool) {
 	if group == "" {
 		group = "mqtt_agents"
 	}
-	name := agentDisplayName(status.ID)
+	name := agentproto.DisplayName(status.ID)
 	address := status.LocalIP
 	if address == "" {
 		address = status.PublicIPv4
 	}
 	now := time.Now()
 	hc := HostConfig{
-		ID:        agentHostID(status.ID),
+		ID:        agentproto.HostID(status.ID),
 		Name:      name,
 		Protocol:  ProtocolAgent,
 		Address:   address,
@@ -637,12 +638,12 @@ func (h *AgentHub) ensureAgentHost(status AgentStatusPayload) (string, bool) {
 }
 
 func (h *AgentHub) isIgnored(agentID string) bool {
-	agentID = normalizeAgentID(agentID)
+	agentID = agentproto.NormalizeAgentID(agentID)
 	if agentID == "" {
 		return false
 	}
 	for _, id := range h.store.Settings().MQTTIgnoredAgents {
-		if normalizeAgentID(id) == agentID {
+		if agentproto.NormalizeAgentID(id) == agentID {
 			return true
 		}
 	}
@@ -650,14 +651,14 @@ func (h *AgentHub) isIgnored(agentID string) bool {
 }
 
 func (h *AgentHub) IgnoreAgent(agentID string) error {
-	agentID = normalizeAgentID(agentID)
+	agentID = agentproto.NormalizeAgentID(agentID)
 	if agentID == "" {
 		return nil
 	}
 	settings := h.store.Settings()
 	ignored := append([]string(nil), settings.MQTTIgnoredAgents...)
 	for _, id := range ignored {
-		if normalizeAgentID(id) == agentID {
+		if agentproto.NormalizeAgentID(id) == agentID {
 			return nil
 		}
 	}
@@ -680,7 +681,7 @@ func (h *AgentHub) RestoreIgnoredAgents() error {
 		return err
 	}
 	h.mu.Lock()
-	snaps := make([]AgentSnapshot, 0, len(h.agents))
+	snaps := make([]agentproto.AgentSnapshot, 0, len(h.agents))
 	for _, snap := range h.agents {
 		snaps = append(snaps, *snap)
 	}
@@ -692,7 +693,7 @@ func (h *AgentHub) RestoreIgnoredAgents() error {
 		}
 	}
 	if created {
-		h.notify(AgentEvent{Kind: "host"})
+		h.notify(agentproto.AgentEvent{Kind: "host"})
 	}
 	return nil
 }
@@ -714,29 +715,29 @@ func (h *AgentHub) UpdateAgentMeta(hostID, name, group string) error {
 }
 
 // Snapshot returns one agent's last state.
-func (h *AgentHub) Snapshot(agentID string) (AgentSnapshot, bool) {
+func (h *AgentHub) Snapshot(agentID string) (agentproto.AgentSnapshot, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	snap, ok := h.agents[normalizeAgentID(agentID)]
+	snap, ok := h.agents[agentproto.NormalizeAgentID(agentID)]
 	if !ok || snap == nil {
-		return AgentSnapshot{}, false
+		return agentproto.AgentSnapshot{}, false
 	}
 	return *snap, true
 }
 
-func (h *AgentHub) Agents() []AgentSnapshot {
+func (h *AgentHub) Agents() []agentproto.AgentSnapshot {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	out := make([]AgentSnapshot, 0, len(h.agents))
+	out := make([]agentproto.AgentSnapshot, 0, len(h.agents))
 	for _, snap := range h.agents {
 		out = append(out, *snap)
 	}
 	return out
 }
 
-func (h *AgentHub) BrokerState() AgentBrokerState {
+func (h *AgentHub) BrokerState() agentproto.AgentBrokerState {
 	h.mu.Lock()
-	state := AgentBrokerState{State: h.state, Error: h.lastError}
+	state := agentproto.AgentBrokerState{State: h.state, Error: h.lastError}
 	ids := make([]string, 0, len(h.agents))
 	for id := range h.agents {
 		ids = append(ids, id)
@@ -768,14 +769,14 @@ func (h *AgentHub) refreshOnline() {
 	changed := false
 	h.mu.Lock()
 	for _, snap := range h.agents {
-		if snap.Online && now.Sub(snap.LastSeen) > agentOnlineWindow {
+		if snap.Online && now.Sub(snap.LastSeen) > agentproto.OnlineWindow {
 			snap.Online = false
 			changed = true
 		}
 	}
 	h.mu.Unlock()
 	if changed {
-		h.notify(AgentEvent{Kind: "status"})
+		h.notify(agentproto.AgentEvent{Kind: "status"})
 	}
 }
 
@@ -858,14 +859,14 @@ func (h *AgentHub) RegenerateMasterKey() (string, error) {
 }
 
 // SendCommand signs a request and waits for its sys/<id>/res response.
-func (h *AgentHub) SendCommand(ctx context.Context, agentID, cmd string, timeoutSec int) (AgentCommandResult, error) {
-	agentID = normalizeAgentID(agentID)
+func (h *AgentHub) SendCommand(ctx context.Context, agentID, cmd string, timeoutSec int) (agentproto.AgentCommandResult, error) {
+	agentID = agentproto.NormalizeAgentID(agentID)
 	if agentID == "" {
-		return AgentCommandResult{}, errors.New(L("Agent ID 无效"))
+		return agentproto.AgentCommandResult{}, errors.New(L("Agent ID 无效"))
 	}
 	cmd = strings.TrimSpace(cmd)
 	if cmd == "" {
-		return AgentCommandResult{}, errors.New(L("命令不能为空"))
+		return agentproto.AgentCommandResult{}, errors.New(L("命令不能为空"))
 	}
 	settings := h.store.Settings()
 	if timeoutSec <= 0 {
@@ -883,29 +884,29 @@ func (h *AgentHub) SendCommand(ctx context.Context, agentID, cmd string, timeout
 	snap := h.agents[agentID]
 	h.mu.Unlock()
 	if client == nil || state != "connected" || !client.IsConnected() {
-		return AgentCommandResult{}, errors.New(L("MQTT Broker 未连接"))
+		return agentproto.AgentCommandResult{}, errors.New(L("MQTT Broker 未连接"))
 	}
 	if snap == nil || !snap.Online {
-		return AgentCommandResult{}, errors.New(L("Agent 当前离线，无法发送命令"))
+		return agentproto.AgentCommandResult{}, errors.New(L("Agent 当前离线，无法发送命令"))
 	}
 	key, err := h.ensureMasterKey()
 	if err != nil {
-		return AgentCommandResult{}, err
+		return agentproto.AgentCommandResult{}, err
 	}
 	ts := time.Now().Unix()
-	req := AgentCommandRequest{
-		ID:      newAgentCommandID(),
+	req := agentproto.AgentCommandRequest{
+		ID:      agentproto.NewCommandID(),
 		Cmd:     cmd,
 		Timeout: timeoutSec,
 		Ts:      ts,
-		Nonce:   newAgentNonce(),
+		Nonce:   agentproto.NewNonce(),
 	}
-	req.Sign = signAgentCommand(key, req)
+	req.Sign = agentproto.SignCommand(key, req)
 	payload, err := json.Marshal(req)
 	if err != nil {
-		return AgentCommandResult{}, err
+		return agentproto.AgentCommandResult{}, err
 	}
-	ch := make(chan AgentCommandResult, 1)
+	ch := make(chan agentproto.AgentCommandResult, 1)
 	h.mu.Lock()
 	h.waiters[req.ID] = ch
 	h.mu.Unlock()
@@ -914,19 +915,19 @@ func (h *AgentHub) SendCommand(ctx context.Context, agentID, cmd string, timeout
 		delete(h.waiters, req.ID)
 		h.mu.Unlock()
 	}
-	token := client.Publish(agentTopic(agentID, agentTopicCmd), 1, false, payload)
+	token := client.Publish(agentproto.Topic(agentID, agentproto.TopicCmd), 1, false, payload)
 	if !token.WaitTimeout(5 * time.Second) {
 		removeWaiter()
-		return AgentCommandResult{}, errors.New(L("发送命令超时：MQTT Broker 没有响应"))
+		return agentproto.AgentCommandResult{}, errors.New(L("发送命令超时：MQTT Broker 没有响应"))
 	}
 	if err := token.Error(); err != nil {
 		removeWaiter()
-		return AgentCommandResult{}, fmt.Errorf(L("发送命令失败：%w"), err)
+		return agentproto.AgentCommandResult{}, fmt.Errorf(L("发送命令失败：%w"), err)
 	}
 	select {
 	case <-ctx.Done():
 		removeWaiter()
-		return AgentCommandResult{}, ctx.Err()
+		return agentproto.AgentCommandResult{}, ctx.Err()
 	case res := <-ch:
 		if res.Error != "" && res.ExitCode != 0 {
 			// The agent returns the command's own stderr as Error. Keep it in
@@ -948,7 +949,7 @@ func (h *AgentHub) Close() {
 	h.client = nil
 	h.state = "disabled"
 	waiters := h.waiters
-	h.waiters = map[string]chan AgentCommandResult{}
+	h.waiters = map[string]chan agentproto.AgentCommandResult{}
 	h.mu.Unlock()
 	h.closeAllPty(L("应用正在退出"))
 	if client != nil {
@@ -956,7 +957,7 @@ func (h *AgentHub) Close() {
 	}
 	for _, ch := range waiters {
 		select {
-		case ch <- AgentCommandResult{Error: L("应用正在退出")}:
+		case ch <- agentproto.AgentCommandResult{Error: L("应用正在退出")}:
 		default:
 		}
 	}

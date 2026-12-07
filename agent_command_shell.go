@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/wuhen8/fletra/internal/agentproto"
 	"strings"
 	"sync"
 	"time"
@@ -42,7 +43,7 @@ func newAgentCommandShell(hub *AgentHub, hostID, agentID, session string) *Agent
 	s := &AgentCommandShell{
 		hub:     hub,
 		hostID:  hostID,
-		agentID: normalizeAgentID(agentID),
+		agentID: agentproto.NormalizeAgentID(agentID),
 		session: session,
 	}
 	s.mu.Lock()

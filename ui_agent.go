@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/agentproto"
 )
 
 func (d *desk) syncAgentStatuses() {
@@ -186,14 +187,14 @@ func (d *desk) agentHostModalView(c *ui.Context) {
 	})
 }
 
-func agentLastSeen(snap AgentSnapshot, ok bool) string {
+func agentLastSeen(snap agentproto.AgentSnapshot, ok bool) string {
 	if !ok || snap.LastSeen.IsZero() {
 		return L("尚未收到")
 	}
 	return snap.LastSeen.Format("15:04:05")
 }
 
-func agentPercent(snap AgentSnapshot, ok bool, cpu bool) string {
+func agentPercent(snap agentproto.AgentSnapshot, ok bool, cpu bool) string {
 	if !ok {
 		return "—"
 	}
@@ -203,7 +204,7 @@ func agentPercent(snap AgentSnapshot, ok bool, cpu bool) string {
 	return fmt.Sprintf("%.1f%%", snap.Status.MemPercent)
 }
 
-func agentUptime(snap AgentSnapshot, ok bool) string {
+func agentUptime(snap agentproto.AgentSnapshot, ok bool) string {
 	if !ok || snap.Status.Uptime <= 0 {
 		return "—"
 	}
@@ -220,63 +221,63 @@ func agentUptime(snap AgentSnapshot, ok bool) string {
 	return fmt.Sprintf("%dd %dh", int(d.Hours())/24, int(d.Hours())%24)
 }
 
-func agentOS(snap AgentSnapshot, ok bool) string {
+func agentOS(snap agentproto.AgentSnapshot, ok bool) string {
 	if !ok || snap.Status.OS == "" {
 		return "—"
 	}
 	return snap.Status.OS
 }
 
-func agentArch(snap AgentSnapshot, ok bool) string {
+func agentArch(snap agentproto.AgentSnapshot, ok bool) string {
 	if !ok || snap.Status.Arch == "" {
 		return "—"
 	}
 	return snap.Status.Arch
 }
 
-func agentLocalIP(snap AgentSnapshot, ok bool) string {
+func agentLocalIP(snap agentproto.AgentSnapshot, ok bool) string {
 	if !ok {
 		return ""
 	}
 	return snap.Status.LocalIP
 }
 
-func agentPublicIPv4(snap AgentSnapshot, ok bool) string {
+func agentPublicIPv4(snap agentproto.AgentSnapshot, ok bool) string {
 	if !ok {
 		return ""
 	}
 	return snap.Status.PublicIPv4
 }
 
-func agentPublicIPv6(snap AgentSnapshot, ok bool) string {
+func agentPublicIPv6(snap agentproto.AgentSnapshot, ok bool) string {
 	if !ok {
 		return ""
 	}
 	return snap.Status.PublicIPv6
 }
 
-func agentCPUModel(snap AgentSnapshot, ok bool) string {
+func agentCPUModel(snap agentproto.AgentSnapshot, ok bool) string {
 	if !ok {
 		return ""
 	}
 	return snap.Status.CPUModel
 }
 
-func agentCores(snap AgentSnapshot, ok bool) string {
+func agentCores(snap agentproto.AgentSnapshot, ok bool) string {
 	if !ok || snap.Status.CPUCores <= 0 {
 		return "—"
 	}
 	return fmt.Sprintf("%d", snap.Status.CPUCores)
 }
 
-func agentMemTotal(snap AgentSnapshot, ok bool) string {
+func agentMemTotal(snap agentproto.AgentSnapshot, ok bool) string {
 	if !ok {
 		return ""
 	}
 	return snap.Status.MemTotal
 }
 
-func agentBrokerLabel(state AgentBrokerState) string {
+func agentBrokerLabel(state agentproto.AgentBrokerState) string {
 	switch state.State {
 	case "connected":
 		return L("已连接")

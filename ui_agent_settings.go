@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/agentproto"
 )
 
 func (d *desk) settingsAgentPanel(c *ui.Context) {
@@ -213,7 +214,7 @@ func (d *desk) importAgentMasterKey() {
 	d.toast(L("Agent 主密钥已导入"))
 }
 
-func agentBrokerStatus(state AgentBrokerState) string {
+func agentBrokerStatus(state agentproto.AgentBrokerState) string {
 	switch state.State {
 	case "connected":
 		return "online"

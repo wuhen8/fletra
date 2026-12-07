@@ -10,58 +10,59 @@ import (
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
+	"github.com/wuhen8/fletra/internal/agentproto"
 )
 
 func TestAgentProtocolHelpers(t *testing.T) {
-	if got := normalizeAgentID("AA:BB:CC:11:22:33"); got != "aabbcc112233" {
-		t.Fatalf("normalizeAgentID = %q", got)
+	if got := agentproto.NormalizeAgentID("AA:BB:CC:11:22:33"); got != "aabbcc112233" {
+		t.Fatalf("agentproto.NormalizeAgentID = %q", got)
 	}
-	if got := normalizeAgentID("aa-bb-cc-11-22-33"); got != "aabbcc112233" {
-		t.Fatalf("normalizeAgentID dashed = %q", got)
+	if got := agentproto.NormalizeAgentID("aa-bb-cc-11-22-33"); got != "aabbcc112233" {
+		t.Fatalf("agentproto.NormalizeAgentID dashed = %q", got)
 	}
-	if got := normalizeAgentID("aa:bb/cc"); got != "" {
-		t.Fatalf("normalizeAgentID invalid = %q", got)
+	if got := agentproto.NormalizeAgentID("aa:bb/cc"); got != "" {
+		t.Fatalf("agentproto.NormalizeAgentID invalid = %q", got)
 	}
-	if !strings.HasPrefix(agentHostID("AA:BB:CC:11:22:33"), "agent_") {
-		t.Fatalf("agentHostID = %q", agentHostID("AA:BB:CC:11:22:33"))
+	if !strings.HasPrefix(agentproto.HostID("AA:BB:CC:11:22:33"), "agent_") {
+		t.Fatalf("agentproto.HostID = %q", agentproto.HostID("AA:BB:CC:11:22:33"))
 	}
-	if agentHostID("aa:bb:cc:11:22:33") != agentHostID("AABBCC112233") {
-		t.Fatal("agentHostID must be stable across MAC spellings")
+	if agentproto.HostID("aa:bb:cc:11:22:33") != agentproto.HostID("AABBCC112233") {
+		t.Fatal("agentproto.HostID must be stable across MAC spellings")
 	}
-	if got := agentDisplayName("AABBCC112233"); got != "Agent 112233" {
-		t.Fatalf("agentDisplayName = %q", got)
+	if got := agentproto.DisplayName("AABBCC112233"); got != "Agent 112233" {
+		t.Fatalf("agentproto.DisplayName = %q", got)
 	}
-	if got := agentTopic("AABBCC112233", agentTopicCmd); got != "sys/aabbcc112233/cmd" {
-		t.Fatalf("agentTopic = %q", got)
+	if got := agentproto.Topic("AABBCC112233", agentproto.TopicCmd); got != "sys/aabbcc112233/cmd" {
+		t.Fatalf("agentproto.Topic = %q", got)
 	}
-	if id, kind, ok := parseAgentTopic("sys/aabbcc112233/res"); !ok || id != "aabbcc112233" || kind != agentTopicRes {
-		t.Fatalf("parseAgentTopic = %q %q %v", id, kind, ok)
+	if id, kind, ok := agentproto.ParseTopic("sys/aabbcc112233/res"); !ok || id != "aabbcc112233" || kind != agentproto.TopicRes {
+		t.Fatalf("agentproto.ParseTopic = %q %q %v", id, kind, ok)
 	}
-	if _, _, ok := parseAgentTopic("sys/aabbcc112233/unknown"); ok {
+	if _, _, ok := agentproto.ParseTopic("sys/aabbcc112233/unknown"); ok {
 		t.Fatal("unknown suffix must not parse")
 	}
 }
 
 func TestAgentSignAndVerify(t *testing.T) {
 	priv := ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))
-	req := AgentCommandRequest{ID: "c_1", Cmd: "uname -a", Ts: time.Now().Unix(), Nonce: "n1"}
-	req.Sign = signAgentCommand(priv, req)
-	if !verifyAgentCommand(priv.Public().(ed25519.PublicKey), req) {
+	req := agentproto.AgentCommandRequest{ID: "c_1", Cmd: "uname -a", Ts: time.Now().Unix(), Nonce: "n1"}
+	req.Sign = agentproto.SignCommand(priv, req)
+	if !agentproto.VerifyCommand(priv.Public().(ed25519.PublicKey), req) {
 		t.Fatal("signature did not verify")
 	}
 	req.Cmd = "uname -a; reboot"
-	if verifyAgentCommand(priv.Public().(ed25519.PublicKey), req) {
+	if agentproto.VerifyCommand(priv.Public().(ed25519.PublicKey), req) {
 		t.Fatal("tampered command verified")
 	}
 }
 
 func TestMergeAgentStatusKeepsStaticFields(t *testing.T) {
-	prev := AgentStatusPayload{
+	prev := agentproto.AgentStatusPayload{
 		ID: "aabbcc112233", OS: "linux 6.1", Arch: "arm64", CPUModel: "Cortex-A76", CPUCores: 8,
 		MemTotal: "8.0 GB", LocalIP: "10.0.0.12", PublicIPv4: "1.2.3.4", PublicIPv6: "2001:db8::1",
 	}
-	next := AgentStatusPayload{ID: prev.ID, CPUPercent: 12.5, MemPercent: 33.0, Uptime: 120, LocalIP: "10.0.0.13"}
-	got := mergeAgentStatus(prev, next)
+	next := agentproto.AgentStatusPayload{ID: prev.ID, CPUPercent: 12.5, MemPercent: 33.0, Uptime: 120, LocalIP: "10.0.0.13"}
+	got := agentproto.MergeStatus(prev, next)
 	if got.OS != prev.OS || got.Arch != prev.Arch || got.CPUModel != prev.CPUModel || got.CPUCores != prev.CPUCores || got.MemTotal != prev.MemTotal {
 		t.Fatalf("static fields were lost: %+v", got)
 	}
@@ -81,7 +82,7 @@ func TestAgentStatusCreatesAndUpdatesHost(t *testing.T) {
 	defer app.Close()
 
 	id := "aabbcc112233"
-	first := AgentStatusPayload{
+	first := agentproto.AgentStatusPayload{
 		ID: id, Ts: time.Now().Unix(), Uptime: 10, CPUPercent: 1.5, MemPercent: 20,
 		LocalIP: "10.0.0.12", PublicIPv4: "1.2.3.4", OS: "linux 6.1", Arch: "amd64",
 		CPUModel: "Ryzen 7", CPUCores: 8, MemTotal: "16.0 GB",
@@ -90,7 +91,7 @@ func TestAgentStatusCreatesAndUpdatesHost(t *testing.T) {
 	if err := app.agents.applyStatusFor(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	host, err := app.store.Host(agentHostID(id))
+	host, err := app.store.Host(agentproto.HostID(id))
 	if err != nil {
 		t.Fatal("Agent host was not created")
 	}
@@ -104,12 +105,12 @@ func TestAgentStatusCreatesAndUpdatesHost(t *testing.T) {
 		t.Fatalf("unexpected snapshot: %+v %v", snap, ok)
 	}
 
-	second := AgentStatusPayload{ID: id, Ts: time.Now().Unix(), Uptime: 20, CPUPercent: 2.5, MemPercent: 30, LocalIP: "10.0.0.13"}
+	second := agentproto.AgentStatusPayload{ID: id, Ts: time.Now().Unix(), Uptime: 20, CPUPercent: 2.5, MemPercent: 30, LocalIP: "10.0.0.13"}
 	raw, _ = json.Marshal(second)
 	if err := app.agents.applyStatusFor(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	host, _ = app.store.Host(agentHostID(id))
+	host, _ = app.store.Host(agentproto.HostID(id))
 	if host.Address != "10.0.0.13" {
 		t.Fatalf("address was not updated: %+v", host)
 	}
@@ -124,7 +125,7 @@ func TestAgentStatusRejectsMismatchedID(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer app.Close()
-	raw, _ := json.Marshal(AgentStatusPayload{ID: "deadbeef0001"})
+	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: "deadbeef0001"})
 	if err := app.agents.applyStatusFor("aabbcc112233", raw); err == nil {
 		t.Fatal("mismatched Agent ID was accepted")
 	}
@@ -143,11 +144,11 @@ func TestAgentIgnoredStatusDoesNotCreateHost(t *testing.T) {
 	if err := app.store.SetSettings(settings); err != nil {
 		t.Fatal(err)
 	}
-	raw, _ := json.Marshal(AgentStatusPayload{ID: id, LocalIP: "10.0.0.12"})
+	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.12"})
 	if err := app.agents.applyStatusFor(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.store.Host(agentHostID(id)); err == nil {
+	if _, err := app.store.Host(agentproto.HostID(id)); err == nil {
 		t.Fatal("ignored Agent created a host")
 	}
 	if _, ok := app.agents.Snapshot(id); ok {
@@ -163,11 +164,11 @@ func TestAgentRestoreRecreatesHiddenHost(t *testing.T) {
 	defer app.Close()
 
 	id := "aabbcc112233"
-	raw, _ := json.Marshal(AgentStatusPayload{ID: id, LocalIP: "10.0.0.12", CPUPercent: 2})
+	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.12", CPUPercent: 2})
 	if err := app.agents.applyStatusFor(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	host, err := app.store.Host(agentHostID(id))
+	host, err := app.store.Host(agentproto.HostID(id))
 	if err != nil {
 		t.Fatal("host was not created")
 	}
@@ -180,7 +181,7 @@ func TestAgentRestoreRecreatesHiddenHost(t *testing.T) {
 	if err := app.agents.RestoreIgnoredAgents(); err != nil {
 		t.Fatal(err)
 	}
-	again, err := app.store.Host(agentHostID(id))
+	again, err := app.store.Host(agentproto.HostID(id))
 	if err != nil || again.AgentID != id || again.Address != "10.0.0.12" {
 		t.Fatalf("restored host = %+v %v", again, err)
 	}
@@ -247,9 +248,9 @@ func TestAgentMasterKeyManualImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := AgentCommandRequest{Cmd: "uname -a", Ts: time.Now().Unix(), Nonce: "test-nonce"}
-	req.Sign = signAgentCommand(stored, req)
-	if !verifyAgentCommand(priv.Public().(ed25519.PublicKey), req) {
+	req := agentproto.AgentCommandRequest{Cmd: "uname -a", Ts: time.Now().Unix(), Nonce: "test-nonce"}
+	req.Sign = agentproto.SignCommand(stored, req)
+	if !agentproto.VerifyCommand(priv.Public().(ed25519.PublicKey), req) {
 		t.Fatal("a command signed with the imported key is not accepted by the old public key")
 	}
 
@@ -282,7 +283,7 @@ type fakeMQTTClient struct {
 	hub      *AgentHub
 	topic    string
 	sigValid bool
-	lastReq  AgentCommandRequest
+	lastReq  agentproto.AgentCommandRequest
 }
 
 func (f *fakeMQTTClient) Connect() mqtt.Token     { return fakeMQTTToken{} }
@@ -294,16 +295,16 @@ func (f *fakeMQTTClient) IsConnected() bool { return true }
 func (f *fakeMQTTClient) Publish(topic string, qos byte, retained bool, payload interface{}) mqtt.Token {
 	f.topic = topic
 	raw, _ := payload.([]byte)
-	var req AgentCommandRequest
+	var req agentproto.AgentCommandRequest
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return fakeMQTTToken{}
 	}
 	f.lastReq = req
 	key, err := f.hub.ensureMasterKey()
 	if err == nil {
-		f.sigValid = verifyAgentCommand(key.Public().(ed25519.PublicKey), req)
+		f.sigValid = agentproto.VerifyCommand(key.Public().(ed25519.PublicKey), req)
 	}
-	result, _ := json.Marshal(AgentCommandResult{ID: req.ID, Output: "hello\n", ExitCode: 0, DurationMs: 5})
+	result, _ := json.Marshal(agentproto.AgentCommandResult{ID: req.ID, Output: "hello\n", ExitCode: 0, DurationMs: 5})
 	f.hub.handleResult(result)
 	return fakeMQTTToken{}
 }
@@ -321,7 +322,7 @@ func TestAgentSendCommandSignsAndReceives(t *testing.T) {
 	hub.mu.Lock()
 	hub.client = fake
 	hub.state = "connected"
-	hub.agents[id] = &AgentSnapshot{AgentID: id, Online: true, LastSeen: time.Now(), Status: AgentStatusPayload{ID: id}}
+	hub.agents[id] = &agentproto.AgentSnapshot{AgentID: id, Online: true, LastSeen: time.Now(), Status: agentproto.AgentStatusPayload{ID: id}}
 	hub.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -333,7 +334,7 @@ func TestAgentSendCommandSignsAndReceives(t *testing.T) {
 	if res.Output != "hello\n" || res.ExitCode != 0 {
 		t.Fatalf("result = %+v", res)
 	}
-	if fake.topic != agentTopic(id, agentTopicCmd) {
+	if fake.topic != agentproto.Topic(id, agentproto.TopicCmd) {
 		t.Fatalf("topic = %q", fake.topic)
 	}
 	if fake.lastReq.Cmd != "echo hello" || fake.lastReq.Timeout != 5 {
@@ -356,7 +357,7 @@ func TestAgentSendCommandOffline(t *testing.T) {
 	hub.mu.Lock()
 	hub.client = &fakeMQTTClient{hub: hub}
 	hub.state = "connected"
-	hub.agents[id] = &AgentSnapshot{AgentID: id, Online: false, Status: AgentStatusPayload{ID: id}}
+	hub.agents[id] = &agentproto.AgentSnapshot{AgentID: id, Online: false, Status: agentproto.AgentStatusPayload{ID: id}}
 	hub.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -390,22 +391,22 @@ func TestAgentHostNameAndGroupSurviveStatus(t *testing.T) {
 	}
 	defer app.Close()
 	id := "aabbcc112233"
-	raw, _ := json.Marshal(AgentStatusPayload{ID: id, LocalIP: "10.0.0.12", CPUPercent: 1})
+	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.12", CPUPercent: 1})
 	if err := app.agents.applyStatusFor(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	host, err := app.store.Host(agentHostID(id))
+	host, err := app.store.Host(agentproto.HostID(id))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := app.agents.UpdateAgentMeta(host.ID, "edge-01", "edge"); err != nil {
 		t.Fatal(err)
 	}
-	raw, _ = json.Marshal(AgentStatusPayload{ID: id, LocalIP: "10.0.0.13", CPUPercent: 2})
+	raw, _ = json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.13", CPUPercent: 2})
 	if err := app.agents.applyStatusFor(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	host, err = app.store.Host(agentHostID(id))
+	host, err = app.store.Host(agentproto.HostID(id))
 	if err != nil {
 		t.Fatal(err)
 	}

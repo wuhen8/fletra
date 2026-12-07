@@ -11,12 +11,13 @@ import (
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
+	"github.com/wuhen8/fletra/internal/agentproto"
 )
 
 type ptyTestClient struct {
 	hub   *AgentHub
 	mu    sync.Mutex
-	reqs  []AgentCommandRequest
+	reqs  []agentproto.AgentCommandRequest
 	agent string
 }
 
@@ -28,16 +29,16 @@ func (f *ptyTestClient) Subscribe(topic string, qos byte, callback mqtt.MessageH
 func (f *ptyTestClient) IsConnected() bool { return true }
 func (f *ptyTestClient) Publish(topic string, qos byte, retained bool, payload interface{}) mqtt.Token {
 	raw, _ := payload.([]byte)
-	var req AgentCommandRequest
+	var req agentproto.AgentCommandRequest
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return fakeMQTTToken{}
 	}
 	f.mu.Lock()
 	f.reqs = append(f.reqs, req)
 	f.mu.Unlock()
-	if req.Kind == agentPtyOpen {
-		f.hub.handleResult(mustJSON(AgentCommandResult{
-			ID: req.ID, Kind: agentPtyOpenResult, Session: req.Session,
+	if req.Kind == agentproto.PtyOpen {
+		f.hub.handleResult(mustJSON(agentproto.AgentCommandResult{
+			ID: req.ID, Kind: agentproto.PtyOpenResult, Session: req.Session,
 			ExitCode: 0, Timestamp: time.Now().Unix(),
 		}))
 	}
@@ -55,7 +56,7 @@ func (f *ptyTestClient) Publish(topic string, qos byte, retained bool, payload i
 			errText = "exit status 1"
 			exitCode = 1
 		}
-		f.hub.handleResult(mustJSON(AgentCommandResult{
+		f.hub.handleResult(mustJSON(agentproto.AgentCommandResult{
 			ID: req.ID, Output: out, Error: errText, ExitCode: exitCode, Timestamp: time.Now().Unix(),
 		}))
 	}
@@ -67,10 +68,10 @@ func mustJSON(v any) []byte {
 	return b
 }
 
-func (f *ptyTestClient) requests() []AgentCommandRequest {
+func (f *ptyTestClient) requests() []agentproto.AgentCommandRequest {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]AgentCommandRequest(nil), f.reqs...)
+	return append([]agentproto.AgentCommandRequest(nil), f.reqs...)
 }
 
 func newPtyTestHub(t *testing.T) (*App, *ptyTestClient) {
@@ -80,7 +81,7 @@ func newPtyTestHub(t *testing.T) (*App, *ptyTestClient) {
 		t.Fatal(err)
 	}
 	id := "aabbcc112233"
-	status := AgentStatusPayload{
+	status := agentproto.AgentStatusPayload{
 		ID: id, Ts: time.Now().Unix(), Uptime: 100, CPUPercent: 12, MemPercent: 30,
 		LocalIP: "10.0.0.12", OS: "linux 6.1", Arch: "amd64", Pty: true, Version: "0.2.0",
 	}
@@ -98,21 +99,21 @@ func newPtyTestHub(t *testing.T) (*App, *ptyTestClient) {
 func TestAgentPtyTokenBindsEveryField(t *testing.T) {
 	priv := ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))
 	pub := priv.Public().(ed25519.PublicKey)
-	req := AgentCommandRequest{
-		ID: "c_1", Kind: agentPtyInput, Session: "s_abc", Seq: 7,
+	req := agentproto.AgentCommandRequest{
+		ID: "c_1", Kind: agentproto.PtyInput, Session: "s_abc", Seq: 7,
 		Data: base64.StdEncoding.EncodeToString([]byte("echo hi\n")),
 		Ts:   time.Now().Unix(), Nonce: "n1",
 	}
-	req = signAgentPtyCommand(priv, req)
-	if !verifyAgentCommand(pub, req) {
+	req = agentproto.SignPtyCommand(priv, req)
+	if !agentproto.VerifyCommand(pub, req) {
 		t.Fatal("pty signature did not verify")
 	}
-	if req.Cmd != agentPtyRequestToken(req) {
+	if req.Cmd != agentproto.PtyRequestToken(req) {
 		t.Fatal("token differs from request fields")
 	}
 	tampered := req
 	tampered.Data = base64.StdEncoding.EncodeToString([]byte("rm -rf /\n"))
-	if tampered.Cmd == agentPtyRequestToken(tampered) {
+	if tampered.Cmd == agentproto.PtyRequestToken(tampered) {
 		t.Fatal("tampered pty data still matched the bound token")
 	}
 }
@@ -145,18 +146,18 @@ func TestAgentTerminalOpenInputOutputAndClose(t *testing.T) {
 	}
 	waitFor(t, func() bool {
 		reqs := client.requests()
-		return len(reqs) >= 2 && reqs[len(reqs)-1].Kind == agentPtyInput
+		return len(reqs) >= 2 && reqs[len(reqs)-1].Kind == agentproto.PtyInput
 	})
 	reqs := client.requests()
 	input := reqs[len(reqs)-1]
 	if input.Seq != 1 {
 		t.Fatalf("input seq = %d", input.Seq)
 	}
-	if input.Cmd != agentPtyRequestToken(input) {
+	if input.Cmd != agentproto.PtyRequestToken(input) {
 		t.Fatal("input token does not bind fields")
 	}
 	key, _ := app.agents.ensureMasterKey()
-	if !verifyAgentCommand(key.Public().(ed25519.PublicKey), input) {
+	if !agentproto.VerifyCommand(key.Public().(ed25519.PublicKey), input) {
 		t.Fatal("input signature did not verify")
 	}
 	data, _ := base64.StdEncoding.DecodeString(input.Data)
@@ -164,7 +165,7 @@ func TestAgentTerminalOpenInputOutputAndClose(t *testing.T) {
 		t.Fatalf("input data = %q", data)
 	}
 
-	app.agents.handlePtyOutput("aabbcc112233", mustJSON(AgentPtyOutput{
+	app.agents.handlePtyOutput("aabbcc112233", mustJSON(agentproto.AgentPtyOutput{
 		ID: "aabbcc112233", Session: sh.ID(), Seq: 1,
 		Data: base64.StdEncoding.EncodeToString([]byte("Linux edge\r\n")),
 	}))
@@ -182,7 +183,7 @@ func TestAgentTerminalOpenInputOutputAndClose(t *testing.T) {
 	}
 	waitFor(t, func() bool {
 		reqs := client.requests()
-		return len(reqs) >= 3 && reqs[len(reqs)-1].Kind == agentPtyResize
+		return len(reqs) >= 3 && reqs[len(reqs)-1].Kind == agentproto.PtyResize
 	})
 	sh.Close()
 	select {

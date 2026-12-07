@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"github.com/wuhen8/fletra/internal/agentproto"
 	"sync"
 )
 
@@ -43,7 +44,7 @@ func newAgentShell(hub *AgentHub, hostID, agentID, session string) *AgentShell {
 	s := &AgentShell{
 		hub:     hub,
 		hostID:  hostID,
-		agentID: normalizeAgentID(agentID),
+		agentID: agentproto.NormalizeAgentID(agentID),
 		session: session,
 		sendCh:  make(chan agentShellSend, 128),
 		done:    make(chan struct{}),
@@ -70,7 +71,7 @@ func (s *AgentShell) Write(data []byte) error {
 	chunk := make([]byte, len(data))
 	copy(chunk, data)
 	select {
-	case s.sendCh <- agentShellSend{kind: agentPtyInput, data: chunk}:
+	case s.sendCh <- agentShellSend{kind: agentproto.PtyInput, data: chunk}:
 		return nil
 	default:
 		return errors.New(L("终端输入过快，请稍后重试"))
@@ -91,7 +92,7 @@ func (s *AgentShell) Resize(cols, rows int) error {
 		return errTerminalClosed
 	}
 	select {
-	case s.sendCh <- agentShellSend{kind: agentPtyResize, cols: cols, rows: rows}:
+	case s.sendCh <- agentShellSend{kind: agentproto.PtyResize, cols: cols, rows: rows}:
 		return nil
 	default:
 		return nil
@@ -134,7 +135,7 @@ func (s *AgentShell) Close() {
 	s.closing = true
 	s.mu.Unlock()
 	select {
-	case s.sendCh <- agentShellSend{kind: agentPtyClose}:
+	case s.sendCh <- agentShellSend{kind: agentproto.PtyClose}:
 	case <-s.done:
 	default:
 		s.markClosed(L("终端已关闭"))
@@ -152,7 +153,7 @@ func (s *AgentShell) runSender() {
 			return
 		case item := <-s.sendCh:
 			var seq uint64
-			if item.kind == agentPtyInput {
+			if item.kind == agentproto.PtyInput {
 				s.seq++
 				seq = s.seq
 			}
@@ -160,7 +161,7 @@ func (s *AgentShell) runSender() {
 				s.markClosed(L("终端连接已中断：") + err.Error())
 				return
 			}
-			if item.kind == agentPtyClose {
+			if item.kind == agentproto.PtyClose {
 				s.markClosed(L("终端已关闭"))
 				return
 			}

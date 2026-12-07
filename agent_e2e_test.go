@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"github.com/wuhen8/fletra/internal/agentproto"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -66,7 +67,7 @@ func TestAgentTerminalEndToEnd(t *testing.T) {
 	}()
 	app.agents.Start()
 
-	var snap AgentSnapshot
+	var snap agentproto.AgentSnapshot
 	deadline := time.Now().Add(12 * time.Second)
 	for time.Now().Before(deadline) {
 		list := app.agents.Agents()
