@@ -57,7 +57,7 @@ func TestEnglishDictionaryCoversAllUIStrings(t *testing.T) {
 			if err != nil || !hasHan(source) {
 				return true
 			}
-			translated, ok := localeMessages[LanguageEnglish][source]
+			translated, ok := englishTranslation(source)
 			if !ok || strings.TrimSpace(translated) == "" {
 				t.Errorf("%s: missing English translation for %q", path, source)
 				return true

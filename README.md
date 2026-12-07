@@ -375,7 +375,7 @@ make ci        # test + vet
 | `ui_app.go` | 应用状态、侧栏、分组右键菜单、总览、页面路由 |
 | `ui_settings.go` | 设置页：分类导航、终端、SSH 同步、凭据与日志 |
 | `i18n.go` | 语言状态、内置词典加载、`L`/`T` 翻译与双语标签匹配 |
-| `i18n/en-US.json` | 英文词典，覆盖全部界面文案和后端错误/状态提示 |
+| `internal/i18n/en-US.json` | 英文词典，覆盖全部界面文案和后端错误/状态提示 |
 | `ssh_sync.go` | `~/.ssh/config` 自动同步与冲突处理 |
 | `exec_log.go` | 终端与任务日志、成功/失败分流、变量文件名与 JSONL 写入 |
 | `ui_host.go` | 主机工作区、终端、FTP 入口、主机/设置表单 |
