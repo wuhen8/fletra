@@ -10,6 +10,8 @@ import (
 
 	"github.com/creack/pty"
 	"golang.org/x/sys/unix"
+
+	"github.com/wuhen8/fletra/internal/serialport"
 )
 
 func TestSerialPortConfigurationAndRawIO(t *testing.T) {
@@ -29,7 +31,7 @@ func TestSerialPortConfigurationAndRawIO(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	tm, err := getSerialTermios(int(f.Fd()))
+	tm, err := serialport.GetTermios(int(f.Fd()))
 	if err != nil {
 		t.Fatal(err)
 	}

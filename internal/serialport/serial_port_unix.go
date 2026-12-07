@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package main
+package serialport
 
 import (
 	"errors"
@@ -8,6 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wuhen8/fletra/internal/i18n"
+	"github.com/wuhen8/fletra/internal/model"
 	"golang.org/x/sys/unix"
 )
 
@@ -38,16 +40,16 @@ func (p *unixSerialPort) ControlState() (dtr, rts bool) {
 	return true, true
 }
 
-func (p *unixSerialPort) SetControlLine(line serialControlLine, asserted bool) error {
+func (p *unixSerialPort) SetControlLine(line ControlLine, asserted bool) error {
 	var op uint
 	var bit int
 	switch line {
-	case serialLineDTR:
+	case LineDTR:
 		bit = unix.TIOCM_DTR
-	case serialLineRTS:
+	case LineRTS:
 		bit = unix.TIOCM_RTS
 	default:
-		return errors.New(L("不支持的串口控制线"))
+		return errors.New(i18n.L("不支持的串口控制线"))
 	}
 	if asserted {
 		op = unix.TIOCMBIS
@@ -154,13 +156,13 @@ func (p *unixSerialPort) Close() error {
 	return nil
 }
 
-func openSerialDevice(device string, host HostConfig) (serialPort, error) {
+func open(device string, host model.HostConfig) (Port, error) {
 	f, err := os.OpenFile(device, os.O_RDWR|unix.O_NOCTTY|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
 	}
 	fd := int(f.Fd())
-	t, err := getSerialTermios(fd)
+	t, err := GetTermios(fd)
 	if err != nil {
 		_ = f.Close()
 		return nil, err
@@ -179,7 +181,7 @@ func openSerialDevice(device string, host HostConfig) (serialPort, error) {
 	return &unixSerialPort{file: f, fd: fd}, nil
 }
 
-func configureSerialTermios(t *unix.Termios, host HostConfig) {
+func configureSerialTermios(t *unix.Termios, host model.HostConfig) {
 	t.Iflag &^= unix.IGNBRK | unix.BRKINT | unix.PARMRK | unix.ISTRIP |
 		unix.INLCR | unix.IGNCR | unix.ICRNL
 	t.Iflag |= unix.IGNPAR
@@ -201,18 +203,18 @@ func configureSerialTermios(t *unix.Termios, host HostConfig) {
 		t.Cflag |= unix.CSTOPB
 	}
 	switch host.SerialParity {
-	case SerialParityOdd:
+	case model.SerialParityOdd:
 		t.Cflag |= unix.PARENB | unix.PARODD
 		t.Iflag |= unix.INPCK
-	case SerialParityEven:
+	case model.SerialParityEven:
 		t.Cflag |= unix.PARENB
 		t.Iflag |= unix.INPCK
 	}
 	t.Iflag &^= unix.IXON | unix.IXOFF | unix.IXANY
 	switch host.SerialFlow {
-	case SerialFlowHardware:
+	case model.SerialFlowHardware:
 		t.Cflag |= unix.CRTSCTS
-	case SerialFlowSoftware:
+	case model.SerialFlowSoftware:
 		t.Iflag |= unix.IXON | unix.IXOFF
 	}
 	t.Cc[unix.VMIN] = 1

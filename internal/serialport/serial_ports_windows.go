@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package serialport
 
 import (
 	"sort"
@@ -10,10 +10,10 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// serialPortCandidates reads the Windows serial map. Unlike probing COM
+// Candidates reads the Windows serial map. Unlike probing COM
 // handles (which would briefly open every device and could disturb a modem),
 // this is a passive registry lookup.
-func serialPortCandidates() []string {
+func Candidates() []string {
 	key, err := registry.OpenKey(registry.LOCAL_MACHINE, `HARDWARE\DEVICEMAP\SERIALCOMM`, registry.QUERY_VALUE)
 	if err != nil {
 		return nil

@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package main
+package serialport
 
 import (
 	"path/filepath"
@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-// serialPortCandidates lists likely USB/UART devices without opening them.
-func serialPortCandidates() []string {
+// Candidates lists likely USB/UART devices without opening them.
+func Candidates() []string {
 	var patterns []string
 	if runtime.GOOS == "darwin" {
 		patterns = []string{"/dev/cu.*"}

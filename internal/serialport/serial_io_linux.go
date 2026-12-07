@@ -1,13 +1,13 @@
-//go:build darwin
+//go:build linux
 
-package main
+package serialport
 
 import "golang.org/x/sys/unix"
 
-const serialReadTermios = unix.TIOCGETA
-const serialWriteTermios = unix.TIOCSETA
+const serialReadTermios = unix.TCGETS
+const serialWriteTermios = unix.TCSETS
 
-func getSerialTermios(fd int) (*unix.Termios, error) {
+func GetTermios(fd int) (*unix.Termios, error) {
 	return unix.IoctlGetTermios(fd, serialReadTermios)
 }
 
@@ -16,7 +16,7 @@ func setSerialTermios(fd int, t *unix.Termios) error {
 }
 
 func applySerialSpeed(t *unix.Termios, baud int) bool {
-	var speed uint64
+	var speed uint32
 	switch baud {
 	case 1200:
 		speed = unix.B1200
@@ -39,6 +39,7 @@ func applySerialSpeed(t *unix.Termios, baud int) bool {
 	default:
 		return false
 	}
+	t.Cflag &^= unix.CBAUD
 	t.Cflag |= speed
 	t.Ispeed = speed
 	t.Ospeed = speed

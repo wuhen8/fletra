@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package serialport
 
 import (
 	"errors"
@@ -10,6 +10,8 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/wuhen8/fletra/internal/i18n"
+	"github.com/wuhen8/fletra/internal/model"
 	"golang.org/x/sys/windows"
 )
 
@@ -49,29 +51,29 @@ func (p *windowsSerialPort) ControlState() (dtr, rts bool) {
 	return p.dtr.Load(), p.rts.Load()
 }
 
-func (p *windowsSerialPort) SetControlLine(line serialControlLine, asserted bool) error {
+func (p *windowsSerialPort) SetControlLine(line ControlLine, asserted bool) error {
 	if p.closed.Load() {
 		return errSerialClosed
 	}
 	var function uint32
 	switch line {
-	case serialLineDTR:
+	case LineDTR:
 		function = windows.SETDTR
 		if !asserted {
 			function = windows.CLRDTR
 		}
-	case serialLineRTS:
+	case LineRTS:
 		function = windows.SETRTS
 		if !asserted {
 			function = windows.CLRRTS
 		}
 	default:
-		return errors.New(L("不支持的串口控制线"))
+		return errors.New(i18n.L("不支持的串口控制线"))
 	}
 	if err := windows.EscapeCommFunction(p.handle, function); err != nil {
 		return err
 	}
-	if line == serialLineDTR {
+	if line == LineDTR {
 		p.dtr.Store(asserted)
 	} else {
 		p.rts.Store(asserted)
@@ -179,10 +181,10 @@ func (p *windowsSerialPort) Close() error {
 	return nil
 }
 
-func openSerialDevice(device string, host HostConfig) (serialPort, error) {
+func open(device string, host model.HostConfig) (Port, error) {
 	device = strings.TrimSpace(device)
 	if device == "" {
-		return nil, errors.New(L("请填写串口设备"))
+		return nil, errors.New(i18n.L("请填写串口设备"))
 	}
 	device = strings.TrimSuffix(device, ":")
 	if !strings.HasPrefix(strings.ToUpper(device), `\\.\`) {
@@ -204,9 +206,9 @@ func openSerialDevice(device string, host HostConfig) (serialPort, error) {
 	if err != nil {
 		switch err {
 		case windows.ERROR_ACCESS_DENIED:
-			return nil, errors.New(L("串口被占用或没有访问权限"))
+			return nil, errors.New(i18n.L("串口被占用或没有访问权限"))
 		case windows.ERROR_FILE_NOT_FOUND:
-			return nil, errors.New(L("串口不存在"))
+			return nil, errors.New(i18n.L("串口不存在"))
 		default:
 			return nil, err
 		}
@@ -248,7 +250,7 @@ func openSerialDevice(device string, host HostConfig) (serialPort, error) {
 	return port, nil
 }
 
-func configureWindowsSerialDCB(dcb *windows.DCB, host HostConfig) {
+func configureWindowsSerialDCB(dcb *windows.DCB, host model.HostConfig) {
 	dcb.BaudRate = uint32(host.SerialBaud)
 	if dcb.BaudRate == 0 {
 		dcb.BaudRate = 115200
@@ -260,9 +262,9 @@ func configureWindowsSerialDCB(dcb *windows.DCB, host HostConfig) {
 		dcb.ByteSize = 8
 	}
 	switch host.SerialParity {
-	case SerialParityOdd:
+	case model.SerialParityOdd:
 		dcb.Parity = windows.ODDPARITY
-	case SerialParityEven:
+	case model.SerialParityEven:
 		dcb.Parity = windows.EVENPARITY
 	default:
 		dcb.Parity = windows.NOPARITY
@@ -283,10 +285,10 @@ func configureWindowsSerialDCB(dcb *windows.DCB, host HostConfig) {
 	}
 	flags |= windows.DTR_CONTROL_ENABLE
 	switch host.SerialFlow {
-	case SerialFlowHardware:
+	case model.SerialFlowHardware:
 		// RTS/CTS: the driver gates transmission on CTS and drives RTS itself.
 		flags |= dcbOutxCtsFlow | windows.RTS_CONTROL_HANDSHAKE
-	case SerialFlowSoftware:
+	case model.SerialFlowSoftware:
 		// XON/XOFF: both directions are handled by the serial driver.
 		flags |= dcbOutX | dcbInX | windows.RTS_CONTROL_ENABLE
 		dcb.XonLim = 2048
@@ -299,7 +301,7 @@ func configureWindowsSerialDCB(dcb *windows.DCB, host HostConfig) {
 	dcb.Flags = flags
 }
 
-var _ serialPort = (*windowsSerialPort)(nil)
+var _ Port = (*windowsSerialPort)(nil)
 
 // Keep fmt referenced in platform builds where error wrapping is optimized out.
 

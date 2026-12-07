@@ -10,29 +10,7 @@ import (
 	"time"
 )
 
-type serialControlLine int
-
-const (
-	serialLineDTR serialControlLine = iota
-	serialLineRTS
-)
-
 const defaultSerialBreak = 250 * time.Millisecond
-
-// serialPort is the small, platform-independent surface the terminal needs.
-// Unix implements it with poll(2)+termios, Windows with Win32 COM handles and
-// DCB flow-control settings.
-type serialPort interface {
-	io.ReadWriteCloser
-	SetReadDeadline(time.Time) error
-	Fd() uintptr
-	// ControlState reports the last known DTR/RTS output state. An
-	// implementation that cannot query the lines returns its configured
-	// defaults instead of failing the whole terminal.
-	ControlState() (dtr, rts bool)
-	SetControlLine(line serialControlLine, asserted bool) error
-	SendBreak(duration time.Duration) error
-}
 
 var (
 	errSerialClosed       = errors.New("serial port closed")
