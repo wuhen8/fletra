@@ -1,4 +1,4 @@
-package main
+package localshell
 
 import (
 	"fmt"
@@ -7,13 +7,15 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+
+	"github.com/wuhen8/fletra/internal/i18n"
 )
 
-// localShellChoice is the resolved command for a locally installed shell.
+// Choice is the resolved command for a locally installed shell.
 // Args are kept with the choice because WSL distributions and Git Bash need
 // their own startup arguments; looking only at the executable path loses that
 // context.
-type localShellChoice struct {
+type Choice struct {
 	ID      string
 	Path    string
 	Args    []string
@@ -23,21 +25,21 @@ type localShellChoice struct {
 
 var (
 	localShellChoicesOnce    sync.Once
-	localShellChoicesScanned []localShellChoice
+	localShellChoicesScanned []Choice
 )
 
-// localShellChoices is scanned once per process. The system-default entry is
+// Choices is scanned once per process. The system-default entry is
 // rebuilt on every call because tests and GUI launches can change $SHELL; only
 // the installed-shell scan is cached. The settings page renders on every
 // frame, so discovery must not spawn `where`, `ps` or `wsl` each time. A newly
 // installed shell appears after the next app start.
-func localShellChoices() []localShellChoice {
+func Choices() []Choice {
 	localShellChoicesOnce.Do(func() {
 		localShellChoicesScanned = scanLocalShells()
 	})
 	path := LocalShellPath()
-	out := make([]localShellChoice, 0, len(localShellChoicesScanned)+1)
-	out = append(out, localShellChoice{
+	out := make([]Choice, 0, len(localShellChoicesScanned)+1)
+	out = append(out, Choice{
 		ID:   "",
 		Path: path,
 		Args: localShellStartArgs(path),
@@ -46,13 +48,13 @@ func localShellChoices() []localShellChoice {
 	return out
 }
 
-func warmLocalShellChoices() {
-	_ = localShellChoices()
+func WarmChoices() {
+	_ = Choices()
 }
 
-func LocalShellSpecFor(preferred string) localShellChoice {
+func LocalShellSpecFor(preferred string) Choice {
 	preferred = strings.TrimSpace(preferred)
-	choices := localShellChoices()
+	choices := Choices()
 	if preferred != "" {
 		for _, choice := range choices {
 			if strings.EqualFold(choice.ID, preferred) {
@@ -65,7 +67,7 @@ func LocalShellSpecFor(preferred string) localShellChoice {
 			switch strings.ToLower(preferred) {
 			case "bash", "sh", "zsh":
 				if path, err := exec.LookPath(preferred + ".exe"); err == nil {
-					return localShellChoice{ID: preferred, Path: path, Args: localShellStartArgs(path)}
+					return Choice{ID: preferred, Path: path, Args: localShellStartArgs(path)}
 				}
 			}
 		}
@@ -73,10 +75,10 @@ func LocalShellSpecFor(preferred string) localShellChoice {
 	return choices[0]
 }
 
-func localShellChoiceLabel(choice localShellChoice) string {
+func ChoiceLabel(choice Choice) string {
 	switch choice.ID {
 	case "":
-		return L("系统默认")
+		return i18n.L("系统默认")
 	case "cmd":
 		return "Command Prompt"
 	case "powershell":
@@ -88,17 +90,17 @@ func localShellChoiceLabel(choice localShellChoice) string {
 	case "nu":
 		return "Nushell"
 	case "wsl":
-		return L("WSL（默认）")
+		return i18n.L("WSL（默认）")
 	}
 	if choice.Distro != "" {
 		if choice.Default {
-			return fmt.Sprintf(L("WSL：%s（默认）"), choice.Distro)
+			return fmt.Sprintf(i18n.L("WSL：%s（默认）"), choice.Distro)
 		}
 		return "WSL: " + choice.Distro
 	}
 	base := strings.TrimSuffix(filepath.Base(choice.Path), ".exe")
 	if base == "" || base == "." {
-		return L("系统默认")
+		return i18n.L("系统默认")
 	}
 	if strings.EqualFold(base, "nu") {
 		return "Nushell"

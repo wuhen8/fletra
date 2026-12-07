@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package main
+package localshell
 
 import (
 	"os"
@@ -18,9 +18,9 @@ var knownUnixShells = map[string]bool{
 	"mksh": true, "yash": true, "tcsh": true, "csh": true,
 }
 
-func scanLocalShells() []localShellChoice {
+func scanLocalShells() []Choice {
 	seen := map[string]bool{}
-	out := make([]localShellChoice, 0, 8)
+	out := make([]Choice, 0, 8)
 	add := func(path string) {
 		path = strings.TrimSpace(path)
 		if path == "" {
@@ -35,7 +35,7 @@ func scanLocalShells() []localShellChoice {
 			return
 		}
 		seen[base] = true
-		out = append(out, localShellChoice{
+		out = append(out, Choice{
 			ID:   base,
 			Path: path,
 			Args: localShellStartArgs(path),

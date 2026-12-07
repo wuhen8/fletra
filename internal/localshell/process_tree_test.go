@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package main
+package localshell
 
 import (
 	"bytes"
@@ -18,7 +18,7 @@ import (
 // SIGHUP before the 300 ms force-kill timer, so this also covers retaining the
 // first process-tree snapshot across the shell's own reap.
 func TestLocalShellCloseKillsBackgroundTree(t *testing.T) {
-	sh, err := startLocalShellWithArgs("/bin/sh", []string{"-i"}, 80, 24)
+	sh, err := StartWithArgs("/bin/sh", []string{"-i"}, 80, 24)
 	if err != nil {
 		t.Fatalf("start shell: %v", err)
 	}

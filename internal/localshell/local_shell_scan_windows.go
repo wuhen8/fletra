@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package localshell
 
 import (
 	"bytes"
@@ -17,8 +17,8 @@ import (
 
 const windowsCreateNoWindow = 0x08000000
 
-func scanLocalShells() []localShellChoice {
-	out := make([]localShellChoice, 0, 10)
+func scanLocalShells() []Choice {
+	out := make([]Choice, 0, 10)
 	seenID := map[string]bool{}
 	seenPath := map[string]bool{}
 	add := func(id, path string, args []string) {
@@ -35,7 +35,7 @@ func scanLocalShells() []localShellChoice {
 		}
 		seenID[id] = true
 		seenPath[canonical] = true
-		out = append(out, localShellChoice{ID: id, Path: path, Args: args})
+		out = append(out, Choice{ID: id, Path: path, Args: args})
 	}
 
 	cmd := localShellDefaultWindows()
@@ -92,10 +92,10 @@ func scanLocalShells() []localShellChoice {
 	if info, err := os.Stat(wsl); err == nil && !info.IsDir() {
 		distros, defaultDistro := scanWSLDistros(wsl)
 		if len(distros) == 0 {
-			out = append(out, localShellChoice{ID: "wsl", Path: wsl, Args: []string{"--cd", "~"}})
+			out = append(out, Choice{ID: "wsl", Path: wsl, Args: []string{"--cd", "~"}})
 		} else {
 			for _, distro := range distros {
-				out = append(out, localShellChoice{
+				out = append(out, Choice{
 					ID:      "wsl:" + distro,
 					Path:    wsl,
 					Args:    []string{"-d", distro, "--cd", "~"},
