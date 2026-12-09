@@ -76,7 +76,10 @@ func Run() {
 			deskApp.invalidateTerminalView(where)
 		}
 		win.OnFocus(func() { invalidateTerminalView("window.focus") })
-		win.OnShow(func() { invalidateTerminalView("window.show") })
+		win.OnShow(func() {
+			invalidateTerminalView("window.show")
+			nudgeFirstFrame(win)
+		})
 		win.OnRestore(func() { invalidateTerminalView("window.restore") })
 		win.OnHide(func() {
 			if deskApp != nil {
