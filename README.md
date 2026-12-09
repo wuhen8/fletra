@@ -369,9 +369,11 @@ make ci        # test + vet
 
 ## 代码结构
 
+根目录只保留 `main.go` 启动入口。下表中未写目录的 Go 文件均位于 `internal/app/`；已经拆出的包会标注完整路径。
+
 | 文件 | 作用 |
 |---|---|
-| `main.go` | 原生窗口入口，`Content: ui.View(...)` |
+| `main.go` | 原生窗口启动入口，调用 `internal/app.Run` |
 | `ui_app.go` | 应用状态、侧栏、分组右键菜单、总览、页面路由 |
 | `ui_settings.go` | 设置页：分类导航、终端、SSH 同步、凭据与日志 |
 | `i18n.go` | 语言状态、内置词典加载、`L`/`T` 翻译与双语标签匹配 |
