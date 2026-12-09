@@ -309,12 +309,19 @@ func flowHostFolders(hosts []HostSummary) map[string]string {
 	out := make(map[string]string, len(hosts))
 	used := map[string]int{}
 	for _, h := range hosts {
-		base := safeLogFileName(h.Name)
-		if base == "" || base == "execution.log" {
-			base = "host"
+		// The address leads the folder: display names repeat ("web", "db"),
+		// the address is what actually tells two hosts apart. The name stays
+		// behind it so the folder is still readable.
+		name := safeLogFileName(h.Name)
+		if name == "" || name == "execution.log" {
+			name = "host"
 		}
-		// "db", "db", "db-2" would otherwise give two hosts the folder
-		// "db-2" and let one host's retry delete the other's results.
+		base := name
+		if addr := safeLogFileName(strings.TrimSpace(h.Address)); addr != "" && addr != "execution.log" {
+			base = addr + "-" + name
+		}
+		// Two hosts can still be saved with the same address and name (for
+		// example one behind another port); keep the suffix as a last resort.
 		for used[base] > 0 {
 			used[base]++
 			base = fmt.Sprintf("%s-%d", base, used[base])
@@ -678,7 +685,43 @@ func flowRunCommand(kind, work, runID string, flow OrchestrationConfig, task Tas
 			" && " + secret + "if command -v python3 >/dev/null 2>&1; then python3 " + script +
 			"; else python " + script + "; fi"
 	}
-	return "cd " + shellQuote(work) + " && export " + env + " && " + secret + "sh " + script
+	interp := scriptInterpreter(flow.Script)
+	if interp == "" {
+		interp = "sh"
+	}
+	return "cd " + shellQuote(work) + " && export " + env + " && " + secret + shellQuote(interp) + " " + script
+}
+
+// scriptInterpreter reads the interpreter named on a script's first line, the
+// way the kernel does when a script is executed: "#!/bin/bash" runs bash and
+// "#!/usr/bin/env bash" runs bash too. It returns "" when there is no shebang,
+// and callers keep their previous default. Arguments on the shebang line are
+// ignored, as only the interpreter itself matters here.
+func scriptInterpreter(script string) string {
+	line := script
+	if i := strings.IndexAny(line, "\r\n"); i >= 0 {
+		line = line[:i]
+	}
+	line = strings.TrimSpace(strings.TrimPrefix(line, "\ufeff"))
+	if !strings.HasPrefix(line, "#!") {
+		return ""
+	}
+	fields := strings.Fields(strings.TrimSpace(line[2:]))
+	if len(fields) == 0 {
+		return ""
+	}
+	if path.Base(fields[0]) == "env" {
+		for _, f := range fields[1:] {
+			// Skip env's own options and VAR=value assignments so
+			// "#!/usr/bin/env -S bash -e" still finds bash.
+			if strings.HasPrefix(f, "-") || strings.Contains(f, "=") {
+				continue
+			}
+			return f
+		}
+		return ""
+	}
+	return fields[0]
 }
 
 func flowArtifactPath(home, work, raw string) (remote, localRel string, err error) {

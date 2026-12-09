@@ -12,4 +12,4 @@
 - 主机概况按 Linux `/proc` 与常用系统命令采集；BSD/macOS 主机可能只显示连接信息，指标会缺失或提示读取失败。
 - 编排任务没有默认的整体超时（0.2.3 之前写死 30 分钟，长任务会被整批中断）。需要上限时在任务设置里选择 15 到 240 分钟；到点后所有主机都会停止。
 - 点击停止后，Fletra 会结束 SSH 会话并清理工作目录，但远端脚本派生的子进程（包括 root 模式下经 `su` 启动的 shell）不保证同时退出。长时间后台作业请在脚本里自行管理，不要依赖「停止」来终止它们。
-- Shell 编排固定用远端的 `sh` 执行。Debian/Ubuntu 的 `sh` 是 dash，脚本请使用 POSIX 语法，或者把解释器写成 `#!/bin/bash` 并通过单独的命令调用；Python 脚本在 `python3` 不存在时会回退到 `python`。
+- Shell 编排按脚本首行 shebang 选择解释器：`#!/bin/bash` 需要远端装了 bash，`#!/usr/bin/env bash` 依赖远端 `PATH`；没有 shebang 的脚本按 `sh` 执行，在 Debian/Ubuntu 上就是 dash，只能用 POSIX 语法。shebang 行里的参数（如 `-e`）不会生效。Python 脚本在 `python3` 不存在时会回退到 `python`。

@@ -319,6 +319,42 @@ print("python-ok", os.getenv("FLETRA_RUN_ID")[:5])
 	}
 }
 
+// A script with "#!/bin/bash" runs under bash, so bash-only syntax works on
+// hosts where sh is dash.
+func TestFlowShellHonorsShebangOverSSH(t *testing.T) {
+	base := t.TempDir()
+	srv := startTestSSH(t, "pw")
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{
+		Name: "bash-host", Address: "127.0.0.1", Port: srv.port(),
+		Username: "tester", Password: "pw", PasswordChanged: true, AuthMode: AuthPassword,
+	})
+	d.reloadHosts()
+	d.newFlow()
+	d.flowDraft.Name = "bash only"
+	d.flowDraft.RemoteDir = filepath.Join(base, "remote")
+	d.flowDraft.Script = "#!/bin/bash\nif [[ -n \"$FLETRA_HOST_NAME\" ]]; then echo bash-ok; else exit 1; fi\n"
+	if !d.saveFlowDraft(true) {
+		t.Fatal("save flow failed")
+	}
+	d.newTaskForFlow(d.flowDraft.ID)
+	d.taskDraft.HostIDs = []string{h.ID}
+	d.startTaskRun()
+	select {
+	case <-d.taskDoneCh:
+	case <-time.After(30 * time.Second):
+		t.Fatal("flow did not finish")
+	}
+	bs := d.taskHosts[h.ID]
+	if bs == nil || bs.Status != "done" {
+		t.Fatalf("host state = %+v", bs)
+	}
+	if !strings.Contains(bs.Output, "bash-ok") {
+		t.Fatalf("stdout = %q, stderr = %q", bs.Output, bs.StdErr)
+	}
+}
+
 func TestFlowRunWithoutArtifactsProducesNoResult(t *testing.T) {
 	srv := startTestSSH(t, "pw")
 	d := newTestDesk(t)
@@ -724,9 +760,31 @@ func TestFlowWorkDirectoryIsPrivate(t *testing.T) {
 	}
 }
 
-// "db", "db", "db-2" must give three distinct result folders.
+// Result folders are named after the address, so two hosts that both show
+// "web" in the sidebar never share one.
+func TestFlowHostFoldersLeadWithAddress(t *testing.T) {
+	m := flowHostFolders([]HostSummary{
+		{ID: "1", Name: "web", Address: "10.0.0.1"},
+		{ID: "2", Name: "web", Address: "10.0.0.2"},
+	})
+	if m["1"] != "10.0.0.1-web" || m["2"] != "10.0.0.2-web" {
+		t.Fatalf("folders = %v", m)
+	}
+	m = flowHostFolders([]HostSummary{{ID: "3", Name: "web"}})
+	if m["3"] != "web" {
+		t.Fatalf("host without an address = %q, want its name", m["3"])
+	}
+}
+
+// Even a full address+name clash (same box saved twice on different ports)
+// must not give two hosts the same folder.
 func TestFlowHostFoldersAvoidSecondRoundCollisions(t *testing.T) {
-	m := flowHostFolders([]HostSummary{{ID: "1", Name: "db"}, {ID: "2", Name: "db"}, {ID: "3", Name: "db-2"}, {ID: "4", Name: "db-2"}})
+	m := flowHostFolders([]HostSummary{
+		{ID: "1", Name: "db", Address: "10.0.0.9"},
+		{ID: "2", Name: "db", Address: "10.0.0.9"},
+		{ID: "3", Name: "db-2", Address: "10.0.0.9"},
+		{ID: "4", Name: "db-2", Address: "10.0.0.9"},
+	})
 	seen := map[string]bool{}
 	for id, folder := range m {
 		if folder == "" {
@@ -736,5 +794,25 @@ func TestFlowHostFoldersAvoidSecondRoundCollisions(t *testing.T) {
 			t.Fatalf("folder %q used twice: %v", folder, m)
 		}
 		seen[folder] = true
+	}
+}
+
+func TestFlowShellRunsTheShebangInterpreter(t *testing.T) {
+	cases := []struct{ script, want string }{
+		{"#!/bin/bash\necho ok\n", "/bin/bash"},
+		{"#!/usr/bin/env bash\necho ok\n", "bash"},
+		{"#!/usr/bin/env -S bash -e\necho ok\n", "bash"},
+		{"#!/bin/sh\necho ok\n", "/bin/sh"},
+		{"#!/bin/bash\r\necho ok\r\n", "/bin/bash"},
+		{"echo ok\n", "sh"},
+		{"\n#!/bin/bash\necho ok\n", "sh"},
+		{"#!/usr/bin/env\n", "sh"},
+	}
+	for _, c := range cases {
+		flow := OrchestrationConfig{Script: c.script}
+		cmd := flowRunCommand(FlowShell, "/tmp/work", "run-1", flow, TaskConfig{}, HostSummary{}, "_fletra_orchestrate.sh")
+		if !strings.HasSuffix(cmd, shellQuote(c.want)+" ./_fletra_orchestrate.sh") {
+			t.Errorf("script %q ran with %q, want %q", c.script, cmd, c.want)
+		}
 	}
 }
