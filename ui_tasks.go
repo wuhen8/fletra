@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 func (d *desk) filteredTasks() []TaskConfig {
@@ -373,12 +374,12 @@ func (d *desk) taskTargetsCard(c *ui.Context) {
 				ui.Column(c).Gap(2).Children(func() {
 					for _, h := range d.hosts {
 						h := h
-						if !isSSHProtocol(h.Protocol) {
+						if !hostproto.IsSSH(h.Protocol) {
 							off := false
 							ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 								ui.Checkbox(c, &off, "").Label(h.Name).Disabled(true)
 								ui.Text(c, h.Name).FontSize(10).Grow(1).SingleLine()
-								ui.Badge(c, ternary(isFTPProtocol(h.Protocol), L("仅文件"), ternary(isAgentProtocol(h.Protocol), L("Agent"), L("仅终端")))).Background(t.TextMuted.Alpha(0.08)).TextColor(t.TextMuted)
+								ui.Badge(c, ternary(hostproto.IsFTP(h.Protocol), L("仅文件"), ternary(hostproto.IsAgent(h.Protocol), L("Agent"), L("仅终端")))).Background(t.TextMuted.Alpha(0.08)).TextColor(t.TextMuted)
 							})
 							continue
 						}

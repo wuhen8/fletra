@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 func saveTestHost(t *testing.T, d *desk, in HostInput) HostSummary {
@@ -61,8 +62,8 @@ func TestHostProtocolDefaultsAndSerialValidation(t *testing.T) {
 	if hostAddr(serial) != "/dev/ttyUSB0" {
 		t.Fatalf("serial endpoint = %q", hostAddr(serial))
 	}
-	if serialSettingsLine(serial) != "115200 8N1 "+serialFlowLabel(SerialFlowHardware) {
-		t.Fatalf("serial settings = %q", serialSettingsLine(serial))
+	if hostproto.SerialSettingsLine(serial) != "115200 8N1 "+hostproto.SerialFlowLabel(SerialFlowHardware) {
+		t.Fatalf("serial settings = %q", hostproto.SerialSettingsLine(serial))
 	}
 
 	hc, err := d.app.store.Host(serial.ID)

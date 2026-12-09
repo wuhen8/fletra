@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/wuhen8/fletra/internal/auth"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 // Hosts is the service the page calls to manage hosts and credentials.
@@ -38,7 +39,7 @@ func (h *Hosts) Get(id string) (HostSummary, error) {
 // Save creates or updates a host and returns it. A password or passphrase is
 // only written when the input marks it changed.
 func (h *Hosts) Save(in HostInput) (HostSummary, error) {
-	protocol := normalizedProtocol(in.Protocol)
+	protocol := hostproto.NormalizeProtocol(in.Protocol)
 	if protocol == ProtocolAgent {
 		if strings.TrimSpace(in.ID) == "" {
 			return HostSummary{}, errors.New(L("Agent 由 MQTT 自动发现，不能手动新建"))
@@ -75,7 +76,7 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 			return HostSummary{}, errors.New(L("请填写主机地址"))
 		}
 		if port == 0 {
-			port = defaultHostPort(protocol)
+			port = hostproto.DefaultPort(protocol)
 		}
 		if port < 1 || port > 65535 {
 			return HostSummary{}, errors.New(L("端口需在 1 到 65535 之间"))
@@ -204,16 +205,16 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		if flow == "" {
 			flow = SerialFlowNone
 		}
-		if !validSerialBaud(baud) {
+		if !hostproto.ValidSerialBaud(baud) {
 			return HostSummary{}, errors.New(L("不支持的串口波特率"))
 		}
-		if !validSerialDataBits(bits) || !validSerialStopBits(stop) {
+		if !hostproto.ValidSerialDataBits(bits) || !hostproto.ValidSerialStopBits(stop) {
 			return HostSummary{}, errors.New(L("串口数据位需为 5–8，停止位需为 1 或 2"))
 		}
-		if !validSerialParity(parity) {
+		if !hostproto.ValidSerialParity(parity) {
 			return HostSummary{}, errors.New(L("未知的串口校验方式"))
 		}
-		if !validSerialFlow(flow) {
+		if !hostproto.ValidSerialFlow(flow) {
 			return HostSummary{}, errors.New(L("未知的串口流控方式"))
 		}
 		hc.SerialBaud = baud
@@ -246,7 +247,7 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		return HostSummary{}, err
 	}
 	vault := h.app.store.Vault()
-	if existing != nil && normalizedProtocol(existing.Protocol) != protocol {
+	if existing != nil && hostproto.NormalizeProtocol(existing.Protocol) != protocol {
 		// A password saved for SSH is not an FTP password. Changing the
 		// protocol starts with a clean secret store unless the form supplies
 		// a new password below.
@@ -288,7 +289,7 @@ func (h *Hosts) SetPassword(id, password string) error {
 
 // Remove deletes a host and its saved credentials.
 func (h *Hosts) Remove(id string) error {
-	if hc, err := h.app.store.Host(id); err == nil && isAgentProtocol(hc.Protocol) {
+	if hc, err := h.app.store.Host(id); err == nil && hostproto.IsAgent(hc.Protocol) {
 		if err := h.app.agents.IgnoreAgent(hc.AgentID); err != nil {
 			return err
 		}
@@ -321,8 +322,8 @@ func (h *Hosts) Trust(id string) error {
 
 // summary builds the safe view of a host.
 func (a *App) summary(hc HostConfig) HostSummary {
-	protocol := normalizedProtocol(hc.Protocol)
-	label, keySource, passwordSource, credID, credName, hasKey := protocolLabel(protocol), "", "", "", "", false
+	protocol := hostproto.NormalizeProtocol(hc.Protocol)
+	label, keySource, passwordSource, credID, credName, hasKey := hostproto.Label(protocol), "", "", "", "", false
 	username := ""
 	hasPassword := false
 	hasPassphrase := false

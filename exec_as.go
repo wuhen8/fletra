@@ -10,6 +10,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/wuhen8/fletra/internal/auth"
+	"github.com/wuhen8/fletra/internal/hostproto"
 	"github.com/wuhen8/fletra/internal/sshexec"
 )
 
@@ -92,7 +93,7 @@ func (a *App) execClient(ctx context.Context, hostID, as string, once bool) (*ex
 	if err != nil {
 		return nil, nil, err
 	}
-	if !isSSHProtocol(host.Protocol) {
+	if !hostproto.IsSSH(host.Protocol) {
 		return nil, nil, errors.New(L("该主机不是 SSH 协议"))
 	}
 	login := auth.Resolve(a.store, host).Username

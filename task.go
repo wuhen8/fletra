@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/wuhen8/fletra/internal/hostproto"
 	"os"
 	"sort"
 	"strings"
@@ -462,7 +463,7 @@ func (d *desk) retryTaskHosts(ids []string) {
 		}
 		seen[id] = true
 		h, ok := d.host(id)
-		if !ok || !isSSHProtocol(h.Protocol) {
+		if !ok || !hostproto.IsSSH(h.Protocol) {
 			continue
 		}
 		if !taskHostFailed(d.taskHosts[id]) {

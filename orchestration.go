@@ -16,6 +16,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/pkg/sftp"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 type taskHostState struct {
@@ -59,7 +60,7 @@ func (d *desk) taskTargets(t TaskConfig) []HostSummary {
 		want[id] = true
 	}
 	for _, h := range d.hosts {
-		if !isSSHProtocol(h.Protocol) {
+		if !hostproto.IsSSH(h.Protocol) {
 			continue
 		}
 		if want[h.ID] {
@@ -77,7 +78,7 @@ func (d *desk) taskTargets(t TaskConfig) []HostSummary {
 	}
 	out := make([]HostSummary, 0, len(want))
 	for _, h := range d.hosts {
-		if want[h.ID] && isSSHProtocol(h.Protocol) {
+		if want[h.ID] && hostproto.IsSSH(h.Protocol) {
 			out = append(out, h)
 		}
 	}

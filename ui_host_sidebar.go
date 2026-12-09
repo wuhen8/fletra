@@ -1,6 +1,9 @@
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostproto"
+)
 
 const (
 	sidePanelFiles = "files"
@@ -50,7 +53,7 @@ func (d *desk) closeSidePanel() {
 
 // hostRail is the narrow icon rail on the right of the host workspace.
 func (d *desk) hostRail(c *ui.Context, h HostSummary) ui.Element {
-	if !isSSHProtocol(h.Protocol) && !isAgentProtocol(h.Protocol) {
+	if !hostproto.IsSSH(h.Protocol) && !hostproto.IsAgent(h.Protocol) {
 		return ui.Element{}
 	}
 	t := c.Theme()
@@ -77,7 +80,7 @@ func (d *desk) hostRail(c *ui.Context, h HostSummary) ui.Element {
 					}
 				}
 			}
-			if isAgentProtocol(h.Protocol) {
+			if hostproto.IsAgent(h.Protocol) {
 				b := ui.Button(c, "").Label(L("SFTP 文件")).Tooltip(L("Agent 主机不支持 SFTP")).Size(26, 26).Padding(0).Radius(7).
 					AlignItems(ui.Center).Justify(ui.Center).
 					Background(t.Background).Border(1, t.Border).TextColor(t.TextMuted)
@@ -102,15 +105,15 @@ func (d *desk) hostRail(c *ui.Context, h HostSummary) ui.Element {
 func (d *desk) sidePanelView(c *ui.Context, h HostSummary) ui.Element {
 	t := c.Theme()
 	title := "SFTP"
-	if isFTPProtocol(h.Protocol) {
+	if hostproto.IsFTP(h.Protocol) {
 		title = "FTP"
 	}
-	if isAgentProtocol(h.Protocol) {
+	if hostproto.IsAgent(h.Protocol) {
 		title = L("Agent 概况")
 	}
 	subtitle := hostProtocolLine(h)
 	if d.sidePanel == sidePanelStats {
-		if isAgentProtocol(h.Protocol) {
+		if hostproto.IsAgent(h.Protocol) {
 			title = L("Agent 概况")
 			subtitle = L("MQTT 状态、CPU、内存与网络")
 		} else {
@@ -142,7 +145,7 @@ func (d *desk) sidePanelView(c *ui.Context, h HostSummary) ui.Element {
 				ui.Text(c, title).FontSize(12).Bold().SingleLine()
 				ui.Text(c, subtitle).FontSize(9).TextColor(t.TextMuted).SingleLine()
 			})
-			if d.sidePanel == sidePanelStats && isSSHProtocol(h.Protocol) {
+			if d.sidePanel == sidePanelStats && hostproto.IsSSH(h.Protocol) {
 				if iconButton(c, iconRefresh, L("刷新主机概况")).Clicked() {
 					d.loadHostStats(h, true)
 				}
@@ -156,7 +159,7 @@ func (d *desk) sidePanelView(c *ui.Context, h HostSummary) ui.Element {
 			case sidePanelFiles:
 				d.filesTab(c, h)
 			case sidePanelStats:
-				if isAgentProtocol(h.Protocol) {
+				if hostproto.IsAgent(h.Protocol) {
 					d.agentStatsPanel(c, h)
 				} else {
 					d.statsPanel(c, h)

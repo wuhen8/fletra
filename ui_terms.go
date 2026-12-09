@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 func normalizeTerminalView(v string) string {
@@ -288,10 +289,10 @@ func (d *desk) termTile(c *ui.Context, tab workTab) {
 			statusDot(c, st, 6)
 			ui.Text(c, h.Name).FontSize(11).Bold().SingleLine().Grow(1)
 			ui.Text(c, statusText(st)).FontSize(10).TextColor(statusColor(c, st))
-			if iconButton(c, iconEdit, ternary(isAgentProtocol(h.Protocol), L("Agent 概况"), L("打开主机概况"))).Clicked() {
+			if iconButton(c, iconEdit, ternary(hostproto.IsAgent(h.Protocol), L("Agent 概况"), L("打开主机概况"))).Clicked() {
 				d.openHost(tab.HostID)
 				d.sidePanel = sidePanelStats
-				if !isAgentProtocol(h.Protocol) {
+				if !hostproto.IsAgent(h.Protocol) {
 					d.loadHostStats(h, true)
 				}
 			}
@@ -792,8 +793,8 @@ func (d *desk) sendSecretCommand(command, activeID string, clearInput bool) bool
 		if h := d.sessionHost(id); h != "" {
 			hostID = h
 		}
-		if h, ok := d.host(hostID); ok && !isSSHProtocol(h.Protocol) {
-			d.toastErr(fmt.Sprintf(L("「%s」是 %s 终端，不能使用加密变量；加密变量只支持 SSH 或本地终端"), h.Name, protocolLabel(h.Protocol)))
+		if h, ok := d.host(hostID); ok && !hostproto.IsSSH(h.Protocol) {
+			d.toastErr(fmt.Sprintf(L("「%s」是 %s 终端，不能使用加密变量；加密变量只支持 SSH 或本地终端"), h.Name, hostproto.Label(h.Protocol)))
 			return false
 		}
 		targets = append(targets, ts)

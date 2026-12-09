@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 const (
@@ -535,7 +536,7 @@ func transferCanPause(t *transferTask) bool {
 	// FTP has no reliable way to keep a data connection alive through an
 	// indefinite pause. SFTP folder ZIPs pause in place: the worker keeps the
 	// zip writer and channel open, so the same archive continues.
-	return normalizedProtocol(t.Protocol) != ProtocolFTP
+	return hostproto.NormalizeProtocol(t.Protocol) != ProtocolFTP
 }
 
 func (d *desk) discardTransferParts(t *transferTask) {

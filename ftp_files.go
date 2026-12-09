@@ -20,12 +20,13 @@ import (
 	"github.com/jlaffaye/ftp"
 
 	"github.com/wuhen8/fletra/internal/atomicfile"
+	"github.com/wuhen8/fletra/internal/hostproto"
 	"github.com/wuhen8/fletra/internal/textenc"
 )
 
 func (f *Files) isFTPHost(hostID string) bool {
 	hc, err := f.app.store.Host(hostID)
-	return err == nil && isFTPProtocol(hc.Protocol)
+	return err == nil && hostproto.IsFTP(hc.Protocol)
 }
 
 // openFTP creates one short-lived FTP control connection. FTP is stateless in
@@ -36,12 +37,12 @@ func (f *Files) openFTP(ctx context.Context, hostID string) (*ftp.ServerConn, er
 	if err != nil {
 		return nil, err
 	}
-	if !isFTPProtocol(hc.Protocol) {
+	if !hostproto.IsFTP(hc.Protocol) {
 		return nil, errors.New(L("该主机不是 FTP 主机"))
 	}
 	port := hc.Port
 	if port == 0 {
-		port = defaultHostPort(hc.Protocol)
+		port = hostproto.DefaultPort(hc.Protocol)
 	}
 	addr := net.JoinHostPort(strings.TrimSpace(hc.Address), strconv.Itoa(port))
 	user := strings.TrimSpace(hc.Username)

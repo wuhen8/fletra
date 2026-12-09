@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 type workTab struct {
@@ -267,7 +268,7 @@ func (d *desk) hostTabs() []workTab {
 		if t.Kind != "host" {
 			continue
 		}
-		if h, ok := d.host(t.HostID); ok && isFTPProtocol(h.Protocol) {
+		if h, ok := d.host(t.HostID); ok && hostproto.IsFTP(h.Protocol) {
 			continue
 		}
 		out = append(out, t)
@@ -428,7 +429,7 @@ func (d *desk) requestCloseTabs(tabs []workTab) {
 			if d.status[live[0].HostID] == "connecting" {
 				title = L("取消连接")
 				message = L("主机仍在连接中。关闭标签会立即取消本次连接，不会等待网络响应。")
-			} else if h, ok := d.host(live[0].HostID); ok && isAgentProtocol(h.Protocol) {
+			} else if h, ok := d.host(live[0].HostID); ok && hostproto.IsAgent(h.Protocol) {
 				title = L("关闭 Agent 终端")
 				message = L("要关闭这个 Agent 终端标签页吗？终端中未保存的工作可能会丢失。")
 			} else {
@@ -598,7 +599,7 @@ func (d *desk) reconnectTab(tab workTab) {
 	if !ok {
 		return
 	}
-	if isFTPProtocol(h.Protocol) {
+	if hostproto.IsFTP(h.Protocol) {
 		d.loadFiles(tab.HostID, d.filesDir)
 		return
 	}
@@ -751,7 +752,7 @@ func (d *desk) tabContextMenu(m *ui.Menu, anchorID string) {
 	tab := d.tabs[idx]
 	reconnectable := tab.Kind == "host"
 	if reconnectable {
-		if h, ok := d.host(tab.HostID); ok && isFTPProtocol(h.Protocol) {
+		if h, ok := d.host(tab.HostID); ok && hostproto.IsFTP(h.Protocol) {
 			reconnectable = false
 		}
 	}

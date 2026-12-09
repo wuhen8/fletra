@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 // localSSHTarget is what a shell's ssh command says to connect to. It is a
@@ -246,7 +247,7 @@ func (d *desk) localBoundHost(ls *localSession) (HostSummary, bool) {
 		return HostSummary{}, false
 	}
 	h, ok := d.host(ls.HostID)
-	if !ok || !isSSHProtocol(h.Protocol) {
+	if !ok || !hostproto.IsSSH(h.Protocol) {
 		return HostSummary{}, false
 	}
 	return h, true

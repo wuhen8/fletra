@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 type directoryCacheEntry struct {
@@ -545,7 +546,7 @@ func (d *desk) startUploadTo(h HostSummary, dir string, paths []string) {
 	if len(paths) == 0 {
 		return
 	}
-	if isFTPProtocol(h.Protocol) {
+	if hostproto.IsFTP(h.Protocol) {
 		d.enqueueUpload(h, dir, paths)
 		return
 	}

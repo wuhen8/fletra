@@ -6,13 +6,14 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/agentproto"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 func (d *desk) syncAgentStatuses() {
 	state := d.app.agents.BrokerState()
 	connected := state.State == "connected"
 	for _, h := range d.hosts {
-		if !isAgentProtocol(h.Protocol) {
+		if !hostproto.IsAgent(h.Protocol) {
 			continue
 		}
 		snap, ok := d.app.agents.Snapshot(h.AgentID)

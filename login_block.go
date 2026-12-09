@@ -1,6 +1,10 @@
 package main
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/wuhen8/fletra/internal/hostproto"
+)
 
 // runLoginBlock runs the host's selected command block once, immediately
 // after a new SSH shell is attached. It deliberately writes to the one
@@ -8,7 +12,7 @@ import "strings"
 // "all terminals" mode could broadcast the command to unrelated hosts.
 func (d *desk) runLoginBlock(hostID string, ts *termState, sh termWriter) {
 	h, ok := d.host(hostID)
-	if !ok || !isSSHProtocol(h.Protocol) || strings.TrimSpace(h.LoginBlockID) == "" || ts == nil || sh == nil {
+	if !ok || !hostproto.IsSSH(h.Protocol) || strings.TrimSpace(h.LoginBlockID) == "" || ts == nil || sh == nil {
 		return
 	}
 	var block *CommandBlock

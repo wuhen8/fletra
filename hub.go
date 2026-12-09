@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/pkg/sftp"
 	"github.com/wuhen8/fletra/internal/auth"
+	"github.com/wuhen8/fletra/internal/hostproto"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -122,7 +123,7 @@ func (h *Hub) getHostKeyPrompt() HostKeyPrompter {
 func hostAddress(hc HostConfig) string {
 	port := hc.Port
 	if port == 0 {
-		port = defaultHostPort(hc.Protocol)
+		port = hostproto.DefaultPort(hc.Protocol)
 	}
 	return net.JoinHostPort(hc.Address, strconv.Itoa(port))
 }
@@ -182,7 +183,7 @@ func (h *Hub) ensureKey(ctx context.Context, hostID, key string, override *auth.
 	if err != nil {
 		return nil, err
 	}
-	if !isSSHProtocol(host.Protocol) {
+	if !hostproto.IsSSH(host.Protocol) {
 		return nil, errors.New(L("该主机不是 SSH 协议"))
 	}
 	h.mu.Lock()
@@ -217,7 +218,7 @@ func (h *Hub) ClientAs(ctx context.Context, hostID string, override *auth.Overri
 	if err != nil {
 		return nil, nil, err
 	}
-	if !isSSHProtocol(host.Protocol) {
+	if !hostproto.IsSSH(host.Protocol) {
 		return nil, nil, errors.New(L("该主机不是 SSH 协议"))
 	}
 	plan, err := auth.BuildPlanOverride(h.store, host, override)
@@ -722,7 +723,7 @@ func (h *Hub) Status(hostID string) ConnectionStatus {
 	h.mu.Unlock()
 	if conn == nil {
 		if terminalAlive {
-			return ConnectionStatus{HostID: hostID, Connected: true, Auth: protocolLabel(host.Protocol), ServerVersion: protocolLabel(host.Protocol), Since: time.Now()}
+			return ConnectionStatus{HostID: hostID, Connected: true, Auth: hostproto.Label(host.Protocol), ServerVersion: hostproto.Label(host.Protocol), Since: time.Now()}
 		}
 		return ConnectionStatus{HostID: hostID}
 	}
@@ -894,7 +895,7 @@ func (h *Hub) TrustHost(hostID string) error {
 	if err != nil {
 		return err
 	}
-	if !isSSHProtocol(host.Protocol) {
+	if !hostproto.IsSSH(host.Protocol) {
 		return errors.New(L("该主机不是 SSH 协议"))
 	}
 	if err := h.store.ForgetKnownHost(h.hostAddr(host)); err != nil {
@@ -935,7 +936,7 @@ func (h *Hub) OpenTerminalKey(ctx context.Context, hostID, key string, cols, row
 	if err != nil {
 		return ShellInfo{}, err
 	}
-	switch normalizedProtocol(host.Protocol) {
+	switch hostproto.NormalizeProtocol(host.Protocol) {
 	case ProtocolTelnet:
 		return h.openTelnetShell(ctx, host, cols, rows)
 	case ProtocolSerial:
@@ -965,7 +966,7 @@ func (h *Hub) OpenShellKey(ctx context.Context, hostID, key string, cols, rows i
 	if err != nil {
 		return ShellInfo{}, err
 	}
-	if !isSSHProtocol(host.Protocol) {
+	if !hostproto.IsSSH(host.Protocol) {
 		return ShellInfo{}, errors.New(L("该主机不是 SSH 协议"))
 	}
 	conn, err := h.ensureKey(ctx, hostID, key, nil)

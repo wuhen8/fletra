@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/agentproto"
 	"github.com/wuhen8/fletra/internal/hostimport"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 const (
@@ -593,12 +594,12 @@ func (d *desk) normalizeSelectionMode() {
 // double click. Opening a host that already has a live terminal always adds
 // another session; it never reuses or merely focuses an existing one.
 func (d *desk) openHostPrimary(h HostSummary) {
-	if !isFTPProtocol(h.Protocol) && d.hostConnected(h.ID) {
+	if !hostproto.IsFTP(h.Protocol) && d.hostConnected(h.ID) {
 		d.openNewHostSession(h.ID)
 		return
 	}
 	d.openHost(h.ID)
-	if !isFTPProtocol(h.Protocol) {
+	if !hostproto.IsFTP(h.Protocol) {
 		d.openTerminal(h.ID)
 	}
 }
@@ -953,7 +954,7 @@ func (d *desk) appShortcuts(c *ui.Context) {
 		if !ok {
 			return
 		}
-		if isFTPProtocol(h.Protocol) {
+		if hostproto.IsFTP(h.Protocol) {
 			d.loadFiles(d.current, d.filesDir)
 			return
 		}
@@ -1516,7 +1517,7 @@ func (d *desk) hostRowAt(c *ui.Context, h HostSummary, indent int) {
 	}
 
 	row := ui.Row(c).Padding(5, 7, 5, float32(8+indent)).Gap(7).AlignItems(ui.Center).Radius(9).Cursor(cursor).Children(func() {
-		hostProtocolTile(c, protocolOf(h), st, true)
+		hostProtocolTile(c, hostproto.ProtocolOf(h), st, true)
 		ui.Column(c).Gap(1).Grow(1).Children(func() {
 			ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, h.Name).FontSize(12).SingleLine().Grow(1).Tooltip(L("拖动更换分组"))
@@ -1648,13 +1649,13 @@ func (d *desk) hostRowAt(c *ui.Context, h HostSummary, indent int) {
 			}
 		}
 		deleteLabel := L("删除")
-		if isAgentProtocol(h.Protocol) && len(targets) == 1 {
+		if hostproto.IsAgent(h.Protocol) && len(targets) == 1 {
 			deleteLabel = L("隐藏")
 		} else if multi {
 			allAgents := true
 			for _, id := range targets {
 				hh, ok := d.host(id)
-				if !ok || !isAgentProtocol(hh.Protocol) {
+				if !ok || !hostproto.IsAgent(hh.Protocol) {
 					allAgents = false
 					break
 				}
@@ -2016,11 +2017,11 @@ func (d *desk) openHost(id string) {
 		d.switchSidePanelTo("host:" + id)
 	}
 	if h, ok := d.host(id); ok {
-		if isAgentProtocol(h.Protocol) || !isSSHProtocol(h.Protocol) {
+		if hostproto.IsAgent(h.Protocol) || !hostproto.IsSSH(h.Protocol) {
 			d.closeSidePanel()
 		}
 	}
-	if h, ok := d.host(id); ok && isFTPProtocol(h.Protocol) {
+	if h, ok := d.host(id); ok && hostproto.IsFTP(h.Protocol) {
 		d.screen = screenHost
 	}
 	if tab := d.currentHostTab(); tab != nil {
@@ -2217,7 +2218,7 @@ func (d *desk) overviewHostsTable(c *ui.Context) {
 			switch col {
 			case 0:
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(5, 5).Children(func() {
-					hostProtocolTile(c, protocolOf(h), st, false)
+					hostProtocolTile(c, hostproto.ProtocolOf(h), st, false)
 					ui.Column(c).Gap(1).Children(func() {
 						ui.Text(c, h.Name).FontSize(12).Bold().TextColor(textColor).SingleLine()
 						ui.Text(c, hostTileDetail(h)).FontSize(10).TextColor(mutedColor).SingleLine().
@@ -2245,21 +2246,21 @@ func (d *desk) overviewHostsTable(c *ui.Context) {
 				})
 			case 4:
 				fp := "—"
-				if protocolOf(h) == ProtocolSSH {
+				if hostproto.ProtocolOf(h) == ProtocolSSH {
 					fp = shortFingerprint(h.Fingerprint)
 				}
 				ui.Text(c, fp).Font("monospace").FontSize(10).TextColor(mutedColor).SingleLine()
 			case 5:
 				ui.Row(c).Gap(3).AlignItems(ui.Center).Children(func() {
 					openLabel := L("连接")
-					if isFTPProtocol(h.Protocol) {
+					if hostproto.IsFTP(h.Protocol) {
 						openLabel = L("打开")
 					}
 					if ui.Button(c, openLabel).Clicked() {
 						d.openHostPrimary(h)
 					}
 					deleteIcon, deleteLabel := iconTrash, L("删除主机")
-					if isAgentProtocol(h.Protocol) {
+					if hostproto.IsAgent(h.Protocol) {
 						deleteIcon, deleteLabel = iconEyeOff, L("隐藏 Agent")
 					}
 					if iconButton(c, deleteIcon, deleteLabel).Clicked() {

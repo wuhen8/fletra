@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostproto"
 	"github.com/wuhen8/fletra/internal/term"
 )
 
@@ -20,12 +21,12 @@ func (d *desk) hostView(c *ui.Context) {
 		d.overviewView(c)
 		return
 	}
-	if isFTPProtocol(h.Protocol) {
+	if hostproto.IsFTP(h.Protocol) {
 		d.ftpHostView(c, h)
 		return
 	}
 	ui.Row(c).Grow(1).FillWidth().FillHeight().Children(func() {
-		if d.sidePanel != "" && isSSHProtocol(h.Protocol) {
+		if d.sidePanel != "" && hostproto.IsSSH(h.Protocol) {
 			d.dockedTerminalWorkspace(c, h, func() {
 				ui.Column(c).FillHeight().Padding(0, 10, 10, 10).Children(func() {
 					d.terminalTab(c, h)
@@ -164,7 +165,7 @@ func (d *desk) terminalTab(c *ui.Context, h HostSummary) {
 						if primaryIconButton(c, iconPlug, L("重试")).Clicked() {
 							d.openTerminal(h.ID)
 						}
-						if protocolOf(h) == ProtocolSSH && isAuthError(ts.err) {
+						if hostproto.ProtocolOf(h) == ProtocolSSH && isAuthError(ts.err) {
 							if ui.Button(c, L("输入密码重试")).Clicked() {
 								d.openAuthPrompt(h.ID, ts.err)
 							}
@@ -180,7 +181,7 @@ func (d *desk) terminalTab(c *ui.Context, h HostSummary) {
 						if ui.Button(c, L("编辑主机")).Clicked() {
 							d.editHost(h)
 						}
-						if protocolOf(h) == ProtocolSSH {
+						if hostproto.ProtocolOf(h) == ProtocolSSH {
 							if ui.Button(c, L("凭据库")).Clicked() {
 								d.openSettings()
 							}
@@ -189,12 +190,12 @@ func (d *desk) terminalTab(c *ui.Context, h HostSummary) {
 				})
 			case ts.connecting.Load():
 				ui.Column(c).Grow(1).Gap(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-					if protocolOf(h) == ProtocolSSH {
+					if hostproto.ProtocolOf(h) == ProtocolSSH {
 						ui.Text(c, L("正在建立 SSH 终端…")).FontSize(13).Bold().TextColor(terminalInk)
 						ui.Text(c, L("使用所选凭据或主机保存的密码/密钥自动登录")).FontSize(11).TextColor(terminalMuted)
 					} else {
-						ui.Text(c, fmt.Sprintf(L("正在建立 %s 终端…"), protocolLabel(h.Protocol))).FontSize(13).Bold().TextColor(terminalInk)
-						ui.Text(c, ternary(protocolOf(h) == ProtocolSerial, L("串口数据会直接显示在终端中"), L("远端登录提示会直接显示在终端中"))).FontSize(11).TextColor(terminalMuted)
+						ui.Text(c, fmt.Sprintf(L("正在建立 %s 终端…"), hostproto.Label(h.Protocol))).FontSize(13).Bold().TextColor(terminalInk)
+						ui.Text(c, ternary(hostproto.ProtocolOf(h) == ProtocolSerial, L("串口数据会直接显示在终端中"), L("远端登录提示会直接显示在终端中"))).FontSize(11).TextColor(terminalMuted)
 					}
 					ui.Spinner(c).TextColor(terminalAccent)
 				})
@@ -235,9 +236,9 @@ func (d *desk) detailsTab(c *ui.Context, h HostSummary) {
 				ui.Column(c).Grow(1).Children(func() {
 					card(c, func() {
 						sectionTitle(c, L("连接"), hostProtocolLine(h))
-						d.detailRow(c, L("协议"), protocolLabel(h.Protocol), t.Text)
+						d.detailRow(c, L("协议"), hostproto.Label(h.Protocol), t.Text)
 						d.detailRow(c, L("状态"), statusText(st), statusColor(c, st))
-						if protocolOf(h) == ProtocolSSH {
+						if hostproto.ProtocolOf(h) == ProtocolSSH {
 							d.detailRow(c, L("认证"), h.AuthLabel, t.Text)
 							if h.CertificatePath != "" {
 								d.detailRow(c, L("SSH 证书"), h.CertificatePath, t.Text)
@@ -246,14 +247,14 @@ func (d *desk) detailsTab(c *ui.Context, h HostSummary) {
 								d.detailRow(c, L("跳板机"), h.ProxyJump, t.Text)
 							}
 							d.detailRow(c, L("用户名"), valueOr(h.Username, L("使用默认用户名")), t.Text)
-						} else if protocolOf(h) == ProtocolSerial {
+						} else if hostproto.ProtocolOf(h) == ProtocolSerial {
 							d.detailRow(c, L("串口设备"), valueOr(h.SerialPort, L("未配置")), t.Text)
-							d.detailRow(c, L("串口参数"), serialSettingsLine(h), t.Text)
+							d.detailRow(c, L("串口参数"), hostproto.SerialSettingsLine(h), t.Text)
 						} else {
 							d.detailRow(c, L("主机地址"), h.Address, t.Text)
 							d.detailRow(c, L("端口"), itoa(h.Port), t.Text)
 						}
-						if info.ServerVersion != "" && protocolOf(h) == ProtocolSSH {
+						if info.ServerVersion != "" && hostproto.ProtocolOf(h) == ProtocolSSH {
 							d.detailRow(c, L("服务器"), info.ServerVersion, t.Text)
 						}
 						if info.LatencyMs > 0 {
@@ -273,7 +274,7 @@ func (d *desk) detailsTab(c *ui.Context, h HostSummary) {
 					})
 				})
 				ui.Column(c).Grow(1).Children(func() {
-					if protocolOf(h) == ProtocolSSH {
+					if hostproto.ProtocolOf(h) == ProtocolSSH {
 						card(c, func() {
 							sectionTitle(c, L("登录身份"), L("可选用一个凭据，也可使用主机自己的用户名、密码或私钥"))
 							if h.CredentialID != "" {
@@ -300,13 +301,13 @@ func (d *desk) detailsTab(c *ui.Context, h HostSummary) {
 						})
 					} else {
 						card(c, func() {
-							sectionTitle(c, L("协议说明"), protocolLabel(h.Protocol))
-							if protocolOf(h) == ProtocolSerial {
+							sectionTitle(c, L("协议说明"), hostproto.Label(h.Protocol))
+							if hostproto.ProtocolOf(h) == ProtocolSerial {
 								ui.Text(c, L("串口终端直接读写本机串口设备，不支持 SFTP、主机概况、批量执行或编排任务。")).FontSize(11).TextColor(t.TextMuted)
 								d.detailRow(c, L("数据位"), itoa(h.SerialDataBits), t.Text)
 								d.detailRow(c, L("停止位"), itoa(h.SerialStopBits), t.Text)
-								d.detailRow(c, L("校验"), serialParityLabel(h.SerialParity), t.Text)
-								d.detailRow(c, L("流控"), serialFlowLabel(h.SerialFlow), t.Text)
+								d.detailRow(c, L("校验"), hostproto.SerialParityLabel(h.SerialParity), t.Text)
+								d.detailRow(c, L("流控"), hostproto.SerialFlowLabel(h.SerialFlow), t.Text)
 							} else {
 								ui.Text(c, L("Telnet 是明文协议，不校验服务器证书；登录提示与用户名、密码都在终端中交互。")).FontSize(11).TextColor(t.TextMuted)
 							}
@@ -320,7 +321,7 @@ func (d *desk) detailsTab(c *ui.Context, h HostSummary) {
 				})
 			})
 
-			if protocolOf(h) == ProtocolSSH {
+			if hostproto.ProtocolOf(h) == ProtocolSSH {
 				card(c, func() {
 					desc := L("首次连接需确认主机指纹；确认后可保存或仅本次登录，之后指纹变化会阻止登录")
 					empty := L("尚未记录，首次连接确认后可保存")
@@ -387,7 +388,7 @@ func (d *desk) disconnectHost(id string) {
 // without waiting for the network. The hub closes sockets in the background.
 func (d *desk) forceDisconnectHost(id string) {
 	agentHost := false
-	if h, ok := d.host(id); ok && isAgentProtocol(h.Protocol) {
+	if h, ok := d.host(id); ok && hostproto.IsAgent(h.Protocol) {
 		agentHost = true
 	}
 	for session, ts := range d.terms {
@@ -424,7 +425,7 @@ func (d *desk) reconnectHost(id string) {
 	if !ok {
 		return
 	}
-	if isFTPProtocol(h.Protocol) {
+	if hostproto.IsFTP(h.Protocol) {
 		d.loadFiles(id, d.filesDir)
 		return
 	}
@@ -457,7 +458,7 @@ func (d *desk) openTerminal(hostID string) {
 // host. Every session owns its own SSH transport and credentials as well as
 // its PTY, emulator and scrollback; only the saved host identity is shared.
 func (d *desk) openTerminalInSession(hostID, session string) {
-	if h, ok := d.host(hostID); ok && isFTPProtocol(h.Protocol) {
+	if h, ok := d.host(hostID); ok && hostproto.IsFTP(h.Protocol) {
 		d.openHost(h.ID)
 		return
 	}
@@ -575,7 +576,7 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 		backlogBytes := backlog
 		closed := sh.Closed()
 		var connRes ConnectResult
-		if h, ok := d.host(hostID); ok && isAgentProtocol(h.Protocol) {
+		if h, ok := d.host(hostID); ok && hostproto.IsAgent(h.Protocol) {
 			connRes = ConnectResult{Ok: true, Auth: "MQTT", AuthSource: "Agent"}
 		} else if st := d.app.hub.StatusKey(hostID, ts.connKey); st.Connected {
 			connRes = ConnectResult{Ok: true, Auth: st.Auth, AuthSource: st.AuthSource, LatencyMs: st.LatencyMs, ServerVersion: st.ServerVersion}
@@ -617,7 +618,7 @@ func (d *desk) openTerminalSession(ctx context.Context, hostID, connKey string) 
 	if !ok {
 		return nil, errors.New(L("主机不存在"))
 	}
-	if isAgentProtocol(h.Protocol) {
+	if hostproto.IsAgent(h.Protocol) {
 		return d.app.agents.OpenCommandTerminal(h.AgentID, hostID)
 	}
 	info, err := d.app.hub.OpenTerminalKey(ctx, hostID, connKey, termCols, termRows)
@@ -698,7 +699,7 @@ func (d *desk) hostModalView(c *ui.Context) {
 						})
 					}).Grow(1)
 				})
-				protocolOpt := protocolLabel(d.hostForm.Protocol)
+				protocolOpt := hostproto.Label(d.hostForm.Protocol)
 				ui.Field(c, L("协议"), func() {
 					if ui.Select(c, &protocolOpt, []string{"SSH", "Telnet", L("串口"), "FTP"}).Label(L("协议")).Changed() {
 						old := d.hostForm.Protocol
@@ -971,16 +972,16 @@ func (d *desk) hostModalView(c *ui.Context) {
 						}).Grow(1)
 					})
 					ui.Row(c).Gap(10).Children(func() {
-						parityOpt := serialParityLabel(d.hostForm.SerialParity)
+						parityOpt := hostproto.SerialParityLabel(d.hostForm.SerialParity)
 						ui.Field(c, L("校验位"), func() {
 							if ui.Select(c, &parityOpt, []string{L("无校验"), L("奇校验"), L("偶校验")}).Label(L("校验位")).Changed() {
-								d.hostForm.SerialParity = serialParityValue(parityOpt)
+								d.hostForm.SerialParity = hostproto.SerialParityValue(parityOpt)
 							}
 						}).Grow(1)
-						flowOpt := serialFlowLabel(d.hostForm.SerialFlow)
+						flowOpt := hostproto.SerialFlowLabel(d.hostForm.SerialFlow)
 						ui.Field(c, L("流控"), func() {
 							if ui.Select(c, &flowOpt, []string{L("无流控"), L("硬件 RTS/CTS"), L("软件 XON/XOFF")}).Label(L("流控")).Changed() {
-								d.hostForm.SerialFlow = serialFlowValue(flowOpt)
+								d.hostForm.SerialFlow = hostproto.SerialFlowValue(flowOpt)
 							}
 						}).Grow(1)
 					})
@@ -1062,10 +1063,10 @@ func (d *desk) openNewHost() {
 }
 
 func (d *desk) editHost(h HostSummary) {
-	protocol := protocolOf(h)
+	protocol := hostproto.ProtocolOf(h)
 	port := h.Port
 	if port == 0 {
-		port = defaultHostPort(protocol)
+		port = hostproto.DefaultPort(protocol)
 	}
 	baud, bits, stop := h.SerialBaud, h.SerialDataBits, h.SerialStopBits
 	if baud == 0 {
@@ -1133,7 +1134,7 @@ func keepAliveCountValue(h HostSummary) string {
 func (d *desk) saveHost() {
 	f := &d.hostForm
 	f.Err = ""
-	protocol := normalizedProtocol(f.Protocol)
+	protocol := hostproto.NormalizeProtocol(f.Protocol)
 	if protocol == ProtocolAgent {
 		if f.ID == "" {
 			f.Err = L("Agent 由 MQTT 自动发现，不能手动新建")
@@ -1171,7 +1172,7 @@ func (d *desk) saveHost() {
 			f.Err = L("请填写主机地址")
 			return
 		}
-		port = defaultHostPort(protocol)
+		port = hostproto.DefaultPort(protocol)
 		if strings.TrimSpace(f.Port) != "" {
 			p, err := strconv.Atoi(strings.TrimSpace(f.Port))
 			if err != nil || p < 1 || p > 65535 {
@@ -1372,7 +1373,7 @@ func (d *desk) confirmDeleteHosts(ids []string) {
 		}
 	}
 	if len(ids) == 1 {
-		if h, ok := d.host(ids[0]); ok && isAgentProtocol(h.Protocol) {
+		if h, ok := d.host(ids[0]); ok && hostproto.IsAgent(h.Protocol) {
 			d.confirm = confirmState{
 				Open:         true,
 				Title:        L("隐藏 “") + h.Name + "”？",
@@ -1395,7 +1396,7 @@ func (d *desk) confirmDeleteHosts(ids []string) {
 	}
 	agentCount := 0
 	for _, id := range ids {
-		if h, ok := d.host(id); ok && isAgentProtocol(h.Protocol) {
+		if h, ok := d.host(id); ok && hostproto.IsAgent(h.Protocol) {
 			agentCount++
 		}
 	}
@@ -1524,4 +1525,31 @@ func uniqueNonEmptyIDs(ids []string) []string {
 
 func dbgState(d *desk) string {
 	return fmt.Sprintf("%s/%s", d.screen, d.current)
+}
+
+// hostTileDetail is the secondary host-list line for protocol tiles.
+func hostTileDetail(h HostSummary) string {
+	switch hostproto.ProtocolOf(h) {
+	case ProtocolSerial:
+		device := hostproto.SerialDeviceName(h.SerialPort)
+		if device == "" {
+			device = hostAddr(h)
+		}
+		return device + " · " + hostproto.SerialFrameLine(h)
+	case ProtocolAgent:
+		return "MQTT · " + hostAddr(h)
+	default:
+		return hostLogin(h)
+	}
+}
+
+// sshOnlyIDs drops Telnet/serial hosts from actions that require SSH.
+func (d *desk) sshOnlyIDs(ids []string) []string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if h, ok := d.host(id); ok && hostproto.IsSSH(h.Protocol) {
+			out = append(out, id)
+		}
+	}
+	return out
 }

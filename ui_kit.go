@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 // The small icon set the interface uses. Keeping them inline avoids an
@@ -115,7 +116,7 @@ func statusDot(c *ui.Context, status string, size float32) ui.Element {
 // as a connection state.
 func hostProtocolAccent(c *ui.Context, protocol string) ui.Color {
 	if c.Theme().Dark {
-		switch normalizedProtocol(protocol) {
+		switch hostproto.NormalizeProtocol(protocol) {
 		case ProtocolTelnet:
 			return ui.Hex("#A3B5CA")
 		case ProtocolSerial:
@@ -128,7 +129,7 @@ func hostProtocolAccent(c *ui.Context, protocol string) ui.Color {
 			return ui.Hex("#85ADF0")
 		}
 	}
-	switch normalizedProtocol(protocol) {
+	switch hostproto.NormalizeProtocol(protocol) {
 	case ProtocolTelnet:
 		return ui.Hex("#5F728A")
 	case ProtocolSerial:
@@ -143,7 +144,7 @@ func hostProtocolAccent(c *ui.Context, protocol string) ui.Color {
 }
 
 func hostProtocolIcon(protocol string) *ui.SVG {
-	switch normalizedProtocol(protocol) {
+	switch hostproto.NormalizeProtocol(protocol) {
 	case ProtocolTelnet:
 		return iconGlobe
 	case ProtocolSerial:
@@ -204,10 +205,10 @@ func hostProtocolTile(c *ui.Context, protocol, status string, withStatus bool) u
 	accent := hostProtocolAccent(c, protocol)
 	tile := ui.Box(c).Size(22, 22).Radius(7).
 		Background(accent.Alpha(0.11)).Border(1, accent.Alpha(0.22)).
-		Label(protocolLabel(protocol)).Tooltip(protocolLabel(protocol))
+		Label(hostproto.Label(protocol)).Tooltip(hostproto.Label(protocol))
 	if withStatus {
-		tile = tile.Label(protocolLabel(protocol) + " · " + statusText(status)).
-			Tooltip(protocolLabel(protocol) + " · " + statusText(status))
+		tile = tile.Label(hostproto.Label(protocol) + " · " + statusText(status)).
+			Tooltip(hostproto.Label(protocol) + " · " + statusText(status))
 		if status == "connected" || status == "online" {
 			presence := hostPresenceColor(c, status)
 			tile.Border(1.35, presence.Alpha(0.62)).Shadow(0, 0, 7, 0, presence.Alpha(0.14))
@@ -334,7 +335,7 @@ func shortFingerprint(fp string) string {
 }
 
 func hostAddr(h HostSummary) string {
-	switch protocolOf(h) {
+	switch hostproto.ProtocolOf(h) {
 	case ProtocolSerial:
 		return h.SerialPort
 	case ProtocolAgent:
@@ -358,14 +359,14 @@ func hostAddr(h HostSummary) string {
 }
 
 func hostLogin(h HostSummary) string {
-	if protocolOf(h) == ProtocolSerial {
+	if hostproto.ProtocolOf(h) == ProtocolSerial {
 		return hostAddr(h)
 	}
-	if protocolOf(h) == ProtocolAgent {
+	if hostproto.ProtocolOf(h) == ProtocolAgent {
 		return "MQTT · " + hostAddr(h)
 	}
 	if h.Username == "" {
-		if protocolOf(h) == ProtocolFTP {
+		if hostproto.ProtocolOf(h) == ProtocolFTP {
 			return L("匿名") + "@" + hostAddr(h)
 		}
 		return hostAddr(h)
@@ -375,23 +376,23 @@ func hostLogin(h HostSummary) string {
 
 // hostProtocolLine is the compact secondary label under a host name.
 func hostProtocolLine(h HostSummary) string {
-	switch protocolOf(h) {
+	switch hostproto.ProtocolOf(h) {
 	case ProtocolSerial:
-		return protocolLabel(h.Protocol) + " · " + hostLogin(h) + " · " + serialSettingsLine(h)
+		return hostproto.Label(h.Protocol) + " · " + hostLogin(h) + " · " + hostproto.SerialSettingsLine(h)
 	case ProtocolTelnet:
-		return protocolLabel(h.Protocol) + " · " + hostLogin(h)
+		return hostproto.Label(h.Protocol) + " · " + hostLogin(h)
 	case ProtocolFTP:
-		return protocolLabel(h.Protocol) + " · " + hostLogin(h)
+		return hostproto.Label(h.Protocol) + " · " + hostLogin(h)
 	case ProtocolAgent:
-		return protocolLabel(h.Protocol) + " · " + hostLogin(h)
+		return hostproto.Label(h.Protocol) + " · " + hostLogin(h)
 	default:
 		return hostLogin(h)
 	}
 }
 
 func authShort(h HostSummary) string {
-	if protocolOf(h) != ProtocolSSH {
-		return protocolLabel(h.Protocol)
+	if hostproto.ProtocolOf(h) != ProtocolSSH {
+		return hostproto.Label(h.Protocol)
 	}
 	switch {
 	case h.CredentialID != "":

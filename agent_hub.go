@@ -19,6 +19,7 @@ import (
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/wuhen8/fletra/internal/agentproto"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 type mqttClient interface {
@@ -593,7 +594,7 @@ func (h *AgentHub) ensureAgentHost(status agentproto.AgentStatusPayload) (string
 		return "", false
 	}
 	if hc, ok := h.store.HostByAgentID(status.ID); ok {
-		if status.LocalIP != "" && hc.Address != status.LocalIP && isAgentProtocol(hc.Protocol) {
+		if status.LocalIP != "" && hc.Address != status.LocalIP && hostproto.IsAgent(hc.Protocol) {
 			hc.Address = status.LocalIP
 			touch(&hc)
 			if err := h.store.UpsertHost(hc); err == nil {
@@ -703,7 +704,7 @@ func (h *AgentHub) UpdateAgentMeta(hostID, name, group string) error {
 	if err != nil {
 		return err
 	}
-	if !isAgentProtocol(hc.Protocol) {
+	if !hostproto.IsAgent(hc.Protocol) {
 		return errors.New(L("这不是一个 Agent 主机"))
 	}
 	if group = normalizeGroupName(group); group != "" {

@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/auth"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 func (d *desk) openBatch(tab int) {
@@ -500,7 +501,7 @@ func (d *desk) batchRow(c *ui.Context, id string) {
 				}
 			}
 			deleteLabel := L("删除")
-			if isAgentProtocol(hostSummaryOr(d, id).Protocol) && len(targets) == 1 {
+			if hostproto.IsAgent(hostSummaryOr(d, id).Protocol) && len(targets) == 1 {
 				deleteLabel = L("隐藏")
 			}
 			if m.Item(deleteLabel).Chosen() {

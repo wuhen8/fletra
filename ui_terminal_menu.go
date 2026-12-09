@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 // terminalOptionsMenuFor belongs to the terminal canvas. It carries the
@@ -51,7 +52,7 @@ func (d *desk) terminalOptionsMenuFor(m *ui.Menu, hostID, session string) {
 	if action {
 		m.Separator()
 	}
-	if h, ok := d.host(hostID); ok && normalizedProtocol(h.Protocol) == ProtocolSerial {
+	if h, ok := d.host(hostID); ok && hostproto.NormalizeProtocol(h.Protocol) == ProtocolSerial {
 		if ts := d.termForSession(session); ts != nil {
 			if sh, ok := ts.shellWriter().(*SerialShell); ok && !sh.Closed() {
 				d.serialControlMenu(m, sh)
