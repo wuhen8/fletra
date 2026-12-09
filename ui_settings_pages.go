@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/localshell"
 	"github.com/wuhen8/fletra/internal/theme"
 )
 
@@ -483,19 +484,19 @@ func localShellDescription() string {
 }
 
 func localShellOptions() []string {
-	choices := localShellChoices()
+	choices := localshell.Choices()
 	out := make([]string, 0, len(choices))
 	for _, choice := range choices {
-		out = append(out, localShellChoiceLabel(choice))
+		out = append(out, localshell.ChoiceLabel(choice))
 	}
 	return out
 }
 
 func localShellLabel(value string) string {
 	value = strings.TrimSpace(value)
-	for _, choice := range localShellChoices() {
+	for _, choice := range localshell.Choices() {
 		if strings.EqualFold(choice.ID, value) {
-			return localShellChoiceLabel(choice)
+			return localshell.ChoiceLabel(choice)
 		}
 	}
 	switch strings.ToLower(value) {
@@ -521,8 +522,8 @@ func localShellLabel(value string) string {
 
 func localShellValue(label string) string {
 	label = strings.TrimSpace(label)
-	for _, choice := range localShellChoices() {
-		if localShellChoiceLabel(choice) == label {
+	for _, choice := range localshell.Choices() {
+		if localshell.ChoiceLabel(choice) == label {
 			return choice.ID
 		}
 	}
@@ -540,7 +541,7 @@ func localShellValue(label string) string {
 	case "Nushell":
 		return "nu"
 	}
-	for _, choice := range localShellChoices() {
+	for _, choice := range localshell.Choices() {
 		if strings.HasPrefix(label, "WSL: ") || strings.HasPrefix(label, "WSL：") {
 			if choice.Distro != "" && strings.Contains(label, choice.Distro) {
 				return choice.ID

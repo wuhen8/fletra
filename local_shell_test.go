@@ -9,10 +9,11 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/localshell"
 )
 
 func TestLocalShellInteractive(t *testing.T) {
-	sh, err := StartLocalShell("/bin/sh", 80, 24)
+	sh, err := localshell.StartLocalShell("/bin/sh", 80, 24)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +213,7 @@ func TestSendCommandToLocalTerminal(t *testing.T) {
 
 func TestLocalShellPreference(t *testing.T) {
 	for _, name := range []string{"bash", "sh"} {
-		path := LocalShellPathFor(name)
+		path := localshell.LocalShellPathFor(name)
 		if path == "" {
 			t.Fatalf("%s resolved to an empty path", name)
 		}
@@ -220,7 +221,7 @@ func TestLocalShellPreference(t *testing.T) {
 			t.Fatalf("%s resolved to %q: %v", name, path, err)
 		}
 	}
-	if got, want := LocalShellPathFor("unknown-shell"), LocalShellPath(); got != want {
+	if got, want := localshell.LocalShellPathFor("unknown-shell"), localshell.LocalShellPath(); got != want {
 		t.Fatalf("unknown preference = %q, want system shell %q", got, want)
 	}
 	if localShellValue(localShellLabel("zsh")) != "zsh" {
@@ -286,7 +287,7 @@ func TestLocalTerminalSyncsInTiles(t *testing.T) {
 }
 
 func TestLocalShellForegroundBusyTracksCommand(t *testing.T) {
-	sh, err := StartLocalShell("/bin/sh", 80, 24)
+	sh, err := localshell.StartLocalShell("/bin/sh", 80, 24)
 	if err != nil {
 		t.Fatal(err)
 	}

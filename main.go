@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/wuhen8/fletra/internal/localshell"
 	"github.com/wuhen8/fletra/internal/migrate"
 	"github.com/wuhen8/fletra/internal/theme"
 )
@@ -49,7 +50,7 @@ func main() {
 		deskApp = d
 		// Shell discovery can spawn `wsl --list` on Windows. Warm it off the
 		// UI path so opening settings does not block on a cold WSL query.
-		go warmLocalShellChoices()
+		go localshell.WarmChoices()
 
 		// Apply the saved appearance before the first window exists so the
 		// title bar and the first frame agree; applyModernTheme also picks

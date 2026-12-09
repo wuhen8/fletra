@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/localshell"
 )
 
 func liveHostTab(t *testing.T, d *desk) workTab {
@@ -112,7 +113,7 @@ func TestIdleLocalTabClosesWithoutPrompt(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	defer d.closeAllLocalTerminals()
-	sh, err := StartLocalShell("/bin/sh", 80, 24)
+	sh, err := localshell.StartLocalShell("/bin/sh", 80, 24)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +137,7 @@ func TestBusyLocalTabPrompts(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	defer d.closeAllLocalTerminals()
-	sh, err := StartLocalShell("/bin/sh", 80, 24)
+	sh, err := localshell.StartLocalShell("/bin/sh", 80, 24)
 	if err != nil {
 		t.Fatal(err)
 	}

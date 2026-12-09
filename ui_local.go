@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/localshell"
 	"github.com/wuhen8/fletra/internal/localssh"
 	"github.com/wuhen8/fletra/internal/term"
 )
@@ -26,7 +27,7 @@ type localSession struct {
 	Err        string
 	Ended      string
 	ShellPath  string
-	ShellSpec  localShellChoice
+	ShellSpec  localshell.Choice
 	Epoch      atomic.Uint64
 	// startSettled lets windowless tests wait for the async shell startup
 	// callback before they mutate or close the session.
@@ -56,7 +57,7 @@ func (d *desk) addLocalSession() *localSession {
 	if d.localSeq > 1 {
 		title = fmt.Sprintf(L("本地终端 %d"), d.localSeq)
 	}
-	spec := LocalShellSpecFor(d.settings.LocalShell)
+	spec := localshell.LocalShellSpecFor(d.settings.LocalShell)
 	ls := &localSession{
 		ID:        id,
 		Title:     title,
@@ -81,7 +82,7 @@ func (d *desk) localSessionCommandRunning(ls *localSession) bool {
 	if !d.localSessionRunning(ls) {
 		return false
 	}
-	if sh, ok := ls.Term.shellWriter().(*LocalShell); ok {
+	if sh, ok := ls.Term.shellWriter().(*localshell.LocalShell); ok {
 		return sh.ForegroundBusy()
 	}
 	// A non-PTY writer in tests or an adapter cannot tell us about its
@@ -386,7 +387,7 @@ func (d *desk) startLocalSession(ls *localSession) {
 	ls.Starting = true
 	ls.Err = ""
 	ls.Ended = ""
-	ls.ShellSpec = LocalShellSpecFor(d.settings.LocalShell)
+	ls.ShellSpec = localshell.LocalShellSpecFor(d.settings.LocalShell)
 	ls.ShellPath = ls.ShellSpec.Path
 	ls.startSettled.Store(false)
 	ts.wantFocus = true
@@ -405,7 +406,7 @@ func (d *desk) startLocalSession(ls *localSession) {
 		if control != nil {
 			extra = control.Env()
 		}
-		sh, err := StartLocalShellSpec(ls.ShellSpec, termCols, termRows, extra...)
+		sh, err := localshell.StartLocalShellSpec(ls.ShellSpec, termCols, termRows, extra...)
 		if err != nil {
 			d.update(func() {
 				defer ls.startSettled.Store(true)
@@ -511,7 +512,7 @@ func (d *desk) closeLocalSession(id string) {
 	}
 	ls.Epoch.Add(1)
 	if ts := ls.Term; ts != nil {
-		if sh, ok := ts.shellWriter().(*LocalShell); ok {
+		if sh, ok := ts.shellWriter().(*localshell.LocalShell); ok {
 			sh.Close()
 		}
 		ts.clearShell()
@@ -547,7 +548,7 @@ func (d *desk) closeAllLocalTerminals() {
 	// Closing a tab must stay instant, but app shutdown has one last chance
 	// to reap the child before the process exits. One shared deadline keeps
 	// several local tabs from multiplying the wait.
-	waitLocalShells(time.Now().Add(400 * time.Millisecond))
+	localshell.WaitLocalShells(time.Now().Add(400 * time.Millisecond))
 }
 
 func filepathBase(path string) string {

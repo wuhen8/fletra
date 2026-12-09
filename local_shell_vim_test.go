@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"github.com/wuhen8/fletra/internal/localshell"
 	"os/exec"
 	"strings"
 	"sync"
@@ -13,7 +14,7 @@ func TestLocalShellVimEncoding(t *testing.T) {
 	if _, err := exec.LookPath("vim"); err != nil {
 		t.Skip("vim not installed")
 	}
-	sh, err := StartLocalShell("/bin/sh", 80, 24)
+	sh, err := localshell.StartLocalShell("/bin/sh", 80, 24)
 	if err != nil {
 		t.Fatal(err)
 	}

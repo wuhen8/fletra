@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/localshell"
 )
 
 func seedLocalShot(t *testing.T) *desk {
@@ -12,7 +13,7 @@ func seedLocalShot(t *testing.T) *desk {
 	ls := d.addLocalSession()
 	d.currentLocal = ls.ID
 	d.screen = screenLocal
-	ls.ShellPath = LocalShellPathFor("bash")
+	ls.ShellPath = localshell.LocalShellPathFor("bash")
 	ls.Term = newTermState()
 	ls.Term.shell = shotTermWriter{}
 	ls.Term.emu.WriteString("$ whoami\r\nuser\r\n$ pwd\r\n/Users/user\r\n$ ")

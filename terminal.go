@@ -58,7 +58,7 @@ type termGeom struct {
 }
 
 // termWriter is the byte/PTY side of a terminal. It is either a remote SSH
-// Shell or a LocalShell.
+// Shell or a localshell.LocalShell.
 type termWriter interface {
 	Write([]byte) error
 	Resize(cols, rows int) error
