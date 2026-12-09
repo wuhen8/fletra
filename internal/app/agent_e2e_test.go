@@ -33,14 +33,14 @@ func TestAgentTerminalEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer app.Close()
-	settings := app.store.Settings()
+	settings := app.Store.Settings()
 	settings.MQTTEnabled = true
 	settings.MQTTBrokerURL = broker
 	settings.MQTTCommandTimeoutSec = 8
-	if err := app.store.SetSettings(settings); err != nil {
+	if err := app.Store.SetSettings(settings); err != nil {
 		t.Fatal(err)
 	}
-	pub, err := app.agents.EnsureMasterKey()
+	pub, err := app.Agents.EnsureMasterKey()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,12 +65,12 @@ func TestAgentTerminalEndToEnd(t *testing.T) {
 		_ = agent.Process.Kill()
 		_, _ = agent.Process.Wait()
 	}()
-	app.agents.Start()
+	app.Agents.Start()
 
 	var snap agentproto.AgentSnapshot
 	deadline := time.Now().Add(12 * time.Second)
 	for time.Now().Before(deadline) {
-		list := app.agents.Agents()
+		list := app.Agents.Agents()
 		if len(list) == 1 && list[0].Online && list[0].Status.Pty {
 			snap = list[0]
 			break
@@ -81,14 +81,14 @@ func TestAgentTerminalEndToEnd(t *testing.T) {
 		data, _ := os.ReadFile(logPath)
 		t.Fatalf("agent was not discovered; log:\n%s", data)
 	}
-	hc, ok := app.store.HostByAgentID(snap.AgentID)
+	hc, ok := app.Store.HostByAgentID(snap.AgentID)
 	if !ok {
 		t.Fatalf("agent host was not created")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	shell, err := app.agents.OpenTerminal(ctx, snap.AgentID, hc.ID, 80, 24)
+	shell, err := app.Agents.OpenTerminal(ctx, snap.AgentID, hc.ID, 80, 24)
 	if err != nil {
 		t.Fatal(err)
 	}

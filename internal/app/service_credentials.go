@@ -16,8 +16,8 @@ type Credentials struct {
 
 // List returns every credential, marked with whether it is the fallback.
 func (c *Credentials) List() []CredentialView {
-	cfg := c.app.store.Credentials()
-	def := c.app.store.Settings().DefaultCredentialID
+	cfg := c.app.Store.Credentials()
+	def := c.app.Store.Settings().DefaultCredentialID
 	out := make([]CredentialView, 0, len(cfg))
 	for _, cc := range cfg {
 		out = append(out, c.view(cc, def))
@@ -26,7 +26,7 @@ func (c *Credentials) List() []CredentialView {
 }
 
 func (c *Credentials) view(cc CredentialConfig, defaultID string) CredentialView {
-	vault := c.app.store.Vault()
+	vault := c.app.Store.Vault()
 	hasPassword := vault.Has(credentialPasswordKey(cc.ID))
 	hasPassphrase := vault.Has(credentialPassphraseKey(cc.ID))
 	label := credentialAuthLabel(cc.KeyPath, hasPassword)
@@ -61,7 +61,7 @@ func (c *Credentials) Save(in CredentialInput) (CredentialView, error) {
 	}
 	// A credential's name is its user-facing identifier: CSV imports match
 	// by it, so it must be unique regardless of case.
-	for _, cc := range c.app.store.Credentials() {
+	for _, cc := range c.app.Store.Credentials() {
 		if cc.ID != strings.TrimSpace(in.ID) && strings.EqualFold(strings.TrimSpace(cc.Name), name) {
 			return CredentialView{}, fmt.Errorf(L("凭据名称已存在：%s"), name)
 		}
@@ -96,14 +96,14 @@ func (c *Credentials) Save(in CredentialInput) (CredentialView, error) {
 	hasExisting := false
 	if strings.TrimSpace(in.ID) != "" {
 		var ok bool
-		existing, ok = c.app.store.Credential(in.ID)
+		existing, ok = c.app.Store.Credential(in.ID)
 		hasExisting = ok
 	}
 	id := strings.TrimSpace(in.ID)
 	if id == "" {
 		id = newCredentialID()
 	}
-	vault := c.app.store.Vault()
+	vault := c.app.Store.Vault()
 	hasPassword := vault.Has(credentialPasswordKey(id))
 	hasKey := keyPath != ""
 	if hasExisting {
@@ -142,7 +142,7 @@ func (c *Credentials) Save(in CredentialInput) (CredentialView, error) {
 		CreatedAt:       created,
 		UpdatedAt:       now,
 	}
-	if err := c.app.store.UpsertCredential(cc); err != nil {
+	if err := c.app.Store.UpsertCredential(cc); err != nil {
 		return CredentialView{}, err
 	}
 	if in.ClearPassword {
@@ -172,8 +172,8 @@ func (c *Credentials) Save(in CredentialInput) (CredentialView, error) {
 		_ = vault.Delete(credentialPassphraseKey(id))
 	}
 	// Every host that points here may now authenticate differently.
-	c.app.hub.DisconnectAll()
-	return c.view(cc, c.app.store.Settings().DefaultCredentialID), nil
+	c.app.Hub.DisconnectAll()
+	return c.view(cc, c.app.Store.Settings().DefaultCredentialID), nil
 }
 
 // Remove deletes a credential and detaches the hosts that referenced it.
@@ -181,20 +181,20 @@ func (c *Credentials) Remove(id string) error {
 	if strings.TrimSpace(id) == "" {
 		return errors.New(L("凭据不存在"))
 	}
-	if err := c.app.store.DeleteCredential(id); err != nil {
+	if err := c.app.Store.DeleteCredential(id); err != nil {
 		return err
 	}
-	c.app.hub.DisconnectAll()
+	c.app.Hub.DisconnectAll()
 	return nil
 }
 
 // SetDefault picks the fallback credential for hosts that do not choose one.
 // An empty ID means no fallback.
 func (c *Credentials) SetDefault(id string) error {
-	if err := c.app.store.SetDefaultCredential(strings.TrimSpace(id)); err != nil {
+	if err := c.app.Store.SetDefaultCredential(strings.TrimSpace(id)); err != nil {
 		return err
 	}
-	c.app.hub.DisconnectAll()
+	c.app.Hub.DisconnectAll()
 	return nil
 }
 

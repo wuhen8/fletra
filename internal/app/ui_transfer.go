@@ -95,7 +95,7 @@ type transferTask struct {
 	SampleDone int64
 
 	Control *transferControl
-	State   *transferState
+	State   *TransferState
 
 	TempRemote string
 	TempLocal  string

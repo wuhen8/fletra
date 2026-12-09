@@ -16,27 +16,27 @@ type Sessions struct {
 
 // Connect logs in to a host and returns the outcome.
 func (s *Sessions) Connect(ctx context.Context, hostID string) ConnectResult {
-	return s.app.hub.Connect(ctx, hostID)
+	return s.app.Hub.Connect(ctx, hostID)
 }
 
 // Disconnect closes a host's connection and terminals.
 func (s *Sessions) Disconnect(hostID string) {
-	s.app.hub.Disconnect(hostID)
+	s.app.Hub.Disconnect(hostID)
 }
 
 // Status reports whether a host is connected.
 func (s *Sessions) Status(hostID string) ConnectionStatus {
-	return s.app.hub.Status(hostID)
+	return s.app.Hub.Status(hostID)
 }
 
 // OpenShell opens an interactive terminal and returns its ID.
 func (s *Sessions) OpenShell(ctx context.Context, hostID string, cols, rows int) (ShellInfo, error) {
-	return s.app.hub.OpenShell(ctx, hostID, cols, rows)
+	return s.app.Hub.OpenShell(ctx, hostID, cols, rows)
 }
 
 // WriteShell sends input to a terminal, base64 encoded.
 func (s *Sessions) WriteShell(shellID, data string) error {
-	sh, err := s.app.hub.Shell(shellID)
+	sh, err := s.app.Hub.Shell(shellID)
 	if err != nil {
 		return err
 	}
@@ -49,7 +49,7 @@ func (s *Sessions) WriteShell(shellID, data string) error {
 
 // ResizeShell tells a terminal's remote PTY its new size.
 func (s *Sessions) ResizeShell(shellID string, cols, rows int) error {
-	sh, err := s.app.hub.Shell(shellID)
+	sh, err := s.app.Hub.Shell(shellID)
 	if err != nil {
 		return err
 	}
@@ -58,7 +58,7 @@ func (s *Sessions) ResizeShell(shellID string, cols, rows int) error {
 
 // CloseShell ends a terminal.
 func (s *Sessions) CloseShell(shellID string) {
-	if sh, err := s.app.hub.Shell(shellID); err == nil {
+	if sh, err := s.app.Hub.Shell(shellID); err == nil {
 		sh.Close()
 	}
 }
@@ -66,7 +66,7 @@ func (s *Sessions) CloseShell(shellID string) {
 // Backlog returns a terminal's recent output, base64 encoded, to repaint a
 // reopened view.
 func (s *Sessions) Backlog(shellID string) (string, error) {
-	sh, err := s.app.hub.Shell(shellID)
+	sh, err := s.app.Hub.Shell(shellID)
 	if err != nil {
 		return "", err
 	}
@@ -78,13 +78,11 @@ func (s *Sessions) RunCommand(ctx context.Context, hostID, command string) (Comm
 	if command == "" {
 		return CommandResult{}, errors.New(L("请输入要执行的命令"))
 	}
-	conn, err := s.app.hub.Ensure(ctx, hostID)
+	conn, err := s.app.Hub.Ensure(ctx, hostID)
 	if err != nil {
 		return CommandResult{}, err
 	}
-	conn.mu.Lock()
-	client := conn.client
-	conn.mu.Unlock()
+	client := conn.ClientSnapshot()
 	if client == nil {
 		return CommandResult{}, errors.New(L("未连接"))
 	}

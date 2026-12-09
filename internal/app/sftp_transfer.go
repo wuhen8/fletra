@@ -22,11 +22,11 @@ var (
 	errTransferCancelled = errors.New("transfer cancelled")
 )
 
-// transferState survives a pause, a failed connection or a retry within one
+// TransferState survives a pause, a failed connection or a retry within one
 // app session. The queue deliberately does not restore transfers across app
 // restarts: reconnecting needs credentials and a host that is still reachable,
 // and a stale queue would otherwise look live after a reboot.
-type transferState struct {
+type TransferState struct {
 	Generation     int
 	Completed      map[string]bool
 	UploadSigs     map[string]string
@@ -34,15 +34,15 @@ type transferState struct {
 	DownloadSig    string
 }
 
-func newTransferState() *transferState {
-	return &transferState{
+func NewTransferState() *TransferState {
+	return &TransferState{
 		Generation: 1,
 		Completed:  map[string]bool{},
 		UploadSigs: map[string]string{},
 	}
 }
 
-func (s *transferState) reset() {
+func (s *TransferState) reset() {
 	if s == nil {
 		return
 	}
@@ -53,7 +53,7 @@ func (s *transferState) reset() {
 	s.DownloadSig = ""
 }
 
-func (s *transferState) generation() int {
+func (s *TransferState) generation() int {
 	if s == nil || s.Generation < 1 {
 		return 1
 	}
@@ -95,7 +95,7 @@ func (f *Files) openTransferClient(ctx context.Context, hostID string) (client *
 	if f.isFTPHost(hostID) {
 		return nil, false, errors.New(L("该主机不是 SFTP 协议"))
 	}
-	if f.app.store.IsTempHost(hostID) {
+	if f.app.Store.IsTempHost(hostID) {
 		client, err = f.sftp(ctx, hostID)
 		return client, false, err
 	}
@@ -103,7 +103,7 @@ func (f *Files) openTransferClient(ctx context.Context, hostID string) (client *
 	if key == "" {
 		key = hostID
 	}
-	client, err = f.app.hub.SFTPStandaloneKey(ctx, hostID, key)
+	client, err = f.app.Hub.SFTPStandaloneKey(ctx, hostID, key)
 	if err != nil {
 		return nil, false, err
 	}
@@ -135,7 +135,7 @@ func uploadFileSignature(info os.FileInfo) string {
 // or a dropped connection, and renames it into place only after the complete
 // file has been written. A source file whose size or mtime changed between
 // attempts starts over instead of appending stale bytes.
-func (f *Files) UploadPathsManaged(ctx context.Context, hostID, remoteDir string, localPaths []string, taskID int, state *transferState, cb transferCallbacks) (UploadReport, error) {
+func (f *Files) UploadPathsManaged(ctx context.Context, hostID, remoteDir string, localPaths []string, taskID int, state *TransferState, cb transferCallbacks) (UploadReport, error) {
 	if f.isFTPHost(hostID) {
 		if err := cb.check(); err != nil {
 			return UploadReport{}, err
@@ -154,12 +154,12 @@ func (f *Files) UploadPathsManaged(ctx context.Context, hostID, remoteDir string
 		return UploadReport{}, err
 	}
 	if owned {
-		stopCancel := closeSFTPOnCancel(ctx, client)
+		stopCancel := CloseSFTPOnCancel(ctx, client)
 		defer stopCancel()
 		defer client.Close()
 	}
 	if state == nil {
-		state = newTransferState()
+		state = NewTransferState()
 	}
 	if state.Completed == nil {
 		state.Completed = map[string]bool{}
@@ -213,7 +213,7 @@ func (f *Files) UploadPathsManaged(ctx context.Context, hostID, remoteDir string
 	return report, nil
 }
 
-func (f *Files) copyLocalToRemoteManaged(ctx context.Context, client *sftp.Client, item uploadItem, taskID, generation int, state *transferState, cb transferCallbacks, doneBase, total int64) (int64, error) {
+func (f *Files) copyLocalToRemoteManaged(ctx context.Context, client *sftp.Client, item UploadItem, taskID, generation int, state *TransferState, cb transferCallbacks, doneBase, total int64) (int64, error) {
 	info, err := os.Stat(item.Local)
 	if err != nil {
 		return 0, fmt.Errorf(L("读取 %s 失败：%w"), item.Local, err)
@@ -305,7 +305,7 @@ func (f *Files) copyLocalToRemoteManaged(ctx context.Context, client *sftp.Clien
 // DownloadFileManaged is the queued single-file download. It writes a local
 // partial file and resumes from its size; the final name only appears after
 // the remote file has been read completely.
-func (f *Files) DownloadFileManaged(ctx context.Context, hostID, remotePath, localPath string, taskID int, state *transferState, cb transferCallbacks) error {
+func (f *Files) DownloadFileManaged(ctx context.Context, hostID, remotePath, localPath string, taskID int, state *TransferState, cb transferCallbacks) error {
 	if f.isFTPHost(hostID) {
 		if err := cb.check(); err != nil {
 			return err
@@ -322,7 +322,7 @@ func (f *Files) DownloadFileManaged(ctx context.Context, hostID, remotePath, loc
 		return err
 	}
 	if owned {
-		stopCancel := closeSFTPOnCancel(ctx, client)
+		stopCancel := CloseSFTPOnCancel(ctx, client)
 		defer stopCancel()
 		defer client.Close()
 	}
@@ -339,7 +339,7 @@ func (f *Files) DownloadFileManaged(ctx context.Context, hostID, remotePath, loc
 		return errors.New(L("这是文件夹，不能直接下载为文件"))
 	}
 	if state == nil {
-		state = newTransferState()
+		state = NewTransferState()
 	}
 	sig := uploadFileSignature(info)
 	if state.DownloadSig != "" && state.DownloadSig != sig {
@@ -446,7 +446,7 @@ func (f *Files) DownloadFolderManaged(ctx context.Context, hostID, remotePath, l
 		return err
 	}
 	if owned {
-		stopCancel := closeSFTPOnCancel(ctx, client)
+		stopCancel := CloseSFTPOnCancel(ctx, client)
 		defer stopCancel()
 		defer client.Close()
 	}

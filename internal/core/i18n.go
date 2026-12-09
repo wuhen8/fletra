@@ -1,4 +1,4 @@
-package app
+package core
 
 import "github.com/wuhen8/fletra/internal/i18n"
 

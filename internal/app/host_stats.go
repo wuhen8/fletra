@@ -65,7 +65,7 @@ func (d *desk) loadHostStats(h HostSummary, force bool) {
 			defer cleanup()
 			var mu sync.Mutex
 			var b strings.Builder
-			_, err = target.run(ctx, hostStatsCommand, func(kind string, data []byte) {
+			_, err = target.Run(ctx, hostStatsCommand, func(kind string, data []byte) {
 				if kind != "stdout" {
 					return
 				}

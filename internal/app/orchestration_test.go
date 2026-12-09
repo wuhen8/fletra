@@ -38,7 +38,7 @@ func TestTaskTargetsAndPersistence(t *testing.T) {
 		ID: newOrchestrationID(), Name: "巡检", ScriptType: FlowShell, Script: "echo ok",
 		CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	}
-	if err := d.app.store.UpsertOrchestration(flow); err != nil {
+	if err := d.app.Store.UpsertOrchestration(flow); err != nil {
 		t.Fatal(err)
 	}
 	d.reloadFlows()
@@ -63,7 +63,7 @@ func TestTaskTargetsAndPersistence(t *testing.T) {
 	}
 	task.ID = newTaskID()
 	task.CreatedAt, task.UpdatedAt = time.Now(), time.Now()
-	if err := d.app.store.UpsertTask(task); err != nil {
+	if err := d.app.Store.UpsertTask(task); err != nil {
 		t.Fatal(err)
 	}
 	d.reloadTasks()

@@ -48,14 +48,14 @@ func TestThemePreferencePersists(t *testing.T) {
 	if !d.saveSettings(true) {
 		t.Fatalf("saveSettings failed: %s", d.settingsErr)
 	}
-	if got := d.app.store.Settings().Theme; got != theme.Dark {
+	if got := d.app.Store.Settings().Theme; got != theme.Dark {
 		t.Fatalf("stored theme = %q, want %q", got, theme.Dark)
 	}
 	d.settings.Theme = theme.Light
 	if !d.saveSettings(true) {
 		t.Fatalf("second saveSettings failed: %s", d.settingsErr)
 	}
-	if got := d.app.store.Settings().Theme; got != theme.Light {
+	if got := d.app.Store.Settings().Theme; got != theme.Light {
 		t.Fatalf("stored theme = %q, want %q", got, theme.Light)
 	}
 }
@@ -80,7 +80,7 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 	if d.settings.Theme != theme.Dark {
 		t.Fatalf("settings theme = %q, want dark", d.settings.Theme)
 	}
-	if got := d.app.store.Settings().Theme; got != theme.Dark {
+	if got := d.app.Store.Settings().Theme; got != theme.Dark {
 		t.Fatalf("stored theme = %q, want dark", got)
 	}
 	assertDarkFrame(t, tt.Image(), true)

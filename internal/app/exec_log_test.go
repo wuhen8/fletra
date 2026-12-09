@@ -15,9 +15,9 @@ func TestExecLogOffByDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	logDir := filepath.Join(t.TempDir(), "logs")
-	s := app.store.Settings()
+	s := app.Store.Settings()
 	s.LogDir, s.LogFileName = logDir, "${date}-${host}.log"
-	if err := app.store.SetSettings(s); err != nil {
+	if err := app.Store.SetSettings(s); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.AppendExecLog(ExecLogEntry{HostName: "alpha", StartedAt: time.Now()}); err != nil {
@@ -34,11 +34,11 @@ func TestExecLogVariableFileName(t *testing.T) {
 		t.Fatal(err)
 	}
 	logDir := t.TempDir()
-	s := app.store.Settings()
+	s := app.Store.Settings()
 	s.LogEnabled = true
 	s.LogDir = logDir
 	s.LogFileName = "${date}-${host}.log"
-	if err := app.store.SetSettings(s); err != nil {
+	if err := app.Store.SetSettings(s); err != nil {
 		t.Fatal(err)
 	}
 	day := time.Date(2026, 11, 20, 10, 30, 0, 0, time.Local)
@@ -81,7 +81,7 @@ func TestTaskLogIsIndependentFromTerminalLog(t *testing.T) {
 	successDir := filepath.Join(t.TempDir(), "success")
 	failureDir := filepath.Join(t.TempDir(), "failure")
 	terminalDir := filepath.Join(t.TempDir(), "terminal")
-	s := app.store.Settings()
+	s := app.Store.Settings()
 	s.LogEnabled = false
 	s.LogDir = terminalDir
 	s.LogFileName = "terminal-${date}.log"
@@ -90,7 +90,7 @@ func TestTaskLogIsIndependentFromTerminalLog(t *testing.T) {
 	s.TaskLogSuccessName = "success-${task}-${date}.log"
 	s.TaskLogFailureDir = failureDir
 	s.TaskLogFailureName = "failure-${date}.log"
-	if err := app.store.SetSettings(s); err != nil {
+	if err := app.Store.SetSettings(s); err != nil {
 		t.Fatal(err)
 	}
 	day := time.Date(2026, 11, 22, 9, 0, 0, 0, time.Local)
@@ -157,12 +157,12 @@ func TestTaskLogTemplateUsesTaskIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	logDir := t.TempDir()
-	s := app.store.Settings()
+	s := app.Store.Settings()
 	s.TaskLogEnabled = true
 	s.TaskLogSuccessDir = logDir
 	s.TaskLogSuccessName = "task-${task}-${taskid}-${date}.log"
 	s.TaskLogFailureName = "task-failure-${date}.log"
-	if err := app.store.SetSettings(s); err != nil {
+	if err := app.Store.SetSettings(s); err != nil {
 		t.Fatal(err)
 	}
 	day := time.Date(2026, 11, 22, 10, 0, 0, 0, time.Local)

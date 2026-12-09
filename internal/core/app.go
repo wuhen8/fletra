@@ -1,14 +1,14 @@
-package app
+package core
 
 import "sync"
 
 // App wires the store and the connection hub together for the bound
 // services.
 type App struct {
-	dir    string
-	store  *Store
-	hub    *Hub
-	agents *AgentHub
+	Dir    string
+	Store  *Store
+	Hub    *Hub
+	Agents *AgentHub
 
 	logMu sync.Mutex
 }
@@ -19,15 +19,15 @@ func NewApp(dir string) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{dir: dir, store: store, hub: NewHub(store)}
-	a.agents = NewAgentHub(store)
+	a := &App{Dir: dir, Store: store, Hub: NewHub(store)}
+	a.Agents = NewAgentHub(store)
 	return a, nil
 }
 
 // Close drops every connection.
 func (a *App) Close() {
-	if a.agents != nil {
-		a.agents.Close()
+	if a.Agents != nil {
+		a.Agents.Close()
 	}
-	a.hub.DisconnectAll()
+	a.Hub.DisconnectAll()
 }

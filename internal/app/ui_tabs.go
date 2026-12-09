@@ -481,9 +481,9 @@ func (d *desk) existingTabs(in []workTab) []workTab {
 
 func (d *desk) setSkipCloseConfirm(skip bool) {
 	d.settings.SkipCloseConfirm = skip
-	st := d.app.store.Settings()
+	st := d.app.Store.Settings()
 	st.SkipCloseConfirm = skip
-	if err := d.app.store.SetSettings(st); err != nil {
+	if err := d.app.Store.SetSettings(st); err != nil {
 		d.toastErr(L("保存终端关闭设置失败：") + err.Error())
 	}
 }
@@ -577,7 +577,7 @@ func (d *desk) closeHostSessionTab(t workTab) {
 		ts.clearShell()
 		delete(d.terms, session)
 	}
-	d.app.hub.ForceDisconnectKey(connKey)
+	d.app.Hub.ForceDisconnectKey(connKey)
 	d.dropFilePanel(session)
 	if d.currentSession == session {
 		d.currentSession = ""
@@ -611,7 +611,7 @@ func (d *desk) reconnectTab(tab workTab) {
 			sh.Close()
 		}
 		if ts.connKey != "" {
-			d.app.hub.ForceDisconnectKey(ts.connKey)
+			d.app.Hub.ForceDisconnectKey(ts.connKey)
 		}
 		ts.invalidateAttempt()
 		ts.connecting.Store(false)
@@ -1076,7 +1076,7 @@ func (d *desk) tabChip(c *ui.Context, tab workTab) {
 func (d *desk) hostGroups() []string {
 	seen := map[string]bool{}
 	var out []string
-	for _, g := range d.app.store.Groups() {
+	for _, g := range d.app.Store.Groups() {
 		g = strings.TrimSpace(g)
 		if g == "" || g == "未分组" || seen[g] {
 			continue

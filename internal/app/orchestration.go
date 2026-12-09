@@ -39,7 +39,7 @@ type taskHostState struct {
 }
 
 func (d *desk) reloadFlows() {
-	d.flows = d.app.store.Orchestrations()
+	d.flows = d.app.Store.Orchestrations()
 	sort.SliceStable(d.flows, func(i, j int) bool {
 		return d.flows[i].UpdatedAt.After(d.flows[j].UpdatedAt)
 	})
@@ -239,7 +239,7 @@ func (d *desk) saveFlowDraft(quiet bool) bool {
 	o.InputFiles = uniqueStrings(o.InputFiles)
 	o.ArtifactPaths = uniqueStrings(splitPathLines(d.flowArtifactText))
 	o.UpdatedAt = now
-	if err := d.app.store.UpsertOrchestration(*o); err != nil {
+	if err := d.app.Store.UpsertOrchestration(*o); err != nil {
 		d.toastErr(L("保存编排失败：") + err.Error())
 		return false
 	}
@@ -273,7 +273,7 @@ func (d *desk) deleteFlow(id string) {
 		Title:   L("删除编排包「") + o.Name + "」？",
 		Message: message,
 		Action: func() {
-			if err := d.app.store.DeleteOrchestration(id); err != nil {
+			if err := d.app.Store.DeleteOrchestration(id); err != nil {
 				d.toastErr(err.Error())
 				return
 			}
@@ -411,7 +411,7 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 		return fail(err)
 	}
 	defer cleanup()
-	sc, err := sftp.NewClient(target.client)
+	sc, err := sftp.NewClient(target.Client)
 	if err != nil {
 		return fail(fmt.Errorf(L("建立 SFTP 失败：%w"), err))
 	}
@@ -484,7 +484,7 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 		s.Phase = L("执行脚本")
 	})
 	command := flowRunCommand(flow.ScriptType, work, runID, flow, task, h, scriptName)
-	code, runErr := target.run(ctx, command, func(kind string, data []byte) {
+	code, runErr := target.Run(ctx, command, func(kind string, data []byte) {
 		text := cleanTerminal(data)
 		update(func(s *taskHostState) {
 			if kind == "stdout" {
@@ -541,7 +541,7 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 			artifactErrs = append(artifactErrs, err.Error())
 			continue
 		}
-		if target.elevated {
+		if target.Elevated {
 			// root 脚本的结果可能落在工作目录外，而且属于 root。绝不改动
 			// 工作目录外路径的权限；改为用 root 复制一份到工作目录内的
 			// staging，随后只 chown 工作目录，再由普通用户 SFTP 下载副本。
@@ -555,8 +555,8 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 		}
 		jobs = append(jobs, artifactJob{raw: raw, remote: remote, local: filepath.Join(localResult, localRel)})
 	}
-	if target.elevated {
-		if err := target.chownWork(ctx, target.loginUser, work); err != nil {
+	if target.Elevated {
+		if err := target.ChownWork(ctx, target.LoginUser, work); err != nil {
 			artifactErrs = append(artifactErrs, L("交还工作目录权限失败：")+err.Error())
 		}
 	}
@@ -600,7 +600,7 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 }
 
 func (d *desk) taskRunDir(runID string) string {
-	return filepath.Join(d.app.dir, "task-runs", runID)
+	return filepath.Join(d.app.Dir, "task-runs", runID)
 }
 
 func flowRemoteWorkDir(sc *sftp.Client, home, remoteDir, runID, hostFolder string) (string, error) {
@@ -650,10 +650,6 @@ func uploadRemoteBytes(sc *sftp.Client, remote string, data []byte) error {
 		return nil
 	}
 	return closeErr
-}
-
-func shellQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'"
 }
 
 func flowRunCommand(kind, work, runID string, flow OrchestrationConfig, task TaskConfig, h HostSummary, scriptName string) string {
@@ -745,7 +741,7 @@ func flowStageArtifact(ctx context.Context, sc *sftp.Client, target *execTarget,
 		return "", fmt.Errorf(L("创建结果暂存目录失败：%w"), err)
 	}
 	dest := path.Join(stagingBase, fmt.Sprintf("artifact-%d", index), path.Base(remote))
-	if err := target.runQuiet(ctx, "mkdir -p "+shellQuote(path.Dir(dest))+" && cp -a -- "+shellQuote(remote)+" "+shellQuote(dest)); err != nil {
+	if err := target.RunQuiet(ctx, "mkdir -p "+shellQuote(path.Dir(dest))+" && cp -a -- "+shellQuote(remote)+" "+shellQuote(dest)); err != nil {
 		return "", fmt.Errorf(L("复制结果到工作目录失败：%w"), err)
 	}
 	return dest, nil

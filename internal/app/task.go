@@ -12,7 +12,7 @@ import (
 )
 
 func (d *desk) reloadTasks() {
-	d.tasks = d.app.store.Tasks()
+	d.tasks = d.app.Store.Tasks()
 	sort.SliceStable(d.tasks, func(i, j int) bool {
 		return d.tasks[i].UpdatedAt.After(d.tasks[j].UpdatedAt)
 	})
@@ -197,7 +197,7 @@ func (d *desk) saveTaskDraft(quiet bool) bool {
 		t.CreatedAt = now
 	}
 	t.UpdatedAt = now
-	if err := d.app.store.UpsertTask(*t); err != nil {
+	if err := d.app.Store.UpsertTask(*t); err != nil {
 		d.toastErr(L("保存任务失败：") + err.Error())
 		return false
 	}
@@ -224,7 +224,7 @@ func (d *desk) deleteTask(id string) {
 		Title:   L("删除任务「") + t.Name + "」？",
 		Message: L("只删除任务和它的主机选择，编排包与已下载的结果文件都会保留。"),
 		Action: func() {
-			if err := d.app.store.DeleteTask(id); err != nil {
+			if err := d.app.Store.DeleteTask(id); err != nil {
 				d.toastErr(err.Error())
 				return
 			}
@@ -403,7 +403,7 @@ func (d *desk) beginTaskRun(task TaskConfig, flow OrchestrationConfig, hosts []H
 			task.LastStatus = status
 			task.LastResult = d.taskResult
 			if task.ID != "" {
-				_ = d.app.store.UpsertTask(task)
+				_ = d.app.Store.UpsertTask(task)
 				d.reloadTasks()
 				if d.taskDraft.ID == task.ID {
 					d.taskDraft.LastRunAt = task.LastRunAt

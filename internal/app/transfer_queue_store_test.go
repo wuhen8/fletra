@@ -18,12 +18,12 @@ func TestTransferQueueRestoresInterruptedRowsAsRetryable(t *testing.T) {
 			HostName: "web", Title: "site", RemoteDir: "/srv", Paths: []string{"index.html"},
 			Status: transferRunning, Started: started, Total: 100, Done: 40,
 			TempRemote: "/srv/.fletra-part-7-index.html",
-			State:      &transferState{Generation: 2, Completed: map[string]bool{"a": true}, UploadSigs: map[string]string{"a": "1:2"}},
+			State:      &TransferState{Generation: 2, Completed: map[string]bool{"a": true}, UploadSigs: map[string]string{"a": "1:2"}},
 		},
 		{
 			ID: 8, Kind: transferDownload, HostID: "h1", Protocol: "sftp",
 			Title: "logs", LocalPath: "/tmp/logs", Status: transferPaused,
-			State: &transferState{Generation: 1, DownloadOffset: 12, DownloadSig: "x"},
+			State: &TransferState{Generation: 1, DownloadOffset: 12, DownloadSig: "x"},
 		},
 		{
 			ID: 3, Kind: transferDownload, HostID: "h1", Title: "old", Status: transferDone,

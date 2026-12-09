@@ -1,4 +1,4 @@
-package app
+package core
 
 import (
 	"encoding/json"
@@ -185,7 +185,7 @@ func (a *App) appendLogEntry(path string, e ExecLogEntry) error {
 // It is a no-op by default, so commands never leave traces unless the user
 // explicitly turns logging on in settings.
 func (a *App) AppendExecLog(e ExecLogEntry) error {
-	settings := a.store.Settings()
+	settings := a.Store.Settings()
 	if !settings.LogEnabled {
 		return nil
 	}
@@ -199,7 +199,7 @@ func (a *App) AppendExecLog(e ExecLogEntry) error {
 // AppendTaskLog writes one host record to the success or failure orchestration
 // log. It is independent from terminal execution logging.
 func (a *App) AppendTaskLog(e ExecLogEntry, success bool) error {
-	settings := a.store.Settings()
+	settings := a.Store.Settings()
 	if !settings.TaskLogEnabled {
 		return nil
 	}

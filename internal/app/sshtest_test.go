@@ -383,15 +383,15 @@ func saveTestDefaultCredential(t *testing.T, app *App, in testDefaultCredentialI
 		AuthMode: authMode, KeyPath: in.KeyPath,
 		CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	}
-	if err := app.store.UpsertCredential(cred); err != nil {
+	if err := app.Store.UpsertCredential(cred); err != nil {
 		t.Fatal(err)
 	}
 	if in.PasswordChanged && in.Password != "" {
-		if err := app.store.Vault().Set(credentialPasswordKey(cred.ID), in.Password); err != nil {
+		if err := app.Store.Vault().Set(credentialPasswordKey(cred.ID), in.Password); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := app.store.SetDefaultCredential(cred.ID); err != nil {
+	if err := app.Store.SetDefaultCredential(cred.ID); err != nil {
 		t.Fatal(err)
 	}
 	return cred
@@ -407,7 +407,7 @@ func newTestApp(t *testing.T) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.hub.SetHostKeyPrompt(autoHostKeyPrompt)
+	app.Hub.SetHostKeyPrompt(autoHostKeyPrompt)
 	t.Cleanup(app.Close)
 	return app
 }
@@ -583,7 +583,7 @@ func TestHostKeyMismatchAndTrust(t *testing.T) {
 		t.Fatalf("first connect failed: %s", res.Error)
 	}
 	addr := net.JoinHostPort("127.0.0.1", fmt.Sprint(srv.port()))
-	if err := app.store.RememberKnownHost(addr, "SHA256:changed"); err != nil {
+	if err := app.Store.RememberKnownHost(addr, "SHA256:changed"); err != nil {
 		t.Fatal(err)
 	}
 	(&Sessions{app: app}).Disconnect(host.ID)
@@ -614,7 +614,7 @@ func TestHostKeyWithoutPromptDoesNotAutoTrust(t *testing.T) {
 		t.Fatal("headless first connection was auto-trusted")
 	}
 	addr := hostAddress(HostConfig{Address: "127.0.0.1", Port: srv.port(), Protocol: ProtocolSSH})
-	if app.store.KnownHost(addr) != "" {
+	if app.Store.KnownHost(addr) != "" {
 		t.Fatal("headless first connection saved a fingerprint")
 	}
 }
@@ -627,13 +627,13 @@ func TestAutoTrustHostKeyOnFirstConnect(t *testing.T) {
 		Name: "auto-trust", Address: "127.0.0.1", Port: srv.port(),
 		AutoTrustHostKey: true, AutoTrustHostKeyChanged: true,
 	})
-	app.hub.SetHostKeyPrompt(nil)
+	app.Hub.SetHostKeyPrompt(nil)
 	res := (&Sessions{app: app}).Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("auto-trust connect failed: %s", res.Error)
 	}
 	addr := hostAddress(HostConfig{Address: "127.0.0.1", Port: srv.port(), Protocol: ProtocolSSH})
-	if app.store.KnownHost(addr) == "" {
+	if app.Store.KnownHost(addr) == "" {
 		t.Fatal("auto-trust did not save the fingerprint")
 	}
 }
@@ -646,12 +646,12 @@ func TestAutoTrustStillRejectsChangedHostKey(t *testing.T) {
 		Name: "auto-trust-change", Address: "127.0.0.1", Port: srv.port(),
 		AutoTrustHostKey: true, AutoTrustHostKeyChanged: true,
 	})
-	app.hub.SetHostKeyPrompt(nil)
+	app.Hub.SetHostKeyPrompt(nil)
 	addr := hostAddress(HostConfig{Address: "127.0.0.1", Port: srv.port(), Protocol: ProtocolSSH})
 	if res := (&Sessions{app: app}).Connect(context.Background(), host.ID); !res.Ok {
 		t.Fatalf("first auto-trust connect failed: %s", res.Error)
 	}
-	if err := app.store.RememberKnownHost(addr, "SHA256:changed"); err != nil {
+	if err := app.Store.RememberKnownHost(addr, "SHA256:changed"); err != nil {
 		t.Fatal(err)
 	}
 	(&Sessions{app: app}).Disconnect(host.ID)
@@ -669,7 +669,7 @@ func TestHostKeyFirstConnectPrompt(t *testing.T) {
 	addr := hostAddress(HostConfig{Address: "127.0.0.1", Port: srv.port(), Protocol: ProtocolSSH})
 
 	var gotAddress, gotFingerprint, gotType string
-	app.hub.SetHostKeyPrompt(func(_ context.Context, address, fingerprint, keyType string) (HostKeyDecision, error) {
+	app.Hub.SetHostKeyPrompt(func(_ context.Context, address, fingerprint, keyType string) (HostKeyDecision, error) {
 		gotAddress, gotFingerprint, gotType = address, fingerprint, keyType
 		return HostKeyDecisionCancel, nil
 	})
@@ -680,23 +680,23 @@ func TestHostKeyFirstConnectPrompt(t *testing.T) {
 	if gotAddress != addr || gotFingerprint == "" || gotType == "" {
 		t.Fatalf("prompt = %q %q %q", gotAddress, gotFingerprint, gotType)
 	}
-	if app.store.KnownHost(addr) != "" {
+	if app.Store.KnownHost(addr) != "" {
 		t.Fatal("cancel saved the fingerprint")
 	}
 
-	app.hub.SetHostKeyPrompt(func(_ context.Context, _, _, _ string) (HostKeyDecision, error) {
+	app.Hub.SetHostKeyPrompt(func(_ context.Context, _, _, _ string) (HostKeyDecision, error) {
 		return HostKeyDecisionOnce, nil
 	})
 	res = (&Sessions{app: app}).Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("one-time login failed: %s", res.Error)
 	}
-	if app.store.KnownHost(addr) != "" {
+	if app.Store.KnownHost(addr) != "" {
 		t.Fatal("one-time login saved the fingerprint")
 	}
-	app.hub.Disconnect(host.ID)
+	app.Hub.Disconnect(host.ID)
 
-	app.hub.SetHostKeyPrompt(func(_ context.Context, _, fingerprint, _ string) (HostKeyDecision, error) {
+	app.Hub.SetHostKeyPrompt(func(_ context.Context, _, fingerprint, _ string) (HostKeyDecision, error) {
 		gotFingerprint = fingerprint
 		return HostKeyDecisionSave, nil
 	})
@@ -704,8 +704,8 @@ func TestHostKeyFirstConnectPrompt(t *testing.T) {
 	if !res.Ok {
 		t.Fatalf("save login failed: %s", res.Error)
 	}
-	if app.store.KnownHost(addr) != gotFingerprint {
-		t.Fatalf("saved fingerprint = %q, want %q", app.store.KnownHost(addr), gotFingerprint)
+	if app.Store.KnownHost(addr) != gotFingerprint {
+		t.Fatalf("saved fingerprint = %q, want %q", app.Store.KnownHost(addr), gotFingerprint)
 	}
 }
 
@@ -807,7 +807,7 @@ func TestSFTPUploadListDownload(t *testing.T) {
 
 	outDir := t.TempDir()
 	outPath := filepath.Join(outDir, "copy.txt")
-	client, err := app.hub.SFTP(context.Background(), host.ID)
+	client, err := app.Hub.SFTP(context.Background(), host.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1074,7 +1074,7 @@ func TestVaultPersistsAcrossRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.hub.SetHostKeyPrompt(autoHostKeyPrompt)
+	app.Hub.SetHostKeyPrompt(autoHostKeyPrompt)
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "persist", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "p", Address: "127.0.0.1", Port: srv.port()})
 	if res := (&Sessions{app: app}).Connect(context.Background(), host.ID); !res.Ok {
@@ -1086,8 +1086,8 @@ func TestVaultPersistsAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer app2.Close()
-	defaultID := app2.store.Settings().DefaultCredentialID
-	if defaultID == "" || app2.store.Vault().Get(credentialPasswordKey(defaultID)) != "persist" {
+	defaultID := app2.Store.Settings().DefaultCredentialID
+	if defaultID == "" || app2.Store.Vault().Get(credentialPasswordKey(defaultID)) != "persist" {
 		t.Fatal("credential password did not persist")
 	}
 	hosts := (&Hosts{app: app2}).List()
@@ -1168,7 +1168,7 @@ func TestShellResizeUpdatesPTY(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sh, err := app.hub.Shell(info.ShellID)
+	sh, err := app.Hub.Shell(info.ShellID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1207,7 +1207,7 @@ func TestProxyJumpConnect(t *testing.T) {
 	if !res.Ok {
 		t.Fatalf("proxy connect failed: %s", res.Error)
 	}
-	if st := app.hub.Status(targetHost.ID); !st.Connected {
+	if st := app.Hub.Status(targetHost.ID); !st.Connected {
 		t.Fatalf("target not connected")
 	}
 	sessions := &Sessions{app: app}
@@ -1251,7 +1251,7 @@ func TestOnDemandPasswordRecovery(t *testing.T) {
 	} else if !isAuthError(res.Error) {
 		t.Fatalf("error is not recognized as auth failure: %s", res.Error)
 	}
-	res := app.hub.ConnectWith(context.Background(), host.ID, &auth.Override{Mode: AuthAuto, Password: "right"})
+	res := app.Hub.ConnectWith(context.Background(), host.ID, &auth.Override{Mode: AuthAuto, Password: "right"})
 	if !res.Ok {
 		t.Fatalf("interactive password failed: %s", res.Error)
 	}

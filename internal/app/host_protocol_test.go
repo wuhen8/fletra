@@ -66,7 +66,7 @@ func TestHostProtocolDefaultsAndSerialValidation(t *testing.T) {
 		t.Fatalf("serial settings = %q", hostproto.SerialSettingsLine(serial))
 	}
 
-	hc, err := d.app.store.Host(serial.ID)
+	hc, err := d.app.Store.Host(serial.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestTelnetTerminalNegotiatesAndCarriesData(t *testing.T) {
 	}()
 
 	d := newTestDesk(t)
-	h := NewHub(d.app.store)
+	h := NewHub(d.app.Store)
 	defer h.DisconnectAll()
 	port := ln.Addr().(*net.TCPAddr).Port
 	host := saveTestHost(t, d, HostInput{Name: "telnet", Protocol: ProtocolTelnet, Address: "127.0.0.1", Port: port})

@@ -85,7 +85,7 @@ func (d *desk) settingsSecretsPanel(c *ui.Context) {
 						d.settingsErr = err.Error()
 						return
 					}
-					d.settings = d.app.store.Settings()
+					d.settings = d.app.Store.Settings()
 					d.toast(L("加密变量已删除"))
 				}
 			})
@@ -212,7 +212,7 @@ func (d *desk) submitSecretForm() {
 			f.Err = err.Error()
 			return
 		}
-		d.settings = d.app.store.Settings()
+		d.settings = d.app.Store.Settings()
 		d.secretModal = false
 		f.OldPassword, f.NewPassword, f.Confirm = "", "", ""
 		d.toast(L("保护密码已保存"))
@@ -235,7 +235,7 @@ func (d *desk) submitSecretForm() {
 			f.Err = err.Error()
 			return
 		}
-		d.settings = d.app.store.Settings()
+		d.settings = d.app.Store.Settings()
 		d.secretModal = false
 		f.Password, f.Value = "", ""
 		d.toast(fmt.Sprintf(L("加密变量 %s 已保存"), normalizeSecretName(f.Name)))

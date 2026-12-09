@@ -47,7 +47,7 @@ func TestTabsAndGroupSelection(t *testing.T) {
 
 func TestGroupRowClickCollapsesGroup(t *testing.T) {
 	d := newTestDesk(t)
-	if err := d.app.store.AddGroup("生产"); err != nil {
+	if err := d.app.Store.AddGroup("生产"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (&Hosts{app: d.app}).Save(HostInput{
@@ -90,7 +90,7 @@ func TestLocalPlusCreatesIndependentTerminals(t *testing.T) {
 
 func TestGroupTreeNestsHosts(t *testing.T) {
 	d := newTestDesk(t)
-	if err := d.app.store.AddGroup("生产"); err != nil {
+	if err := d.app.Store.AddGroup("生产"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (&Hosts{app: d.app}).Save(HostInput{
@@ -243,8 +243,8 @@ func TestTileButtonUsesTiledViewMode(t *testing.T) {
 	if err := tt.Click("分屏"); err != nil {
 		t.Fatalf("tile button missing: %v", err)
 	}
-	if d.termViewMode != "tiles" || d.app.store.Settings().TerminalView != "tiles" || d.screen != screenTerms {
-		t.Fatalf("tile button did not enter the tiled view: mode=%q stored=%q screen=%q", d.termViewMode, d.app.store.Settings().TerminalView, d.screen)
+	if d.termViewMode != "tiles" || d.app.Store.Settings().TerminalView != "tiles" || d.screen != screenTerms {
+		t.Fatalf("tile button did not enter the tiled view: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
 	}
 	tt.Frame()
 	tt.RightClickAt(700, 450)
@@ -264,8 +264,8 @@ func TestTileButtonUsesTiledViewMode(t *testing.T) {
 	if err := tt.Click("退出分屏"); err != nil {
 		t.Fatal(err)
 	}
-	if d.termViewMode != "tabs" || d.app.store.Settings().TerminalView != "tabs" || d.screen != screenHost {
-		t.Fatalf("exit tile did not restore tabs: mode=%q stored=%q screen=%q", d.termViewMode, d.app.store.Settings().TerminalView, d.screen)
+	if d.termViewMode != "tabs" || d.app.Store.Settings().TerminalView != "tabs" || d.screen != screenHost {
+		t.Fatalf("exit tile did not restore tabs: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
 	}
 }
 
@@ -328,7 +328,7 @@ func TestCommandBlockPersists(t *testing.T) {
 	if !d.saveSettings(true) {
 		t.Fatalf("save settings: %s", d.settingsErr)
 	}
-	got := d.app.store.Settings().CommandBlocks
+	got := d.app.Store.Settings().CommandBlocks
 	if len(got) != 1 || got[0].Command != "df -h" || got[0].Name != "磁盘" {
 		t.Fatalf("command blocks = %+v", got)
 	}
@@ -371,8 +371,8 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	if err := tt.Click("平铺视图"); err != nil {
 		t.Fatal(err)
 	}
-	if d.termViewMode != "tiles" || d.app.store.Settings().TerminalView != "tiles" || d.screen != screenTerms {
-		t.Fatalf("view not applied: mode=%q stored=%q screen=%q", d.termViewMode, d.app.store.Settings().TerminalView, d.screen)
+	if d.termViewMode != "tiles" || d.app.Store.Settings().TerminalView != "tiles" || d.screen != screenTerms {
+		t.Fatalf("view not applied: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
 	}
 	tt.Frame()
 	tt.RightClickAt(700, 450)
@@ -385,7 +385,7 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	if err := tt.Click("同步输入"); err != nil {
 		t.Fatal(err)
 	}
-	if !d.settings.SyncTerminalInput || !d.app.store.Settings().SyncTerminalInput {
+	if !d.settings.SyncTerminalInput || !d.app.Store.Settings().SyncTerminalInput {
 		t.Fatal("sync input not enabled from menu")
 	}
 	if err := tt.Click("展开命令输入"); err != nil {

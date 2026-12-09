@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/wuhen8/fletra/internal/auth"
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
@@ -19,21 +18,21 @@ type Hosts struct {
 
 // List returns every host, in the order they were added.
 func (h *Hosts) List() []HostSummary {
-	hosts := h.app.store.Hosts()
+	hosts := h.app.Store.Hosts()
 	out := make([]HostSummary, 0, len(hosts))
 	for _, hc := range hosts {
-		out = append(out, h.app.summary(hc))
+		out = append(out, h.app.Summary(hc))
 	}
 	return out
 }
 
 // Get returns one host.
 func (h *Hosts) Get(id string) (HostSummary, error) {
-	hc, err := h.app.store.Host(id)
+	hc, err := h.app.Store.Host(id)
 	if err != nil {
 		return HostSummary{}, err
 	}
-	return h.app.summary(hc), nil
+	return h.app.Summary(hc), nil
 }
 
 // Save creates or updates a host and returns it. A password or passphrase is
@@ -50,18 +49,18 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		}
 		group := normalizeGroupName(in.Group)
 		if group != "" {
-			if err := h.app.store.AddGroup(group); err != nil {
+			if err := h.app.Store.AddGroup(group); err != nil {
 				return HostSummary{}, err
 			}
 		}
-		if err := h.app.store.UpdateHostMeta(in.ID, name, group); err != nil {
+		if err := h.app.Store.UpdateHostMeta(in.ID, name, group); err != nil {
 			return HostSummary{}, err
 		}
-		hc, err := h.app.store.Host(in.ID)
+		hc, err := h.app.Store.Host(in.ID)
 		if err != nil {
 			return HostSummary{}, err
 		}
-		return h.app.summary(hc), nil
+		return h.app.Summary(hc), nil
 	}
 	address := strings.TrimSpace(in.Address)
 	serialDevice := strings.TrimSpace(in.SerialPort)
@@ -92,7 +91,7 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 	id := in.ID
 	var existing *HostConfig
 	if id != "" {
-		hc, err := h.app.store.Host(id)
+		hc, err := h.app.Store.Host(id)
 		if err == nil {
 			existing = &hc
 		}
@@ -120,7 +119,7 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 	if credentialID != "" {
 		if protocol != ProtocolSSH {
 			credentialID = ""
-		} else if _, ok := h.app.store.Credential(credentialID); !ok {
+		} else if _, ok := h.app.Store.Credential(credentialID); !ok {
 			return HostSummary{}, errors.New(L("选择的凭据不存在，请重新选择"))
 		}
 	}
@@ -136,7 +135,7 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		loginBlockID = strings.TrimSpace(in.LoginBlockID)
 		if loginBlockID != "" {
 			found := false
-			for _, block := range h.app.store.Settings().CommandBlocks {
+			for _, block := range h.app.Store.Settings().CommandBlocks {
 				if block.ID == loginBlockID {
 					found = true
 					break
@@ -243,10 +242,10 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		hc.AutoTrustHostKey = false
 	}
 	touch(&hc)
-	if err := h.app.store.UpsertHost(hc); err != nil {
+	if err := h.app.Store.UpsertHost(hc); err != nil {
 		return HostSummary{}, err
 	}
-	vault := h.app.store.Vault()
+	vault := h.app.Store.Vault()
 	if existing != nil && hostproto.NormalizeProtocol(existing.Protocol) != protocol {
 		// A password saved for SSH is not an FTP password. Changing the
 		// protocol starts with a clean secret store unless the form supplies
@@ -271,31 +270,31 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		}
 	}
 	if hc.Group != "" {
-		_ = h.app.store.AddGroup(hc.Group)
+		_ = h.app.Store.AddGroup(hc.Group)
 	}
 	// Credentials, protocol or the address may have changed: start over.
-	h.app.hub.Disconnect(id)
-	return h.app.summary(hc), nil
+	h.app.Hub.Disconnect(id)
+	return h.app.Summary(hc), nil
 }
 
 // SetPassword stores a host password without touching any other setting.
 // It is used after an interactive password prompt succeeds.
 func (h *Hosts) SetPassword(id, password string) error {
-	if _, err := h.app.store.Host(id); err != nil {
+	if _, err := h.app.Store.Host(id); err != nil {
 		return err
 	}
-	return h.app.store.Vault().Set(hostPasswordKey(id), password)
+	return h.app.Store.Vault().Set(hostPasswordKey(id), password)
 }
 
 // Remove deletes a host and its saved credentials.
 func (h *Hosts) Remove(id string) error {
-	if hc, err := h.app.store.Host(id); err == nil && hostproto.IsAgent(hc.Protocol) {
-		if err := h.app.agents.IgnoreAgent(hc.AgentID); err != nil {
+	if hc, err := h.app.Store.Host(id); err == nil && hostproto.IsAgent(hc.Protocol) {
+		if err := h.app.Agents.IgnoreAgent(hc.AgentID); err != nil {
 			return err
 		}
 	}
-	h.app.hub.Disconnect(id)
-	return h.app.store.DeleteHost(id)
+	h.app.Hub.Disconnect(id)
+	return h.app.Store.DeleteHost(id)
 }
 
 // ChooseKey shows the system's open dialog for a private key.
@@ -317,69 +316,7 @@ func (h *Hosts) ChooseKey(ctx context.Context) (string, error) {
 // Trust forgets a host's pinned key, so the next login accepts the key the
 // server presents.
 func (h *Hosts) Trust(id string) error {
-	return h.app.hub.TrustHost(id)
+	return h.app.Hub.TrustHost(id)
 }
 
 // summary builds the safe view of a host.
-func (a *App) summary(hc HostConfig) HostSummary {
-	protocol := hostproto.NormalizeProtocol(hc.Protocol)
-	label, keySource, passwordSource, credID, credName, hasKey := hostproto.Label(protocol), "", "", "", "", false
-	username := ""
-	hasPassword := false
-	hasPassphrase := false
-	hasRootPassword := false
-	fingerprint := ""
-	if protocol == ProtocolSSH {
-		label, keySource, passwordSource, credID, credName, hasKey, _ = auth.Summary(a.store, hc)
-		effective := auth.Resolve(a.store, hc)
-		username = effective.Username
-		hasPassword = a.store.Vault().Has(hostPasswordKey(hc.ID)) || a.store.HasTempPassword(hc.ID)
-		hasPassphrase = a.store.Vault().Has(hostPassphraseKey(hc.ID))
-		hasRootPassword = a.store.Vault().Has(hostRootPasswordKey(hc.ID))
-		fingerprint = a.store.KnownHost(hostAddress(hc))
-	} else if protocol == ProtocolFTP {
-		username = hc.Username
-		hasPassword = a.store.Vault().Has(hostPasswordKey(hc.ID))
-		if hasPassword {
-			passwordSource = "host"
-		}
-	}
-	return HostSummary{
-		ID:                hc.ID,
-		Name:              hc.Name,
-		Protocol:          protocol,
-		Address:           hc.Address,
-		Port:              hc.Port,
-		SerialPort:        hc.SerialPort,
-		SerialBaud:        hc.SerialBaud,
-		SerialDataBits:    hc.SerialDataBits,
-		SerialStopBits:    hc.SerialStopBits,
-		SerialParity:      hc.SerialParity,
-		SerialFlow:        hc.SerialFlow,
-		Username:          username,
-		StoredUsername:    hc.Username,
-		CredentialID:      hc.CredentialID,
-		CredentialName:    credName,
-		Group:             hc.Group,
-		AuthMode:          hc.AuthMode,
-		KeyPath:           hc.KeyPath,
-		CertificatePath:   hc.CertificatePath,
-		ProxyJump:         hc.ProxyJump,
-		FTPS:              hc.FTPS,
-		KeepAliveInterval: hc.KeepAliveInterval,
-		KeepAliveCountMax: hc.KeepAliveCountMax,
-		KeepAliveDisabled: hc.KeepAliveDisabled,
-		LoginBlockID:      hc.LoginBlockID,
-		AgentID:           hc.AgentID,
-		HasPassword:       hasPassword,
-		HasKeyPassphrase:  hasPassphrase,
-		HasKey:            hasKey,
-		HasRootPassword:   hasRootPassword,
-		AuthLabel:         label,
-		KeySource:         keySource,
-		PasswordSource:    passwordSource,
-		UsesDefault:       credID != "" && credID == a.store.Settings().DefaultCredentialID,
-		Fingerprint:       fingerprint,
-		AutoTrustHostKey:  hc.AutoTrustHostKey,
-	}
-}

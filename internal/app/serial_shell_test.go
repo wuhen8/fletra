@@ -75,7 +75,7 @@ func TestSerialTerminalRoundTrip(t *testing.T) {
 
 	d := newTestDesk(t)
 	defer d.app.Close()
-	h := NewHub(d.app.store)
+	h := NewHub(d.app.Store)
 	defer h.DisconnectAll()
 	host := saveTestHost(t, d, HostInput{
 		Name: "serial", Protocol: ProtocolSerial, SerialPort: device,

@@ -19,7 +19,7 @@ func (d *desk) openSettings() {
 	d.ensureSettingsTab()
 	d.screen = screenSettings
 	d.trimTerminalFrameCaches()
-	d.settings = d.app.store.Settings()
+	d.settings = d.app.Store.Settings()
 	d.settings.Theme = theme.NormalizeMode(d.settings.Theme)
 	d.applyThemeSource()
 	if !validSettingsTab(d.settingsTab) {
@@ -44,10 +44,10 @@ func (d *desk) chooseThemeMode(mode string) {
 	}
 	d.settings.Theme = mode
 	d.applyThemeSource()
-	stored := d.app.store.Settings()
+	stored := d.app.Store.Settings()
 	if stored.Theme != mode {
 		stored.Theme = mode
-		if err := d.app.store.SetSettings(stored); err != nil {
+		if err := d.app.Store.SetSettings(stored); err != nil {
 			d.settingsErr = L("保存主题失败：") + err.Error()
 			return
 		}
@@ -106,7 +106,7 @@ func (d *desk) saveSettings(quiet bool) bool {
 	// The hide list is owned by AgentHub, not by this settings form. A host can
 	// be hidden from another tab while this page is open, so never overwrite it
 	// with a stale copy.
-	v.MQTTIgnoredAgents = d.app.store.Settings().MQTTIgnoredAgents
+	v.MQTTIgnoredAgents = d.app.Store.Settings().MQTTIgnoredAgents
 	v.LogDir = strings.TrimSpace(v.LogDir)
 	v.LogFileName = strings.TrimSpace(v.LogFileName)
 	v.TaskLogSuccessDir = strings.TrimSpace(v.TaskLogSuccessDir)
@@ -171,17 +171,17 @@ func (d *desk) saveSettings(quiet bool) bool {
 		v.TaskLogSuccessDir = expandHome(v.TaskLogSuccessDir)
 		v.TaskLogFailureDir = expandHome(v.TaskLogFailureDir)
 	}
-	if err := d.app.store.SetSettings(v); err != nil {
+	if err := d.app.Store.SetSettings(v); err != nil {
 		d.settingsErr = err.Error()
 		return false
 	}
 	if d.mqttClearPassword {
-		if err := d.app.store.Vault().Delete(mqttPasswordKey()); err != nil {
+		if err := d.app.Store.Vault().Delete(mqttPasswordKey()); err != nil {
 			d.settingsErr = L("清除 MQTT 密码失败：") + err.Error()
 			return false
 		}
 	} else if strings.TrimSpace(d.mqttPassword) != "" {
-		if err := d.app.store.Vault().Set(mqttPasswordKey(), d.mqttPassword); err != nil {
+		if err := d.app.Store.Vault().Set(mqttPasswordKey(), d.mqttPassword); err != nil {
 			d.settingsErr = L("保存 MQTT 密码失败：") + err.Error()
 			return false
 		}
@@ -211,7 +211,7 @@ func (d *desk) saveSettings(quiet bool) bool {
 		old.MQTTCommandTimeoutSec != v.MQTTCommandTimeoutSec ||
 		old.MQTTDefaultGroup != v.MQTTDefaultGroup
 	if mqttChanged {
-		d.app.agents.Restart()
+		d.app.Agents.Restart()
 	}
 	if !quiet {
 		d.toast(L("设置已保存"))

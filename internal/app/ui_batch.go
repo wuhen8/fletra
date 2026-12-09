@@ -616,7 +616,7 @@ func (d *desk) startBatchLoginOne(id string) {
 	bs.HostKeyChanged = false
 	bs.Status = "connecting"
 	go func() {
-		r := d.app.hub.Connect(context.Background(), id)
+		r := d.app.Hub.Connect(context.Background(), id)
 		d.update(func() { d.applyConnect(r) })
 	}()
 }

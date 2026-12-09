@@ -14,9 +14,9 @@ func newEnglishShotDesk(t *testing.T) *desk {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings := base.store.Settings()
+	settings := base.Store.Settings()
 	settings.Language = LanguageEnglish
-	if err := base.store.SetSettings(settings); err != nil {
+	if err := base.Store.SetSettings(settings); err != nil {
 		t.Fatal(err)
 	}
 	base.Close()
@@ -48,7 +48,7 @@ func TestUIEnglishShots(t *testing.T) {
 		RemoteDir:   "/home/deploy/releases", ArtifactPaths: []string{"dist/release.tar.gz"},
 		RunAs: ExecAsUser, CreatedAt: time.Now().Add(-48 * time.Hour), UpdatedAt: time.Now(),
 	}
-	if err := d.app.store.UpsertOrchestration(flow); err != nil {
+	if err := d.app.Store.UpsertOrchestration(flow); err != nil {
 		t.Fatal(err)
 	}
 	task := TaskConfig{
@@ -57,7 +57,7 @@ func TestUIEnglishShots(t *testing.T) {
 		CreatedAt: time.Now().Add(-24 * time.Hour), UpdatedAt: time.Now(),
 		LastRunAt: time.Now().Add(-2 * time.Hour), LastStatus: "success",
 	}
-	if err := d.app.store.UpsertTask(task); err != nil {
+	if err := d.app.Store.UpsertTask(task); err != nil {
 		t.Fatal(err)
 	}
 	d.reloadFlows()

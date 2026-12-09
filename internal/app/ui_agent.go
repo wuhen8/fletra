@@ -10,13 +10,13 @@ import (
 )
 
 func (d *desk) syncAgentStatuses() {
-	state := d.app.agents.BrokerState()
+	state := d.app.Agents.BrokerState()
 	connected := state.State == "connected"
 	for _, h := range d.hosts {
 		if !hostproto.IsAgent(h.Protocol) {
 			continue
 		}
-		snap, ok := d.app.agents.Snapshot(h.AgentID)
+		snap, ok := d.app.Agents.Snapshot(h.AgentID)
 		st := "waiting"
 		if ok {
 			if snap.Online && connected {
@@ -33,8 +33,8 @@ func (d *desk) syncAgentStatuses() {
 
 func (d *desk) agentStatsPanel(c *ui.Context, h HostSummary) {
 	t := c.Theme()
-	snap, ok := d.app.agents.Snapshot(h.AgentID)
-	broker := d.app.agents.BrokerState()
+	snap, ok := d.app.Agents.Snapshot(h.AgentID)
+	broker := d.app.Agents.BrokerState()
 	status := d.status[h.ID]
 
 	ui.Scroll(c).Grow(1).Children(func() {

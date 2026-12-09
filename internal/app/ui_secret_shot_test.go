@@ -59,7 +59,7 @@ func TestUICommandsModalShot(t *testing.T) {
 	if err := d.app.SaveSecretVariable("DEPLOY_TOKEN", "dpl_9f3c2a7b"); err != nil {
 		t.Fatal(err)
 	}
-	d.settings = d.app.store.Settings()
+	d.settings = d.app.Store.Settings()
 	d.settings.CommandBlocks = []CommandBlock{
 		{ID: "c1", Name: "查看磁盘", Command: "df -h"},
 		{ID: "c2", Name: "发布构建", Command: "curl -H \"Authorization: {{secret.DEPLOY_TOKEN}}\" https://api.example.com/deploy"},

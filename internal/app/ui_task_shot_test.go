@@ -27,7 +27,7 @@ func TestUITaskShot(t *testing.T) {
 		RemoteDir:   "/home/deploy/releases", ArtifactPaths: []string{"dist/release.tar.gz"},
 		RunAs: ExecAsUser, CreatedAt: time.Now().Add(-48 * time.Hour), UpdatedAt: time.Now(),
 	}
-	if err := d.app.store.UpsertOrchestration(flow); err != nil {
+	if err := d.app.Store.UpsertOrchestration(flow); err != nil {
 		t.Fatal(err)
 	}
 	task := TaskConfig{
@@ -42,7 +42,7 @@ func TestUITaskShot(t *testing.T) {
 			task.HostIDs = []string{h.ID}
 		}
 	}
-	if err := d.app.store.UpsertTask(task); err != nil {
+	if err := d.app.Store.UpsertTask(task); err != nil {
 		t.Fatal(err)
 	}
 	d.reloadFlows()

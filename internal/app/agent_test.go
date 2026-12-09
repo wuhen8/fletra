@@ -85,10 +85,10 @@ func TestAgentStatusCreatesAndUpdatesHost(t *testing.T) {
 		CPUModel: "Ryzen 7", CPUCores: 8, MemTotal: "16.0 GB",
 	}
 	raw, _ := json.Marshal(first)
-	if err := app.agents.ApplyStatus(id, raw); err != nil {
+	if err := app.Agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	host, err := app.store.Host(agentproto.HostID(id))
+	host, err := app.Store.Host(agentproto.HostID(id))
 	if err != nil {
 		t.Fatal("Agent host was not created")
 	}
@@ -98,20 +98,20 @@ func TestAgentStatusCreatesAndUpdatesHost(t *testing.T) {
 	if host.Group != "mqtt_agents" || host.Address != "10.0.0.12" || host.Port != 0 {
 		t.Fatalf("unexpected discovered host: %+v", host)
 	}
-	if snap, ok := app.agents.Snapshot(id); !ok || !snap.Online || snap.Status.CPUModel != "Ryzen 7" {
+	if snap, ok := app.Agents.Snapshot(id); !ok || !snap.Online || snap.Status.CPUModel != "Ryzen 7" {
 		t.Fatalf("unexpected snapshot: %+v %v", snap, ok)
 	}
 
 	second := agentproto.AgentStatusPayload{ID: id, Ts: time.Now().Unix(), Uptime: 20, CPUPercent: 2.5, MemPercent: 30, LocalIP: "10.0.0.13"}
 	raw, _ = json.Marshal(second)
-	if err := app.agents.ApplyStatus(id, raw); err != nil {
+	if err := app.Agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	host, _ = app.store.Host(agentproto.HostID(id))
+	host, _ = app.Store.Host(agentproto.HostID(id))
 	if host.Address != "10.0.0.13" {
 		t.Fatalf("address was not updated: %+v", host)
 	}
-	if snap, _ := app.agents.Snapshot(id); snap.Status.CPUModel != "Ryzen 7" || snap.Status.MemTotal != "16.0 GB" {
+	if snap, _ := app.Agents.Snapshot(id); snap.Status.CPUModel != "Ryzen 7" || snap.Status.MemTotal != "16.0 GB" {
 		t.Fatalf("static fields not merged: %+v", snap.Status)
 	}
 }
@@ -123,7 +123,7 @@ func TestAgentStatusRejectsMismatchedID(t *testing.T) {
 	}
 	defer app.Close()
 	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: "deadbeef0001"})
-	if err := app.agents.ApplyStatus("aabbcc112233", raw); err == nil {
+	if err := app.Agents.ApplyStatus("aabbcc112233", raw); err == nil {
 		t.Fatal("mismatched Agent ID was accepted")
 	}
 }
@@ -136,19 +136,19 @@ func TestAgentIgnoredStatusDoesNotCreateHost(t *testing.T) {
 	defer app.Close()
 
 	id := "aabbcc112233"
-	settings := app.store.Settings()
+	settings := app.Store.Settings()
 	settings.MQTTIgnoredAgents = []string{id}
-	if err := app.store.SetSettings(settings); err != nil {
+	if err := app.Store.SetSettings(settings); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.12"})
-	if err := app.agents.ApplyStatus(id, raw); err != nil {
+	if err := app.Agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.store.Host(agentproto.HostID(id)); err == nil {
+	if _, err := app.Store.Host(agentproto.HostID(id)); err == nil {
 		t.Fatal("ignored Agent created a host")
 	}
-	if _, ok := app.agents.Snapshot(id); ok {
+	if _, ok := app.Agents.Snapshot(id); ok {
 		t.Fatal("ignored Agent was cached")
 	}
 }
@@ -162,27 +162,27 @@ func TestAgentRestoreRecreatesHiddenHost(t *testing.T) {
 
 	id := "aabbcc112233"
 	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.12", CPUPercent: 2})
-	if err := app.agents.ApplyStatus(id, raw); err != nil {
+	if err := app.Agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	host, err := app.store.Host(agentproto.HostID(id))
+	host, err := app.Store.Host(agentproto.HostID(id))
 	if err != nil {
 		t.Fatal("host was not created")
 	}
-	if err := app.agents.IgnoreAgent(id); err != nil {
+	if err := app.Agents.IgnoreAgent(id); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.store.DeleteHost(host.ID); err != nil {
+	if err := app.Store.DeleteHost(host.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.agents.RestoreIgnoredAgents(); err != nil {
+	if err := app.Agents.RestoreIgnoredAgents(); err != nil {
 		t.Fatal(err)
 	}
-	again, err := app.store.Host(agentproto.HostID(id))
+	again, err := app.Store.Host(agentproto.HostID(id))
 	if err != nil || again.AgentID != id || again.Address != "10.0.0.12" {
 		t.Fatalf("restored host = %+v %v", again, err)
 	}
-	if settings := app.store.Settings(); len(settings.MQTTIgnoredAgents) != 0 {
+	if settings := app.Store.Settings(); len(settings.MQTTIgnoredAgents) != 0 {
 		t.Fatalf("ignore list was not cleared: %v", settings.MQTTIgnoredAgents)
 	}
 }
@@ -194,18 +194,18 @@ func TestAgentMasterKeyStableAndRegenerated(t *testing.T) {
 	}
 	defer app.Close()
 
-	pub1, err := app.agents.EnsureMasterKey()
+	pub1, err := app.Agents.EnsureMasterKey()
 	if err != nil {
 		t.Fatal(err)
 	}
-	pub2, err := app.agents.EnsureMasterKey()
+	pub2, err := app.Agents.EnsureMasterKey()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if pub1 == "" || pub1 != pub2 || len(pub1) != ed25519.PublicKeySize*2 {
 		t.Fatalf("public key = %q / %q", pub1, pub2)
 	}
-	pub3, err := app.agents.RegenerateMasterKey()
+	pub3, err := app.Agents.RegenerateMasterKey()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,28 +239,28 @@ func TestAgentHostNameAndGroupSurviveStatus(t *testing.T) {
 	defer app.Close()
 	id := "aabbcc112233"
 	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.12", CPUPercent: 1})
-	if err := app.agents.ApplyStatus(id, raw); err != nil {
+	if err := app.Agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	host, err := app.store.Host(agentproto.HostID(id))
+	host, err := app.Store.Host(agentproto.HostID(id))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := app.agents.UpdateAgentMeta(host.ID, "edge-01", "edge"); err != nil {
+	if err := app.Agents.UpdateAgentMeta(host.ID, "edge-01", "edge"); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ = json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.13", CPUPercent: 2})
-	if err := app.agents.ApplyStatus(id, raw); err != nil {
+	if err := app.Agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	host, err = app.store.Host(agentproto.HostID(id))
+	host, err = app.Store.Host(agentproto.HostID(id))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if host.Name != "edge-01" || host.Group != "edge" || host.Address != "10.0.0.13" {
 		t.Fatalf("metadata was overwritten: %+v", host)
 	}
-	groups := app.store.Groups()
+	groups := app.Store.Groups()
 	hasMQTT, hasEdge := false, false
 	for _, g := range groups {
 		if g == "mqtt_agents" {
@@ -281,7 +281,7 @@ func TestMQTTAgentSettingsPersist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings := app.store.Settings()
+	settings := app.Store.Settings()
 	settings.MQTTEnabled = true
 	settings.MQTTBrokerURL = "broker.example.com:1883"
 	settings.MQTTClientID = "fletra-test"
@@ -289,7 +289,7 @@ func TestMQTTAgentSettingsPersist(t *testing.T) {
 	settings.MQTTCommandTimeoutSec = 45
 	settings.MQTTDefaultGroup = "edge"
 	settings.MQTTIgnoredAgents = []string{"aabbcc112233"}
-	if err := app.store.SetSettings(settings); err != nil {
+	if err := app.Store.SetSettings(settings); err != nil {
 		t.Fatal(err)
 	}
 	app.Close()
@@ -299,7 +299,7 @@ func TestMQTTAgentSettingsPersist(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer app2.Close()
-	got := app2.store.Settings()
+	got := app2.Store.Settings()
 	if !got.MQTTEnabled || got.MQTTBrokerURL != "broker.example.com:1883" || got.MQTTClientID != "fletra-test" || got.MQTTUsername != "u" || got.MQTTCommandTimeoutSec != 45 || got.MQTTDefaultGroup != "edge" {
 		t.Fatalf("settings did not persist: %+v", got)
 	}
@@ -319,14 +319,14 @@ func TestSaveMQTTSettingsFromDesk(t *testing.T) {
 	if !d.saveSettings(true) {
 		t.Fatalf("saveSettings failed: %s", d.settingsErr)
 	}
-	got := d.app.store.Settings()
+	got := d.app.Store.Settings()
 	if got.MQTTBrokerURL != "tcp://broker.example.com:1883" {
 		t.Fatalf("broker URL = %q", got.MQTTBrokerURL)
 	}
 	if got.MQTTCommandTimeoutSec != 30 || got.MQTTDefaultGroup != "mqtt_agents" {
 		t.Fatalf("defaults were not applied: %+v", got)
 	}
-	if !d.app.store.Vault().Has(mqttPasswordKey()) {
+	if !d.app.Store.Vault().Has(mqttPasswordKey()) {
 		t.Fatal("MQTT password was not saved")
 	}
 	if d.mqttPassword != "" {
@@ -335,16 +335,16 @@ func TestSaveMQTTSettingsFromDesk(t *testing.T) {
 
 	// A hide list written by AgentHub must survive a settings save from a
 	// page whose MQTT form fields are otherwise unchanged.
-	settings := d.app.store.Settings()
+	settings := d.app.Store.Settings()
 	settings.MQTTIgnoredAgents = []string{"aabbcc112233"}
-	if err := d.app.store.SetSettings(settings); err != nil {
+	if err := d.app.Store.SetSettings(settings); err != nil {
 		t.Fatal(err)
 	}
 	d.settings.MQTTIgnoredAgents = nil
 	if !d.saveSettings(true) {
 		t.Fatalf("saveSettings failed: %s", d.settingsErr)
 	}
-	if got := d.app.store.Settings().MQTTIgnoredAgents; len(got) != 1 || got[0] != "aabbcc112233" {
+	if got := d.app.Store.Settings().MQTTIgnoredAgents; len(got) != 1 || got[0] != "aabbcc112233" {
 		t.Fatalf("ignore list was overwritten: %v", got)
 	}
 
@@ -352,7 +352,7 @@ func TestSaveMQTTSettingsFromDesk(t *testing.T) {
 	if !d.saveSettings(true) {
 		t.Fatalf("saveSettings failed: %s", d.settingsErr)
 	}
-	if d.app.store.Vault().Has(mqttPasswordKey()) {
+	if d.app.Store.Vault().Has(mqttPasswordKey()) {
 		t.Fatal("MQTT password was not cleared")
 	}
 }

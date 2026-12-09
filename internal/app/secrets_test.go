@@ -31,7 +31,7 @@ func TestSecretVariablesNeedPasswordAndStayHidden(t *testing.T) {
 	if got := app.SecretVariableValue("DEPLOY_TOKEN"); got != "s3cret value" {
 		t.Fatalf("value = %q", got)
 	}
-	settings := app.store.Settings()
+	settings := app.Store.Settings()
 	raw, err := json.Marshal(settings)
 	if err != nil {
 		t.Fatal(err)

@@ -11,8 +11,8 @@ import (
 
 func (d *desk) settingsAgentPanel(c *ui.Context) {
 	t := c.Theme()
-	state := d.app.agents.BrokerState()
-	pubKey, keyErr := d.app.agents.EnsureMasterKey()
+	state := d.app.Agents.BrokerState()
+	pubKey, keyErr := d.app.Agents.EnsureMasterKey()
 
 	card(c, func() {
 		settingsCardHeader(c, iconActivity, L("MQTT Agent 自动发现"), L("Agent 连上 Broker 后会自动上报状态；Fletra 订阅 sys/+/status 并自动建立主机"), nil)
@@ -34,7 +34,7 @@ func (d *desk) settingsAgentPanel(c *ui.Context) {
 		ui.Field(c, L("密码"), func() {
 			ui.Row(c).Gap(8).Children(func() {
 				pw := ui.TextInput(c, &d.mqttPassword).Height(34).
-					Placeholder(ternary(d.app.store.Vault().Has(mqttPasswordKey()), L("已保存，留空不修改"), L("可选"))).
+					Placeholder(ternary(d.app.Store.Vault().Has(mqttPasswordKey()), L("已保存，留空不修改"), L("可选"))).
 					Label(L("MQTT 密码")).Grow(1)
 				if !d.mqttShowPassword {
 					pw.Password()
@@ -42,7 +42,7 @@ func (d *desk) settingsAgentPanel(c *ui.Context) {
 				ui.Checkbox(c, &d.mqttShowPassword, L("显示"))
 			})
 		})
-		if d.app.store.Vault().Has(mqttPasswordKey()) {
+		if d.app.Store.Vault().Has(mqttPasswordKey()) {
 			ui.Checkbox(c, &d.mqttClearPassword, L("清除已保存的 MQTT 密码"))
 		}
 		ui.Field(c, L("CA 证书"), func() {
@@ -94,7 +94,7 @@ func (d *desk) settingsAgentPanel(c *ui.Context) {
 				}
 			}
 			if ui.Button(c, L("重新连接")).Clicked() {
-				d.app.agents.Restart()
+				d.app.Agents.Restart()
 				d.settingsMsg = L("MQTT 正在重新连接")
 			}
 		})
@@ -153,7 +153,7 @@ func (d *desk) settingsAgentPanel(c *ui.Context) {
 						ConfirmLabel: L("重新生成"),
 						Action: func() {
 							go func() {
-								newKey, err := d.app.agents.RegenerateMasterKey()
+								newKey, err := d.app.Agents.RegenerateMasterKey()
 								d.update(func() {
 									if err != nil {
 										d.toastErr(err.Error())
@@ -173,18 +173,18 @@ func (d *desk) settingsAgentPanel(c *ui.Context) {
 
 	card(c, func() {
 		settingsCardHeader(c, iconRefresh, L("已忽略的 Agent"), L("隐藏的 Agent 不会再自动出现在主机列表"), nil)
-		ignored := d.app.store.Settings().MQTTIgnoredAgents
+		ignored := d.app.Store.Settings().MQTTIgnoredAgents
 		ui.Text(c, fmt.Sprintf(L("当前已忽略 %d 个 Agent ID。"), len(ignored))).FontSize(11).TextColor(t.TextMuted)
 		if len(ignored) > 0 {
 			ui.Row(c).Padding(10).Gap(6).Radius(8).Background(t.Background).Children(func() {
 				ui.Text(c, strings.Join(ignored, "  ")).Font("monospace").FontSize(10).TextColor(t.TextMuted).Selectable()
 			})
 			if ui.Button(c, L("恢复所有已忽略 Agent")).Clicked() {
-				if err := d.app.agents.RestoreIgnoredAgents(); err != nil {
+				if err := d.app.Agents.RestoreIgnoredAgents(); err != nil {
 					d.toastErr(err.Error())
 					return
 				}
-				d.settings = d.app.store.Settings()
+				d.settings = d.app.Store.Settings()
 				d.reloadHosts()
 				d.toast(L("已恢复自动发现"))
 			}
@@ -201,7 +201,7 @@ func (d *desk) importAgentMasterKey() {
 		d.agentKeyMsg = L("请先粘贴 Agent 主私钥")
 		return
 	}
-	pub, err := d.app.agents.SetMasterKey(raw)
+	pub, err := d.app.Agents.SetMasterKey(raw)
 	if err != nil {
 		d.agentKeyErr = true
 		d.agentKeyMsg = err.Error()

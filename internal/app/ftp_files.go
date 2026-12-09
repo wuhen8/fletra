@@ -25,7 +25,7 @@ import (
 )
 
 func (f *Files) isFTPHost(hostID string) bool {
-	hc, err := f.app.store.Host(hostID)
+	hc, err := f.app.Store.Host(hostID)
 	return err == nil && hostproto.IsFTP(hc.Protocol)
 }
 
@@ -33,7 +33,7 @@ func (f *Files) isFTPHost(hostID string) bool {
 // this client: each browse, edit or transfer operation gets its own session,
 // which avoids sharing one control channel across background work.
 func (f *Files) openFTP(ctx context.Context, hostID string) (*ftp.ServerConn, error) {
-	hc, err := f.app.store.Host(hostID)
+	hc, err := f.app.Store.Host(hostID)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func (f *Files) openFTP(ctx context.Context, hostID string) (*ftp.ServerConn, er
 	if user == "" {
 		user = "anonymous"
 	}
-	password := f.app.store.Vault().Get(hostPasswordKey(hostID))
+	password := f.app.Store.Vault().Get(hostPasswordKey(hostID))
 	options := []ftp.DialOption{ftp.DialWithContext(ctx), ftp.DialWithTimeout(20 * time.Second)}
 	if hc.FTPS {
 		options = append(options, ftp.DialWithExplicitTLS(&tls.Config{

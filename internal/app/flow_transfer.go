@@ -458,7 +458,7 @@ func (d *desk) exportFlowByID(id string) {
 		if strings.TrimSpace(out) == "" {
 			return
 		}
-		if err := ExportFlowPackage(d.app.dir, o, out); err != nil {
+		if err := ExportFlowPackage(d.app.Dir, o, out); err != nil {
 			d.update(func() { d.toastErr(L("导出编排包失败：") + err.Error()) })
 			return
 		}
@@ -483,12 +483,12 @@ func (d *desk) importFlowPackage() {
 			return
 		}
 		d.update(func() {
-			flow, err := ImportFlowPackage(d.app.dir, paths[0])
+			flow, err := ImportFlowPackage(d.app.Dir, paths[0])
 			if err != nil {
 				d.toastErr(L("导入编排包失败：") + err.Error())
 				return
 			}
-			if err := d.app.store.UpsertOrchestration(flow); err != nil {
+			if err := d.app.Store.UpsertOrchestration(flow); err != nil {
 				d.toastErr(L("保存导入的编排包失败：") + err.Error())
 				return
 			}

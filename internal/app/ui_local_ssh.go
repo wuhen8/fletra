@@ -254,11 +254,11 @@ func (d *desk) localBoundHost(ls *localSession) (HostSummary, bool) {
 }
 
 func (d *desk) isTempHost(id string) bool {
-	return d.app != nil && d.app.store != nil && d.app.store.IsTempHost(id)
+	return d.app != nil && d.app.Store != nil && d.app.Store.IsTempHost(id)
 }
 
 func (d *desk) tempTargetWaiting(h HostSummary) bool {
-	return d.isTempHost(h.ID) && d.app.store.TempControl(h.ID) == ""
+	return d.isTempHost(h.ID) && d.app.Store.TempControl(h.ID) == ""
 }
 
 // applyLocalSSHCommand turns a typed ssh command into an in-memory target
@@ -284,7 +284,7 @@ func (d *desk) applyLocalSSHCommand(ls *localSession, line string) {
 		return
 	}
 	d.clearLocalTarget(ls)
-	d.app.store.SetTempHost(h, "")
+	d.app.Store.SetTempHost(h, "")
 	ls.HostID = id
 	ls.InputLine = ""
 	ls.Title = L("本地 SSH") + " · " + target.display()
@@ -312,7 +312,7 @@ func (d *desk) watchLocalControl(ls *localSession, hostID string) {
 			if ls.HostID != hostID {
 				return
 			}
-			d.app.store.SetTempControl(hostID, socket)
+			d.app.Store.SetTempControl(hostID, socket)
 			d.filesLoaded = false
 			if d.sidePanel == sidePanelFiles {
 				d.loadFiles(hostID, d.filesDir)
@@ -388,10 +388,10 @@ func (d *desk) clearLocalTarget(ls *localSession) {
 	if !d.isTempHost(id) {
 		return
 	}
-	if d.app != nil && d.app.hub != nil {
-		d.app.hub.ForceDisconnect(id)
+	if d.app != nil && d.app.Hub != nil {
+		d.app.Hub.ForceDisconnect(id)
 	}
-	d.app.store.RemoveTempHost(id)
+	d.app.Store.RemoveTempHost(id)
 	delete(d.hostStats, id)
 	delete(d.status, id)
 	delete(d.connInfo, id)

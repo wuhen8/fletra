@@ -158,7 +158,7 @@ func TestSSHHostDoubleClickOpensSecondShell(t *testing.T) {
 	})
 	primary := d.terms[h.ID].shell
 	primaryKey := d.terms[h.ID].connKey
-	before := d.app.hub.StatusKey(h.ID, primaryKey)
+	before := d.app.Hub.StatusKey(h.ID, primaryKey)
 
 	d.openHostDoubleClick(h)
 	extraID := "host:" + h.ID + "#2"
@@ -175,7 +175,7 @@ func TestSSHHostDoubleClickOpensSecondShell(t *testing.T) {
 	if extraKey == primaryKey {
 		t.Fatal("second session reused the first SSH connection key")
 	}
-	if st := d.app.hub.StatusKey(h.ID, extraKey); !st.Connected {
+	if st := d.app.Hub.StatusKey(h.ID, extraKey); !st.Connected {
 		t.Fatal("second session did not establish its own SSH connection")
 	}
 
@@ -187,10 +187,10 @@ func TestSSHHostDoubleClickOpensSecondShell(t *testing.T) {
 	if d.status[h.ID] != "connected" {
 		t.Fatalf("status after closing extra = %q", d.status[h.ID])
 	}
-	if st := d.app.hub.StatusKey(h.ID, primaryKey); !st.Connected || !st.Since.Equal(before.Since) {
+	if st := d.app.Hub.StatusKey(h.ID, primaryKey); !st.Connected || !st.Since.Equal(before.Since) {
 		t.Fatalf("closing extra changed the primary connection: before=%v after=%v", before, st)
 	}
-	if st := d.app.hub.StatusKey(h.ID, extraKey); st.Connected {
+	if st := d.app.Hub.StatusKey(h.ID, extraKey); st.Connected {
 		t.Fatal("closing extra left its own SSH connection open")
 	}
 
@@ -315,22 +315,22 @@ func TestHostSessionsUseIndependentSFTPConnections(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := d.app.hub.SFTPKey(ctx, h.ID, primaryKey); err != nil {
+	if _, err := d.app.Hub.SFTPKey(ctx, h.ID, primaryKey); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.app.hub.SFTPKey(ctx, h.ID, extraKey); err != nil {
+	if _, err := d.app.Hub.SFTPKey(ctx, h.ID, extraKey); err != nil {
 		t.Fatal(err)
 	}
-	if !d.app.hub.StatusKey(h.ID, primaryKey).Connected || !d.app.hub.StatusKey(h.ID, extraKey).Connected {
+	if !d.app.Hub.StatusKey(h.ID, primaryKey).Connected || !d.app.Hub.StatusKey(h.ID, extraKey).Connected {
 		t.Fatal("sessions did not each get an SFTP connection")
 	}
 
 	d.closeTabsNow([]workTab{d.tabs[1]})
 	waitFor(t, func() bool { return d.terms[extraID] == nil })
-	if d.app.hub.StatusKey(h.ID, extraKey).Connected {
+	if d.app.Hub.StatusKey(h.ID, extraKey).Connected {
 		t.Fatal("closing the second session left its SFTP connection open")
 	}
-	if !d.app.hub.StatusKey(h.ID, primaryKey).Connected {
+	if !d.app.Hub.StatusKey(h.ID, primaryKey).Connected {
 		t.Fatal("closing the second session disconnected the first session's SFTP")
 	}
 }

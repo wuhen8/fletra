@@ -1,4 +1,4 @@
-package app
+package core
 
 import (
 	"errors"
@@ -6,6 +6,7 @@ import (
 	"github.com/wuhen8/fletra/internal/serialport"
 	"io"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,7 +26,7 @@ type SerialShell struct {
 	SID         string
 	HostIDValue string
 	device      string
-	port        serialport.Port
+	Port        serialport.Port
 	hub         *Hub
 
 	buf     terminalBuffer
@@ -93,12 +94,12 @@ func (h *Hub) openSerialShell(host HostConfig, cols, rows int) (ShellInfo, error
 		return ShellInfo{}, fmt.Errorf(L("打开串口 %s 失败：%w"), device, err)
 	}
 	dtr, rts := port.ControlState()
-	id := "se_" + itoa(int(h.shellSeq.Add(1)))
+	id := "se_" + strconv.Itoa(int(h.shellSeq.Add(1)))
 	s := &SerialShell{
 		SID:         id,
 		HostIDValue: host.ID,
 		device:      device,
-		port:        port,
+		Port:        port,
 		hub:         h,
 		dtr:         dtr,
 		rts:         rts,
@@ -120,7 +121,7 @@ func (s *SerialShell) Write(data []byte) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	for len(data) > 0 {
-		n, err := s.port.Write(data)
+		n, err := s.Port.Write(data)
 		if n > 0 {
 			data = data[n:]
 		}
@@ -163,7 +164,7 @@ func (s *SerialShell) setControlLine(line serialport.ControlLine, asserted bool)
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	if err := s.port.SetControlLine(line, asserted); err != nil {
+	if err := s.Port.SetControlLine(line, asserted); err != nil {
 		return err
 	}
 	s.stateMu.Lock()
@@ -189,7 +190,7 @@ func (s *SerialShell) SendBreak(duration time.Duration) error {
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	return s.port.SendBreak(duration)
+	return s.Port.SendBreak(duration)
 }
 
 func (s *SerialShell) readLoop() {
@@ -198,7 +199,7 @@ func (s *SerialShell) readLoop() {
 		if s.Closed() {
 			return
 		}
-		n, err := s.port.Read(buf)
+		n, err := s.Port.Read(buf)
 		if n > 0 {
 			s.buf.emit(s.SID, buf[:n])
 		}
@@ -221,7 +222,7 @@ func (s *SerialShell) readLoop() {
 
 func (s *SerialShell) finish(reason string) {
 	s.closeOnce.Do(func() {
-		_ = s.port.Close()
+		_ = s.Port.Close()
 		if s.releasePort != nil {
 			s.releasePort()
 		}

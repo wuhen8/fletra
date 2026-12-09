@@ -96,9 +96,9 @@ func TestEnglishUIHasNoChineseText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings := base.store.Settings()
+	settings := base.Store.Settings()
 	settings.Language = LanguageEnglish
-	if err := base.store.SetSettings(settings); err != nil {
+	if err := base.Store.SetSettings(settings); err != nil {
 		t.Fatal(err)
 	}
 	base.Close()

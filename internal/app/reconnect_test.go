@@ -62,12 +62,12 @@ func TestForceDisconnectDoesNotWaitForSlowHandshake(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = d.app.hub.Connect(context.Background(), h.ID)
+		_ = d.app.Hub.Connect(context.Background(), h.ID)
 	}()
 	srv.waitAccepted(t)
 
 	start := time.Now()
-	d.app.hub.ForceDisconnect(h.ID)
+	d.app.Hub.ForceDisconnect(h.ID)
 	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
 		t.Fatalf("force disconnect blocked for %s", elapsed)
 	}

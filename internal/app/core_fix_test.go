@@ -75,27 +75,21 @@ func TestConnectionRedialRebuildsKeepAlive(t *testing.T) {
 	defer app.Close()
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "redial", Address: "127.0.0.1", Port: srv.port()})
-	conn, err := app.hub.Ensure(context.Background(), host.ID)
+	conn, err := app.Hub.Ensure(context.Background(), host.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn.mu.Lock()
-	first := conn.kaStop
-	conn.mu.Unlock()
-	conn.close()
-	conn.mu.Lock()
-	if conn.kaStop != nil {
+	first := conn.KeepAliveChannel()
+	conn.Close()
+	if conn.KeepAliveChannel() != nil {
 		t.Fatal("keepalive channel was not cleared by close")
 	}
-	conn.mu.Unlock()
 
-	conn, err = app.hub.Ensure(context.Background(), host.ID)
+	conn, err = app.Hub.Ensure(context.Background(), host.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn.mu.Lock()
-	second := conn.kaStop
-	conn.mu.Unlock()
+	second := conn.KeepAliveChannel()
 	if second == nil {
 		t.Fatal("redial did not create a keepalive channel")
 	}

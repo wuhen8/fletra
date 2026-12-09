@@ -90,7 +90,7 @@ func TestGlobalShortcuts(t *testing.T) {
 	if d.settingsErr != "" {
 		t.Fatalf("Cmd+S settings error: %s", d.settingsErr)
 	}
-	if got := d.app.store.Settings().LogFileName; got != "shortcut.log" {
+	if got := d.app.Store.Settings().LogFileName; got != "shortcut.log" {
 		t.Fatalf("Cmd+S saved log file name = %q", got)
 	}
 }
@@ -397,10 +397,10 @@ func TestSFTPPanelCollapseKeepsConnectionUntilTabCloses(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	connKey := sessionConnKey(h.ID, h.ID)
-	if _, err := d.app.hub.SFTPKey(ctx, h.ID, connKey); err != nil {
+	if _, err := d.app.Hub.SFTPKey(ctx, h.ID, connKey); err != nil {
 		t.Fatal(err)
 	}
-	before := d.app.hub.StatusKey(h.ID, connKey)
+	before := d.app.Hub.StatusKey(h.ID, connKey)
 	if !before.Connected {
 		t.Fatal("SFTP connection was not established")
 	}
@@ -418,7 +418,7 @@ func TestSFTPPanelCollapseKeepsConnectionUntilTabCloses(t *testing.T) {
 
 	d.sidePanel = ""
 	d.sidePanel = sidePanelFiles
-	after := d.app.hub.StatusKey(h.ID, connKey)
+	after := d.app.Hub.StatusKey(h.ID, connKey)
 	if !after.Connected || !after.Since.Equal(before.Since) {
 		t.Fatalf("SFTP reconnect after collapse: before=%v after=%v", before, after)
 	}
@@ -429,10 +429,10 @@ func TestSFTPPanelCollapseKeepsConnectionUntilTabCloses(t *testing.T) {
 	tab := workTab{ID: "host:" + h.ID, Kind: "host", HostID: h.ID}
 	d.closeTabsNow([]workTab{tab})
 	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) && d.app.hub.StatusKey(h.ID, connKey).Connected {
+	for time.Now().Before(deadline) && d.app.Hub.StatusKey(h.ID, connKey).Connected {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if st := d.app.hub.StatusKey(h.ID, connKey); st.Connected {
+	if st := d.app.Hub.StatusKey(h.ID, connKey); st.Connected {
 		t.Fatal("closing the terminal tab did not disconnect the host")
 	}
 	if _, ok := d.filePanels[h.ID]; ok {

@@ -1,4 +1,4 @@
-package app
+package core
 
 import (
 	"context"
@@ -19,35 +19,35 @@ const (
 	ExecAsRoot = "root"
 )
 
-// execTarget is where a command runs. The login user owns the SSH
+// ExecTarget is where a command runs. The login user owns the SSH
 // connection. When root execution is requested and the login user is not
 // root, the target wraps every command in `su - root` and feeds the saved
 // root execution password on stdin. When the login user is root, root
 // execution simply reuses that connection; no root password is involved.
-type execTarget struct {
-	client       *ssh.Client
-	loginUser    string
-	elevated     bool
-	rootPassword string
+type ExecTarget struct {
+	Client       *ssh.Client
+	LoginUser    string
+	Elevated     bool
+	RootPassword string
 }
 
-func (t *execTarget) prepare(command string) (string, []byte) {
-	if !t.elevated {
+func (t *ExecTarget) Prepare(command string) (string, []byte) {
+	if !t.Elevated {
 		return command, nil
 	}
-	return "su - root -c " + shellQuote(command), []byte(t.rootPassword + "\n")
+	return "su - root -c " + ShellQuote(command), []byte(t.RootPassword + "\n")
 }
 
-func (t *execTarget) run(ctx context.Context, command string, onChunk func(kind string, data []byte), start time.Time, onStarted func()) (int, error) {
-	wrapped, stdin := t.prepare(command)
-	return sshexec.RunStarted(ctx, t.client, wrapped, stdin, onChunk, start, onStarted)
+func (t *ExecTarget) Run(ctx context.Context, command string, onChunk func(kind string, data []byte), start time.Time, onStarted func()) (int, error) {
+	wrapped, stdin := t.Prepare(command)
+	return sshexec.RunStarted(ctx, t.Client, wrapped, stdin, onChunk, start, onStarted)
 }
 
 // runQuiet runs a short helper command and reports a non-zero status as an
 // error. Its output is discarded: su's password prompt must not enter the
 // task log.
-func (t *execTarget) runQuiet(ctx context.Context, command string) error {
-	code, err := t.run(ctx, command, func(string, []byte) {}, time.Now(), nil)
+func (t *ExecTarget) RunQuiet(ctx context.Context, command string) error {
+	code, err := t.Run(ctx, command, func(string, []byte) {}, time.Now(), nil)
 	if err != nil {
 		return err
 	}
@@ -61,47 +61,47 @@ func (t *execTarget) runQuiet(ctx context.Context, command string) error {
 // ordinary-user SFTP connection can collect results and clean the work
 // directory. It must only ever be called with the work directory; callers
 // copy remote results into it rather than touching paths outside.
-func (t *execTarget) chownWork(ctx context.Context, user, path string) error {
-	if !t.elevated || user == "" || path == "" {
+func (t *ExecTarget) ChownWork(ctx context.Context, user, path string) error {
+	if !t.Elevated || user == "" || path == "" {
 		return nil
 	}
-	return t.runQuiet(ctx, "chown -R "+shellQuote(user)+" "+shellQuote(path))
+	return t.RunQuiet(ctx, "chown -R "+ShellQuote(user)+" "+ShellQuote(path))
 }
 
 // ExecClient returns the target a command should run on. The host's login
 // username decides the root model: a root login runs root commands directly,
 // while a non-root login elevates through su with the saved root password.
-func (a *App) ExecClient(ctx context.Context, hostID, as string) (*execTarget, func(), error) {
+func (a *App) ExecClient(ctx context.Context, hostID, as string) (*ExecTarget, func(), error) {
 	return a.execClient(ctx, hostID, as, false)
 }
 
 // ExecClientOnce opens a fresh connection for the whole operation and closes
 // it afterwards. Orchestration uses this so a 1000-host run does not leave
 // 1000 idle connections in the pool.
-func (a *App) ExecClientOnce(ctx context.Context, hostID, as string) (*execTarget, func(), error) {
+func (a *App) ExecClientOnce(ctx context.Context, hostID, as string) (*ExecTarget, func(), error) {
 	return a.execClient(ctx, hostID, as, true)
 }
 
-func (a *App) execClient(ctx context.Context, hostID, as string, once bool) (*execTarget, func(), error) {
+func (a *App) execClient(ctx context.Context, hostID, as string, once bool) (*ExecTarget, func(), error) {
 	if as == "" {
 		as = ExecAsUser
 	}
 	if as != ExecAsUser && as != ExecAsRoot {
 		return nil, nil, errors.New(L("未知的执行身份"))
 	}
-	host, err := a.store.Host(hostID)
+	host, err := a.Store.Host(hostID)
 	if err != nil {
 		return nil, nil, err
 	}
 	if !hostproto.IsSSH(host.Protocol) {
 		return nil, nil, errors.New(L("该主机不是 SSH 协议"))
 	}
-	login := auth.Resolve(a.store, host).Username
+	login := auth.Resolve(a.Store, host).Username
 	if login == "" {
 		login = host.Username
 	}
 	if as == ExecAsRoot && login != "root" {
-		password := a.store.Vault().Get(hostRootPasswordKey(host.ID))
+		password := a.Store.Vault().Get(hostRootPasswordKey(host.ID))
 		if password == "" {
 			return nil, nil, errors.New(L("这台主机未配置 root 执行密码。登录用户不是 root，root 执行需要 su 提权；请先在主机编辑页填写 root 执行密码。"))
 		}
@@ -112,8 +112,8 @@ func (a *App) execClient(ctx context.Context, hostID, as string, once bool) (*ex
 		if err != nil {
 			return nil, nil, err
 		}
-		target.elevated = true
-		target.rootPassword = password
+		target.Elevated = true
+		target.RootPassword = password
 		return target, cleanup, nil
 	}
 
@@ -122,26 +122,26 @@ func (a *App) execClient(ctx context.Context, hostID, as string, once bool) (*ex
 		return nil, nil, err
 	}
 	if as == ExecAsRoot {
-		target.loginUser = "root"
+		target.LoginUser = "root"
 	}
 	return target, cleanup, nil
 }
 
-func (a *App) loginTarget(ctx context.Context, hostID string, once bool) (*execTarget, func(), error) {
+func (a *App) loginTarget(ctx context.Context, hostID string, once bool) (*ExecTarget, func(), error) {
 	if once {
-		client, cleanup, err := a.hub.ClientAs(ctx, hostID, nil)
+		client, cleanup, err := a.Hub.ClientAs(ctx, hostID, nil)
 		if err != nil {
 			return nil, nil, err
 		}
-		host, err := a.store.Host(hostID)
+		host, err := a.Store.Host(hostID)
 		if err != nil {
 			cleanup()
 			return nil, nil, err
 		}
-		user := auth.Resolve(a.store, host).Username
-		return &execTarget{client: client, loginUser: user}, cleanup, nil
+		user := auth.Resolve(a.Store, host).Username
+		return &ExecTarget{Client: client, LoginUser: user}, cleanup, nil
 	}
-	conn, err := a.hub.Ensure(ctx, hostID)
+	conn, err := a.Hub.Ensure(ctx, hostID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -151,12 +151,12 @@ func (a *App) loginTarget(ctx context.Context, hostID string, once bool) (*execT
 	if client == nil {
 		return nil, nil, errors.New(L("未连接"))
 	}
-	host, err := a.store.Host(hostID)
+	host, err := a.Store.Host(hostID)
 	if err != nil {
 		return nil, nil, err
 	}
-	user := auth.Resolve(a.store, host).Username
-	return &execTarget{client: client, loginUser: user}, func() {}, nil
+	user := auth.Resolve(a.Store, host).Username
+	return &ExecTarget{Client: client, LoginUser: user}, func() {}, nil
 }
 
 func execLogUsername(h HostSummary, as string) string {

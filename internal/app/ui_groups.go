@@ -45,7 +45,7 @@ func (d *desk) promptNewGroup(after func(string)) {
 				d.toastErr(L("「未分组」是默认分组，不能作为新分组名称"))
 				return
 			}
-			if err := d.app.store.AddGroup(name); err != nil {
+			if err := d.app.Store.AddGroup(name); err != nil {
 				d.toastErr(err.Error())
 				return
 			}
@@ -84,7 +84,7 @@ func (d *desk) promptRenameGroup(oldName string) {
 			if name == oldName {
 				return
 			}
-			if err := d.app.store.RenameGroup(oldName, name); err != nil {
+			if err := d.app.Store.RenameGroup(oldName, name); err != nil {
 				d.toastErr(err.Error())
 				return
 			}
@@ -95,7 +95,7 @@ func (d *desk) promptRenameGroup(oldName string) {
 				delete(d.expandedGroups, oldName)
 				d.expandedGroups[name] = true
 			}
-			d.settings = d.app.store.Settings()
+			d.settings = d.app.Store.Settings()
 			d.reloadHosts()
 			d.toast(fmt.Sprintf(L("已将分组「%s」重命名为「%s」"), oldName, name))
 		},
@@ -115,7 +115,7 @@ func (d *desk) removeGroupNow(name string) {
 		d.toastErr(L("「未分组」是默认分组，不能删除"))
 		return
 	}
-	if err := d.app.store.RemoveGroup(name); err != nil {
+	if err := d.app.Store.RemoveGroup(name); err != nil {
 		d.toastErr(err.Error())
 		return
 	}
@@ -124,6 +124,6 @@ func (d *desk) removeGroupNow(name string) {
 	}
 	delete(d.expandedGroups, name)
 	d.reloadHosts()
-	d.settings = d.app.store.Settings()
+	d.settings = d.app.Store.Settings()
 	d.toast(fmt.Sprintf(L("已删除分组「%s」，组内主机已移到未分组"), name))
 }

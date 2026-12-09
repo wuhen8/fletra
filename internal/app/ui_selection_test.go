@@ -131,7 +131,7 @@ func TestGroupCheckboxSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := d.app.store.AddGroup("开发"); err != nil {
+	if err := d.app.Store.AddGroup("开发"); err != nil {
 		t.Fatal(err)
 	}
 	d.reloadHosts()

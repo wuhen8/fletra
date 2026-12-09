@@ -1,10 +1,11 @@
-package app
+package core
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"net"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -75,7 +76,7 @@ func (h *Hub) openTelnetShell(ctx context.Context, host HostConfig, cols, rows i
 	if err != nil {
 		return ShellInfo{}, fmt.Errorf(L("连接 Telnet %s 失败：%w"), hostAddress(host), err)
 	}
-	id := "tn_" + itoa(int(h.shellSeq.Add(1)))
+	id := "tn_" + strconv.Itoa(int(h.shellSeq.Add(1)))
 	s := &TelnetShell{
 		SID:         id,
 		HostIDValue: host.ID,

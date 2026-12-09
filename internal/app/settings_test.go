@@ -27,7 +27,7 @@ func TestSettingsRequireLogDirectory(t *testing.T) {
 	if !d.saveSettings(true) {
 		t.Fatalf("valid settings rejected: %s", d.settingsErr)
 	}
-	got := d.app.store.Settings()
+	got := d.app.Store.Settings()
 	if !got.LogEnabled || got.LogDir != logDir || got.LogFileName != "fletra-${date}.log" {
 		t.Fatalf("persisted settings = %+v", got)
 	}
@@ -86,7 +86,7 @@ func TestSSHSyncRetargetsExistingHosts(t *testing.T) {
 	if err != nil || res.Updated != 2 || res.Skipped != 0 {
 		t.Fatalf("retarget sync = %+v err=%v", res, err)
 	}
-	for _, h := range d.app.store.Hosts() {
+	for _, h := range d.app.Store.Hosts() {
 		if h.Source == "ssh-config" && h.Group != "" {
 			t.Fatalf("host did not move to ungrouped: %+v", h)
 		}
@@ -105,7 +105,7 @@ func TestRemoveGroupMovesHostsToUngrouped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := d.app.store.RemoveGroup("生产"); err != nil {
+	if err := d.app.Store.RemoveGroup("生产"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := (&Hosts{app: d.app}).Get(host.ID)
@@ -115,7 +115,7 @@ func TestRemoveGroupMovesHostsToUngrouped(t *testing.T) {
 	if got.Group != "" {
 		t.Fatalf("host group = %q, want ungrouped", got.Group)
 	}
-	if err := d.app.store.AddGroup("未分组"); err == nil {
+	if err := d.app.Store.AddGroup("未分组"); err == nil {
 		t.Fatal("virtual ungrouped group should not be creatable")
 	}
 }
@@ -144,7 +144,7 @@ func TestSettingsRequireTaskLogDirectories(t *testing.T) {
 	if !d.saveSettings(true) {
 		t.Fatalf("valid task log settings rejected: %s", d.settingsErr)
 	}
-	got := d.app.store.Settings()
+	got := d.app.Store.Settings()
 	if !got.TaskLogEnabled || got.TaskLogSuccessDir != successDir || got.TaskLogFailureDir != failureDir {
 		t.Fatalf("persisted task log settings = %+v", got)
 	}

@@ -16,7 +16,7 @@ func (d *desk) runLoginBlock(hostID string, ts *termState, sh termWriter) {
 		return
 	}
 	var block *CommandBlock
-	blocks := d.app.store.Settings().CommandBlocks
+	blocks := d.app.Store.Settings().CommandBlocks
 	for i := range blocks {
 		if blocks[i].ID == h.LoginBlockID {
 			block = &blocks[i]

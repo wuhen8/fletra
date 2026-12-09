@@ -163,7 +163,7 @@ func TestNativeTerminalConnectsSSH(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.app.hub.SetHostKeyPrompt(autoHostKeyPrompt)
+	d.app.Hub.SetHostKeyPrompt(autoHostKeyPrompt)
 	d.openTerminal(host.ID)
 	deadline := time.Now().Add(5 * time.Second)
 	session := d.sessionForHost(host.ID)

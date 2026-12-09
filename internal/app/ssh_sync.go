@@ -45,7 +45,7 @@ func (h *Hosts) SyncSSHConfig(path, group string) (SSHConfigSyncResult, error) {
 	}
 	group = normalizeGroupName(group)
 	if group != "" {
-		if err := h.app.store.AddGroup(group); err != nil {
+		if err := h.app.Store.AddGroup(group); err != nil {
 			return SSHConfigSyncResult{}, err
 		}
 	}
@@ -55,7 +55,7 @@ func (h *Hosts) SyncSSHConfig(path, group string) (SSHConfigSyncResult, error) {
 	}
 	result := SSHConfigSyncResult{Path: path, Group: group, Warnings: append([]string{}, imported.Warnings...)}
 	known := map[string]HostConfig{}
-	for _, hc := range h.app.store.Hosts() {
+	for _, hc := range h.app.Store.Hosts() {
 		known[hc.Name] = hc
 	}
 	for _, item := range imported.Hosts {

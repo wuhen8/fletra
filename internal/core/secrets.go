@@ -1,4 +1,4 @@
-package app
+package core
 
 import (
 	"crypto/rand"
@@ -85,7 +85,7 @@ func verifySecretPassword(settings Settings, password string) bool {
 // SetSecretProtectionPassword sets or changes the local password required to
 // reveal a secret. Changing an existing password requires the old one.
 func (a *App) SetSecretProtectionPassword(oldPassword, newPassword string) error {
-	settings := a.store.Settings()
+	settings := a.Store.Settings()
 	if strings.TrimSpace(newPassword) == "" {
 		return errors.New(L("保护密码不能为空"))
 	}
@@ -101,16 +101,16 @@ func (a *App) SetSecretProtectionPassword(oldPassword, newPassword string) error
 	}
 	settings.SecretProtectSalt = salt
 	settings.SecretProtectHash = hash
-	return a.store.SetSettings(settings)
+	return a.Store.SetSettings(settings)
 }
 
 func (a *App) SecretProtectionEnabled() bool {
-	s := a.store.Settings()
+	s := a.Store.Settings()
 	return s.SecretProtectSalt != "" && s.SecretProtectHash != ""
 }
 
 func (a *App) VerifySecretProtection(password string) bool {
-	return verifySecretPassword(a.store.Settings(), password)
+	return verifySecretPassword(a.Store.Settings(), password)
 }
 
 // SaveSecretVariable creates or overwrites one encrypted value. The plaintext
@@ -130,10 +130,10 @@ func (a *App) SaveSecretVariable(name, value string) error {
 	if !a.SecretProtectionEnabled() {
 		return errors.New(L("请先设置保护密码"))
 	}
-	if err := a.store.Vault().Set(secretVaultKey(name), value); err != nil {
+	if err := a.Store.Vault().Set(secretVaultKey(name), value); err != nil {
 		return err
 	}
-	settings := a.store.Settings()
+	settings := a.Store.Settings()
 	found := false
 	for i := range settings.SecretVariables {
 		if settings.SecretVariables[i].Name == name {
@@ -146,8 +146,8 @@ func (a *App) SaveSecretVariable(name, value string) error {
 		settings.SecretVariables = append(settings.SecretVariables, SecretVariable{Name: name, UpdatedAt: time.Now()})
 	}
 	sort.Slice(settings.SecretVariables, func(i, j int) bool { return settings.SecretVariables[i].Name < settings.SecretVariables[j].Name })
-	if err := a.store.SetSettings(settings); err != nil {
-		_ = a.store.Vault().Delete(secretVaultKey(name))
+	if err := a.Store.SetSettings(settings); err != nil {
+		_ = a.Store.Vault().Delete(secretVaultKey(name))
 		return err
 	}
 	return nil
@@ -155,7 +155,7 @@ func (a *App) SaveSecretVariable(name, value string) error {
 
 func (a *App) DeleteSecretVariable(name string) error {
 	name = normalizeSecretName(name)
-	settings := a.store.Settings()
+	settings := a.Store.Settings()
 	kept := settings.SecretVariables[:0]
 	for _, item := range settings.SecretVariables {
 		if item.Name != name {
@@ -163,21 +163,21 @@ func (a *App) DeleteSecretVariable(name string) error {
 		}
 	}
 	settings.SecretVariables = kept
-	if err := a.store.SetSettings(settings); err != nil {
+	if err := a.Store.SetSettings(settings); err != nil {
 		return err
 	}
-	return a.store.Vault().Delete(secretVaultKey(name))
+	return a.Store.Vault().Delete(secretVaultKey(name))
 }
 
 func (a *App) SecretVariableValue(name string) string {
-	return a.store.Vault().Get(secretVaultKey(normalizeSecretName(name)))
+	return a.Store.Vault().Get(secretVaultKey(normalizeSecretName(name)))
 }
 
 func (a *App) SecretVariableNames() []string {
-	settings := a.store.Settings()
+	settings := a.Store.Settings()
 	out := make([]string, 0, len(settings.SecretVariables))
 	for _, item := range settings.SecretVariables {
-		if a.store.Vault().Has(secretVaultKey(item.Name)) {
+		if a.Store.Vault().Has(secretVaultKey(item.Name)) {
 			out = append(out, item.Name)
 		}
 	}
@@ -243,7 +243,7 @@ func flowSecretFileContent(env map[string]string) string {
 		b.WriteString("export ")
 		b.WriteString(name)
 		b.WriteString("=")
-		b.WriteString(shellQuote(env[name]))
+		b.WriteString(ShellQuote(env[name]))
 		b.WriteString("\n")
 	}
 	return b.String()

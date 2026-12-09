@@ -69,7 +69,7 @@ func TestHostDragSingleAndSelectionToGroup(t *testing.T) {
 	a := saveHost(t, d.app, HostInput{Name: "prod-web-a", Address: "10.0.0.11", Port: 22, Group: "web"})
 	b := saveHost(t, d.app, HostInput{Name: "prod-web-b", Address: "10.0.0.12", Port: 22, Group: "web"})
 	c := saveHost(t, d.app, HostInput{Name: "prod-db-a", Address: "10.0.0.21", Port: 22, Group: "db"})
-	if err := d.app.store.AddGroup("empty"); err != nil {
+	if err := d.app.Store.AddGroup("empty"); err != nil {
 		t.Fatal(err)
 	}
 	d.reloadHosts()

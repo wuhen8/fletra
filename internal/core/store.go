@@ -1,4 +1,4 @@
-package app
+package core
 
 import (
 	"os"
@@ -20,7 +20,7 @@ func OpenStore(dir string) (*Store, error) {
 		return nil, err
 	}
 	settings := s.Settings()
-	if normalizeTerminalSettings(&settings) {
+	if NormalizeTerminalSettings(&settings) {
 		_ = s.SetSettings(settings)
 	}
 	flows := s.Orchestrations()

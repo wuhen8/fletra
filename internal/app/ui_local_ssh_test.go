@@ -67,8 +67,8 @@ func TestLocalSSHCreatesTemporaryTarget(t *testing.T) {
 	if !ok || h.Address != "db.example.com" || h.Port != 2222 || h.Username != "deploy" {
 		t.Fatalf("summary = %+v ok=%v", h, ok)
 	}
-	if len(d.hosts) != 0 || len(d.app.store.Hosts()) != 0 {
-		t.Fatalf("temporary target polluted host list: d=%d store=%d", len(d.hosts), len(d.app.store.Hosts()))
+	if len(d.hosts) != 0 || len(d.app.Store.Hosts()) != 0 {
+		t.Fatalf("temporary target polluted host list: d=%d store=%d", len(d.hosts), len(d.app.Store.Hosts()))
 	}
 	if d.sidePanel != sidePanelFiles {
 		t.Fatalf("side panel = %q, want files", d.sidePanel)
@@ -149,7 +149,7 @@ func TestLocalSSHControlSocketReusesSSH(t *testing.T) {
 	if !d.tempTargetWaiting(h) {
 		t.Fatal("expected the panel to wait for ssh")
 	}
-	d.app.store.SetTempControl(ls.HostID, "/tmp/ssh-control.sock")
+	d.app.Store.SetTempControl(ls.HostID, "/tmp/ssh-control.sock")
 	if d.tempTargetWaiting(h) {
 		t.Fatal("control socket did not satisfy the temporary target")
 	}
@@ -335,9 +335,9 @@ func TestTempHostPasswordClearedOnClose(t *testing.T) {
 	ls.Term.shell = &fakeTermWriter{}
 	d.applyLocalSSHCommand(ls, "ssh root@10.0.0.5")
 	id := ls.HostID
-	d.app.store.SetTempPassword(id, "secret")
+	d.app.Store.SetTempPassword(id, "secret")
 	d.closeLocalSession(ls.ID)
-	if d.app.store.TempPassword(id) != "" {
+	if d.app.Store.TempPassword(id) != "" {
 		t.Fatal("temporary password survived close")
 	}
 }

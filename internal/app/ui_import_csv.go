@@ -318,7 +318,7 @@ func (d *desk) importCSVHosts() {
 			continue
 		}
 		if h.Group != "" {
-			_ = d.app.store.AddGroup(h.Group)
+			_ = d.app.Store.AddGroup(h.Group)
 		}
 		if h.Username != "root" && h.RootPassword == "" {
 			noRoot++
@@ -359,7 +359,7 @@ func (d *desk) saveCSVTemplate() {
 		}
 	}
 	if dir == "" {
-		dir = d.app.dir
+		dir = d.app.Dir
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		d.toastErr(L("下载模板失败：") + err.Error())

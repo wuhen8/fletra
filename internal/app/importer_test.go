@@ -72,7 +72,7 @@ func TestCSVImportPreservesAutoTrust(t *testing.T) {
 		t.Fatalf("csv rows = %+v", d.csvData.Hosts)
 	}
 	d.importCSVHosts()
-	h, err := d.app.store.Host(d.app.store.Hosts()[0].ID)
+	h, err := d.app.Store.Host(d.app.Store.Hosts()[0].ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestCSVImportMatchesCredentialName(t *testing.T) {
 	}
 	d.importCSVHosts()
 	var saved *HostConfig
-	for _, h := range d.app.store.Hosts() {
+	for _, h := range d.app.Store.Hosts() {
 		if h.Name == "web-1" {
 			h := h
 			saved = &h
@@ -191,11 +191,11 @@ func TestRootExecutionUsesSuAndKeepsPassword(t *testing.T) {
 	if !h.HasRootPassword || h.Username != "alice" {
 		t.Fatalf("summary = %+v", h)
 	}
-	if got := app.store.Vault().Get(hostRootPasswordKey(h.ID)); got != "rootpw" {
+	if got := app.Store.Vault().Get(hostRootPasswordKey(h.ID)); got != "rootpw" {
 		t.Fatalf("vault root password = %q", got)
 	}
-	if !containsString(app.store.Groups(), "生产") {
-		t.Fatalf("groups = %v", app.store.Groups())
+	if !containsString(app.Store.Groups(), "生产") {
+		t.Fatalf("groups = %v", app.Store.Groups())
 	}
 	// Saving other fields must not clear the root password.
 	h2 := saveHost(t, app, HostInput{
@@ -212,11 +212,11 @@ func TestRootExecutionUsesSuAndKeepsPassword(t *testing.T) {
 		t.Fatalf("root target: %v", err)
 	}
 	defer cleanup()
-	if !target.elevated || target.loginUser != "alice" {
+	if !target.Elevated || target.LoginUser != "alice" {
 		t.Fatalf("target = %+v, want alice + su", target)
 	}
 	var out strings.Builder
-	code, err := target.run(ctx, "printf ROOT_OK", func(kind string, data []byte) {
+	code, err := target.Run(ctx, "printf ROOT_OK", func(kind string, data []byte) {
 		if kind == "stdout" {
 			out.Write(data)
 		}
@@ -314,11 +314,11 @@ func TestRootDirectLoginWithKey(t *testing.T) {
 		t.Fatalf("root key target: %v", err)
 	}
 	defer cleanup()
-	if target.elevated || target.loginUser != "root" {
+	if target.Elevated || target.LoginUser != "root" {
 		t.Fatalf("target = %+v, want direct root", target)
 	}
 	var out strings.Builder
-	code, err := target.run(context.Background(), "printf ROOT_KEY_OK", func(kind string, data []byte) {
+	code, err := target.Run(context.Background(), "printf ROOT_KEY_OK", func(kind string, data []byte) {
 		if kind == "stdout" {
 			out.Write(data)
 		}

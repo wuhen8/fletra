@@ -54,7 +54,7 @@ func (d *desk) hostDropGroupAt(x, y float32) (string, bool) {
 
 func (d *desk) moveHostsToGroup(ids []string, group string) {
 	group = normalizeGroupName(group)
-	moved, err := d.app.store.MoveHostsToGroup(ids, group)
+	moved, err := d.app.Store.MoveHostsToGroup(ids, group)
 	if err != nil {
 		d.toastErr(err.Error())
 		return

@@ -40,10 +40,10 @@ func TestFlowPerf1000(t *testing.T) {
 	defer d.app.Close()
 	saveTestDefaultCredential(t, d.app, testDefaultCredentialInput{Username: "perf", Password: "pw", PasswordChanged: true})
 	if os.Getenv("FLETRA_PERF_LOG") != "" {
-		st := d.app.store.Settings()
+		st := d.app.Store.Settings()
 		st.LogEnabled = true
 		st.LogDir = t.TempDir()
-		if err := d.app.store.SetSettings(st); err != nil {
+		if err := d.app.Store.SetSettings(st); err != nil {
 			t.Fatal(err)
 		}
 	}

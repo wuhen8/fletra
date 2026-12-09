@@ -32,7 +32,7 @@ func (p *shortSerialPort) SendBreak(time.Duration) error { return nil }
 
 func TestSerialShellWriteHandlesShortWrites(t *testing.T) {
 	port := &shortSerialPort{limit: 3}
-	s := &SerialShell{port: port}
+	s := &SerialShell{Port: port}
 	payload := []byte("AT+CGMR\r\nhello serial")
 	if err := s.Write(payload); err != nil {
 		t.Fatal(err)

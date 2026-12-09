@@ -400,7 +400,7 @@ func (d *desk) forceDisconnectHost(id string) {
 			sh.Close()
 		}
 		if ts.connKey != "" {
-			d.app.hub.ForceDisconnectKey(ts.connKey)
+			d.app.Hub.ForceDisconnectKey(ts.connKey)
 		}
 		ts.invalidateAttempt()
 		ts.connecting.Store(false)
@@ -408,7 +408,7 @@ func (d *desk) forceDisconnectHost(id string) {
 		ts.connInfo = ConnectResult{}
 	}
 	if agentHost {
-		d.app.agents.CloseTerminal(id)
+		d.app.Agents.CloseTerminal(id)
 	}
 	d.status[id] = ""
 	delete(d.connInfo, id)
@@ -418,7 +418,7 @@ func (d *desk) forceDisconnectHost(id string) {
 // used when the user removes a host or explicitly disconnects everything.
 func (d *desk) forceDisconnectHostFully(id string) {
 	d.forceDisconnectHost(id)
-	d.app.hub.ForceDisconnect(id)
+	d.app.Hub.ForceDisconnect(id)
 }
 
 func (d *desk) reconnectHost(id string) {
@@ -439,7 +439,7 @@ func (d *desk) reconnectHost(id string) {
 }
 
 func (d *desk) trustHost(id string) {
-	if err := d.app.hub.TrustHost(id); err != nil {
+	if err := d.app.Hub.TrustHost(id); err != nil {
 		d.toastErr(err.Error())
 		return
 	}
@@ -559,7 +559,7 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 				ts.clearShell()
 				ts.connecting.Store(false)
 				ts.connInfo = ConnectResult{}
-				d.app.hub.ForceDisconnectKey(ts.connKey)
+				d.app.Hub.ForceDisconnectKey(ts.connKey)
 				if d.hostHasLiveTerm(hostID) {
 					d.status[hostID] = "connected"
 				} else {
@@ -579,7 +579,7 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 		var connRes ConnectResult
 		if h, ok := d.host(hostID); ok && hostproto.IsAgent(h.Protocol) {
 			connRes = ConnectResult{Ok: true, Auth: "MQTT", AuthSource: "Agent"}
-		} else if st := d.app.hub.StatusKey(hostID, ts.connKey); st.Connected {
+		} else if st := d.app.Hub.StatusKey(hostID, ts.connKey); st.Connected {
 			connRes = ConnectResult{Ok: true, Auth: st.Auth, AuthSource: st.AuthSource, LatencyMs: st.LatencyMs, ServerVersion: st.ServerVersion}
 		}
 		d.update(func() {
@@ -620,13 +620,13 @@ func (d *desk) openTerminalSession(ctx context.Context, hostID, connKey string) 
 		return nil, errors.New(L("主机不存在"))
 	}
 	if hostproto.IsAgent(h.Protocol) {
-		return d.app.agents.OpenCommandTerminal(h.AgentID, hostID)
+		return d.app.Agents.OpenCommandTerminal(h.AgentID, hostID)
 	}
-	info, err := d.app.hub.OpenTerminalKey(ctx, hostID, connKey, termCols, termRows)
+	info, err := d.app.Hub.OpenTerminalKey(ctx, hostID, connKey, termCols, termRows)
 	if err != nil {
 		return nil, err
 	}
-	return d.app.hub.Terminal(info.ShellID)
+	return d.app.Hub.Terminal(info.ShellID)
 }
 
 func hostSummaryOr(d *desk, id string) HostSummary {
@@ -852,7 +852,7 @@ func (d *desk) hostModalView(c *ui.Context) {
 					}).Description(L("每隔指定秒数发送一次 SSH 保活请求；连续失败达到设定次数后断开。填 0 关闭保活。"))
 
 					ui.Field(c, L("登录后执行代码块"), func() {
-						blocks := d.app.store.Settings().CommandBlocks
+						blocks := d.app.Store.Settings().CommandBlocks
 						opts := []string{L("不执行")}
 						ids := []string{""}
 						cur := 0
@@ -1147,7 +1147,7 @@ func (d *desk) saveHost() {
 			return
 		}
 		go func() {
-			err := d.app.agents.UpdateAgentMeta(f.ID, name, strings.TrimSpace(f.Group))
+			err := d.app.Agents.UpdateAgentMeta(f.ID, name, strings.TrimSpace(f.Group))
 			d.update(func() {
 				if err != nil {
 					f.Err = err.Error()

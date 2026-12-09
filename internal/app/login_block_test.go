@@ -20,9 +20,9 @@ func TestLoginBlockWritesOnlyToNewTerminal(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 
-	settings := d.app.store.Settings()
+	settings := d.app.Store.Settings()
 	settings.CommandBlocks = []CommandBlock{{ID: "login-greet", Name: "登录问候", Command: "echo login\n\n"}}
-	if err := d.app.store.SetSettings(settings); err != nil {
+	if err := d.app.Store.SetSettings(settings); err != nil {
 		t.Fatal(err)
 	}
 	host := saveHost(t, d.app, HostInput{
@@ -55,9 +55,9 @@ func TestLoginBlockRunsActionsOnNewTerminal(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 
-	settings := d.app.store.Settings()
+	settings := d.app.Store.Settings()
 	settings.CommandBlocks = []CommandBlock{{ID: "login-actions", Name: "登录动作", Command: "echo login\n{{@enter}}"}}
-	if err := d.app.store.SetSettings(settings); err != nil {
+	if err := d.app.Store.SetSettings(settings); err != nil {
 		t.Fatal(err)
 	}
 	host := saveHost(t, d.app, HostInput{

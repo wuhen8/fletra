@@ -87,7 +87,7 @@ func (t transferDiskTask) task() *transferTask {
 	if gen < 1 {
 		gen = 1
 	}
-	out.State = &transferState{
+	out.State = &TransferState{
 		Generation:     gen,
 		Completed:      cloneBoolMap(t.State.Completed),
 		UploadSigs:     cloneStringMap(t.State.UploadSigs),

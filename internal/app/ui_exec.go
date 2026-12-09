@@ -172,7 +172,7 @@ func (d *desk) startHostExec(h HostSummary) {
 		if err != nil {
 			runErr = err
 		} else {
-			code, runErr = client.run(ctx, cmd, appendChunk, start, nil)
+			code, runErr = client.Run(ctx, cmd, appendChunk, start, nil)
 			cleanup()
 		}
 

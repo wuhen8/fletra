@@ -86,7 +86,7 @@ func (d *desk) submitAuthPassword() {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		res := d.app.hub.ConnectWith(ctx, hostID, &auth.Override{Mode: AuthAuto, Password: password})
+		res := d.app.Hub.ConnectWith(ctx, hostID, &auth.Override{Mode: AuthAuto, Password: password})
 		if !res.Ok {
 			msg := res.Error
 			if msg == "" {

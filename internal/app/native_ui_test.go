@@ -16,7 +16,7 @@ func newTestDesk(t *testing.T) *desk {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.app.hub.SetHostKeyPrompt(autoHostKeyPrompt)
+	d.app.Hub.SetHostKeyPrompt(autoHostKeyPrompt)
 	return d
 }
 
@@ -366,10 +366,10 @@ func TestAutoSyncOnStartupUsesLocalGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := base.store.Settings()
+	s := base.Store.Settings()
 	s.SSHConfigPath = cfg
 	s.SSHConfigGroup = "本地"
-	if err := base.store.SetSettings(s); err != nil {
+	if err := base.Store.SetSettings(s); err != nil {
 		t.Fatal(err)
 	}
 	base.Close()
@@ -393,10 +393,10 @@ func TestAutoSyncDefaultsToSSHConfigGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := base.store.Settings()
+	s := base.Store.Settings()
 	s.SSHConfigPath = cfg
 	s.SSHConfigGroup = ""
-	if err := base.store.SetSettings(s); err != nil {
+	if err := base.Store.SetSettings(s); err != nil {
 		t.Fatal(err)
 	}
 	base.Close()
@@ -408,15 +408,15 @@ func TestAutoSyncDefaultsToSSHConfigGroup(t *testing.T) {
 	if len(d.hosts) != 1 || d.hosts[0].Group != "ssh_config" {
 		t.Fatalf("default auto sync hosts = %+v", d.hosts)
 	}
-	if !containsSSHGroup(d.app.store.Groups(), "ssh_config") {
-		t.Fatalf("ssh_config group missing: %v", d.app.store.Groups())
+	if !containsSSHGroup(d.app.Store.Groups(), "ssh_config") {
+		t.Fatalf("ssh_config group missing: %v", d.app.Store.Groups())
 	}
 }
 
 func TestNativeGroupAndCSVImportUI(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	if err := d.app.store.AddGroup("生产"); err != nil {
+	if err := d.app.Store.AddGroup("生产"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (&Hosts{app: d.app}).Save(HostInput{
@@ -472,7 +472,7 @@ func TestNativeGroupAndCSVImportUI(t *testing.T) {
 func TestGroupContextMenuRenameAndDelete(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	if err := d.app.store.AddGroup("生产"); err != nil {
+	if err := d.app.Store.AddGroup("生产"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (&Hosts{app: d.app}).Save(HostInput{
@@ -484,13 +484,13 @@ func TestGroupContextMenuRenameAndDelete(t *testing.T) {
 	d.promptNewGroup(nil)
 	d.prompt.Value = "测试"
 	d.runPrompt()
-	if gs := d.app.store.Groups(); !containsSSHGroup(gs, "测试") {
+	if gs := d.app.Store.Groups(); !containsSSHGroup(gs, "测试") {
 		t.Fatalf("create from prompt failed: %v", gs)
 	}
 	d.promptRenameGroup("生产")
 	d.prompt.Value = "研发"
 	d.runPrompt()
-	if gs := d.app.store.Groups(); !containsSSHGroup(gs, "研发") || containsSSHGroup(gs, "生产") {
+	if gs := d.app.Store.Groups(); !containsSSHGroup(gs, "研发") || containsSSHGroup(gs, "生产") {
 		t.Fatalf("rename did not update groups: %v", gs)
 	}
 	d.reloadHosts()
@@ -498,7 +498,7 @@ func TestGroupContextMenuRenameAndDelete(t *testing.T) {
 		t.Fatalf("rename did not move host: 研发=%d 生产=%d", len(d.hostsInGroup("研发")), len(d.hostsInGroup("生产")))
 	}
 	d.removeGroupNow("研发")
-	if gs := d.app.store.Groups(); containsSSHGroup(gs, "研发") {
+	if gs := d.app.Store.Groups(); containsSSHGroup(gs, "研发") {
 		t.Fatalf("delete did not remove group: %v", gs)
 	}
 	d.reloadHosts()
@@ -509,7 +509,7 @@ func TestGroupContextMenuRenameAndDelete(t *testing.T) {
 
 func TestGroupContextMenuImportsIntoGroup(t *testing.T) {
 	d := newTestDesk(t)
-	if err := d.app.store.AddGroup("生产"); err != nil {
+	if err := d.app.Store.AddGroup("生产"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (&Hosts{app: d.app}).Save(HostInput{
@@ -775,7 +775,7 @@ func TestSkipCloseConfirmRemembersChoice(t *testing.T) {
 	if !d.settings.SkipCloseConfirm {
 		t.Fatal("checkbox did not persist skip choice")
 	}
-	if st := d.app.store.Settings(); !st.SkipCloseConfirm {
+	if st := d.app.Store.Settings(); !st.SkipCloseConfirm {
 		t.Fatal("skip choice not written to store")
 	}
 	h2 := saveHost(t, d.app, HostInput{Name: "prod-web-2", Address: "10.0.0.12", Port: 22, Username: "deploy", AuthMode: AuthPassword, Password: "x", PasswordChanged: true, Group: "web"})

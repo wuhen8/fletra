@@ -140,12 +140,12 @@ func TestHostRootLoginRules(t *testing.T) {
 
 func TestExecTargetPrepare(t *testing.T) {
 	direct := &execTarget{}
-	cmd, stdin := direct.prepare("printf hi")
+	cmd, stdin := direct.Prepare("printf hi")
 	if cmd != "printf hi" || stdin != nil {
 		t.Fatalf("direct = %q %q", cmd, stdin)
 	}
-	elevated := &execTarget{elevated: true, rootPassword: "secret"}
-	cmd, stdin = elevated.prepare("printf 'a b'")
+	elevated := &execTarget{Elevated: true, RootPassword: "secret"}
+	cmd, stdin = elevated.Prepare("printf 'a b'")
 	if cmd != "su - root -c 'printf '\"'\"'a b'\"'\"''" {
 		t.Fatalf("su command = %q", cmd)
 	}

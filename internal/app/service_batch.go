@@ -20,7 +20,7 @@ type Batch struct {
 }
 
 func (b *Batch) concurrency() int {
-	n := b.app.store.Settings().Concurrency
+	n := b.app.Store.Settings().Concurrency
 	if n < 1 {
 		n = 8
 	}
@@ -65,7 +65,7 @@ func (b *Batch) connectAll(ctx context.Context, hostIDs []string, override *auth
 				return
 			}
 			defer func() { <-sem }()
-			send(b.app.hub.ConnectWith(runCtx, id, override))
+			send(b.app.Hub.ConnectWith(runCtx, id, override))
 		}(id)
 	}
 	wg.Wait()
@@ -123,7 +123,7 @@ func (b *Batch) execAllAs(ctx context.Context, hostIDs []string, command, as str
 				return
 			}
 			defer cleanup()
-			code, err := target.run(runCtx, command, func(kind string, data []byte) {
+			code, err := target.Run(runCtx, command, func(kind string, data []byte) {
 				send(ExecEvent{
 					HostID: id,
 					Kind:   kind,
@@ -188,7 +188,7 @@ func (b *Batch) uploadAllWithOverwrite(ctx context.Context, hostIDs []string, re
 				return
 			}
 			defer func() { <-sem }()
-			client, err := b.app.hub.SFTP(runCtx, id)
+			client, err := b.app.Hub.SFTP(runCtx, id)
 			if err != nil {
 				send(UploadEvent{HostID: id, Kind: "error", Error: err.Error()})
 				return
@@ -251,7 +251,7 @@ func checkIDs(app *App, hostIDs []string) ([]string, error) {
 		return nil, errors.New(L("请至少选择一台主机"))
 	}
 	for _, id := range ids {
-		if _, err := app.store.Host(id); err != nil {
+		if _, err := app.Store.Host(id); err != nil {
 			return nil, fmt.Errorf(L("主机 %s 不存在"), id)
 		}
 	}

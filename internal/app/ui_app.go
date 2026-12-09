@@ -420,7 +420,7 @@ func newDesk(dir string) (*desk, error) {
 		fileAt:            -1,
 		overviewAt:        -1,
 	}
-	d.settings = app.store.Settings()
+	d.settings = app.Store.Settings()
 	SetLanguage(d.settings.Language)
 	d.termViewMode = normalizeTerminalView(d.settings.TerminalView)
 	d.reloadHosts()
@@ -429,7 +429,7 @@ func newDesk(dir string) (*desk, error) {
 	d.reloadCredentials()
 	d.uploadDir = "."
 	d.restoreTransferQueue()
-	app.agents.SetNotify(func(ev agentproto.AgentEvent) {
+	app.Agents.SetNotify(func(ev agentproto.AgentEvent) {
 		d.update(func() {
 			if ev.Kind == "host" || ev.NewHost {
 				d.reloadHosts()
@@ -438,7 +438,7 @@ func newDesk(dir string) (*desk, error) {
 			}
 		})
 	})
-	app.agents.Start()
+	app.Agents.Start()
 	d.syncAgentStatuses()
 	return d, nil
 }
@@ -451,14 +451,14 @@ func newDeskWithSSHSync(dir string) (*desk, error) {
 	if err != nil {
 		return nil, err
 	}
-	d.app.hub.SetHostKeyPrompt(d.promptHostKey)
+	d.app.Hub.SetHostKeyPrompt(d.promptHostKey)
 	group := strings.TrimSpace(d.settings.SSHConfigGroup)
 	if group == "" {
 		group = "ssh_config"
 		d.settings.SSHConfigGroup = group
-		_ = d.app.store.SetSettings(d.settings)
+		_ = d.app.Store.SetSettings(d.settings)
 	}
-	_ = d.app.store.AddGroup(group)
+	_ = d.app.Store.AddGroup(group)
 	path := d.settings.SSHConfigPath
 	if strings.TrimSpace(path) == "" {
 		path = defaultSSHConfigPath()
@@ -494,7 +494,7 @@ func (d *desk) reloadHosts() {
 	for _, h := range hosts {
 		valid[h.ID] = true
 		if d.status[h.ID] == "" {
-			if st := d.app.hub.Status(h.ID); st.Connected {
+			if st := d.app.Hub.Status(h.ID); st.Connected {
 				d.status[h.ID] = "connected"
 			}
 		}
@@ -526,9 +526,9 @@ func (d *desk) host(id string) (HostSummary, bool) {
 			return h, true
 		}
 	}
-	if d.app != nil && d.app.store != nil && d.app.store.IsTempHost(id) {
-		if hc, err := d.app.store.Host(id); err == nil {
-			return d.app.summary(hc), true
+	if d.app != nil && d.app.Store != nil && d.app.Store.IsTempHost(id) {
+		if hc, err := d.app.Store.Host(id); err == nil {
+			return d.app.Summary(hc), true
 		}
 	}
 	return HostSummary{}, false

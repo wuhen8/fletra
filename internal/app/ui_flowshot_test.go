@@ -21,7 +21,7 @@ func TestUIFlowShot(t *testing.T) {
 		RemoteDir:   "/home/deploy/releases", ArtifactPaths: []string{"dist/release.tar.gz"},
 		RunAs: ExecAsUser, CreatedAt: time.Now().Add(-48 * time.Hour), UpdatedAt: time.Now(),
 	}
-	if err := d.app.store.UpsertOrchestration(o); err != nil {
+	if err := d.app.Store.UpsertOrchestration(o); err != nil {
 		t.Fatal(err)
 	}
 	task := TaskConfig{
@@ -30,7 +30,7 @@ func TestUIFlowShot(t *testing.T) {
 		CreatedAt: time.Now().Add(-12 * time.Hour), UpdatedAt: time.Now(),
 		LastRunAt: time.Now().Add(-time.Hour), LastStatus: "success",
 	}
-	if err := d.app.store.UpsertTask(task); err != nil {
+	if err := d.app.Store.UpsertTask(task); err != nil {
 		t.Fatal(err)
 	}
 	d.reloadFlows()
@@ -55,7 +55,7 @@ func TestUIFlowRunOnlyShot(t *testing.T) {
 		RemoteDir: "/srv/fletra", RunAs: ExecAsUser,
 		CreatedAt: time.Now().Add(-24 * time.Hour), UpdatedAt: time.Now(),
 	}
-	if err := d.app.store.UpsertOrchestration(o); err != nil {
+	if err := d.app.Store.UpsertOrchestration(o); err != nil {
 		t.Fatal(err)
 	}
 	d.reloadFlows()

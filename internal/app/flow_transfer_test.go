@@ -30,7 +30,7 @@ func TestFlowPackageRoundTripIncludesInputsAndNoHosts(t *testing.T) {
 		CreatedAt: time.Now().Add(-time.Hour), UpdatedAt: time.Now(),
 	}
 	out := filepath.Join(t.TempDir(), "release.fletraflow")
-	if err := ExportFlowPackage(d.app.dir, flow, out); err != nil {
+	if err := ExportFlowPackage(d.app.Dir, flow, out); err != nil {
 		t.Fatal(err)
 	}
 	zr, err := zip.OpenReader(out)
@@ -61,7 +61,7 @@ func TestFlowPackageRoundTripIncludesInputsAndNoHosts(t *testing.T) {
 		t.Fatalf("manifest flow inputs = %+v", manifest.Flow.InputFiles)
 	}
 
-	imported, err := ImportFlowPackage(d.app.dir, out)
+	imported, err := ImportFlowPackage(d.app.Dir, out)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestImportLegacyFlowPackageFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = f.Close()
-	got, err := ImportFlowPackage(d.app.dir, pkg)
+	got, err := ImportFlowPackage(d.app.Dir, pkg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestImportLegacyFlowPackageFormat(t *testing.T) {
 func TestFlowPackageExportFailsWhenInputMissing(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	err := ExportFlowPackage(d.app.dir, OrchestrationConfig{
+	err := ExportFlowPackage(d.app.Dir, OrchestrationConfig{
 		ID: "flow_x", Name: "缺失", ScriptType: FlowShell, Script: "echo ok",
 		InputFiles: []string{filepath.Join(t.TempDir(), "not-there.txt")},
 	}, filepath.Join(t.TempDir(), "x.fletraflow"))
@@ -149,7 +149,7 @@ func TestImportFlowPackageRejectsEscapingInputPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = f.Close()
-	if _, err := ImportFlowPackage(d.app.dir, pkg); err == nil {
+	if _, err := ImportFlowPackage(d.app.Dir, pkg); err == nil {
 		t.Fatal("zip-slip input path was accepted")
 	}
 }

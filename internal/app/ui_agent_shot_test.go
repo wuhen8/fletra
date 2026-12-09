@@ -22,12 +22,12 @@ func agentShotHost(t *testing.T, d *desk) (HostSummary, string) {
 		Pty: false, Version: "0.1.59",
 	}
 	raw, _ := json.Marshal(status)
-	if err := d.app.agents.ApplyStatus(id, raw); err != nil {
+	if err := d.app.Agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	d.app.agents.SetBrokerState("connected", "")
+	d.app.Agents.SetBrokerState("connected", "")
 	d.reloadHosts()
-	h, err := d.app.store.Host(agentproto.HostID(id))
+	h, err := d.app.Store.Host(agentproto.HostID(id))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestUIAgentSettingsShot(t *testing.T) {
 	d.settings.MQTTBrokerURL = "ssl://mqtt.example.com:8883"
 	d.settings.MQTTUsername = "fletra"
 	d.settings.MQTTClientID = "fletra-bastion"
-	if err := d.app.store.SetSettings(d.settings); err != nil {
+	if err := d.app.Store.SetSettings(d.settings); err != nil {
 		t.Fatal(err)
 	}
 	_, _ = agentShotHost(t, d)
@@ -79,12 +79,12 @@ func TestUIEnglishAgentShots(t *testing.T) {
 	defer d.app.Close()
 	_, _ = agentShotHost(t, d)
 	writeShot(t, "/tmp/ui-en-agent.png", d.view, 1358, 900)
-	d.settings = d.app.store.Settings()
+	d.settings = d.app.Store.Settings()
 	d.settings.MQTTEnabled = true
 	d.settings.MQTTBrokerURL = "ssl://mqtt.example.com:8883"
 	d.settings.MQTTUsername = "fletra"
 	d.settings.MQTTClientID = "fletra-bastion"
-	if err := d.app.store.SetSettings(d.settings); err != nil {
+	if err := d.app.Store.SetSettings(d.settings); err != nil {
 		t.Fatal(err)
 	}
 	d.settingsTab = "agent"

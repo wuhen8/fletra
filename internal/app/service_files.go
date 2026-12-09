@@ -31,16 +31,16 @@ type Files struct {
 
 func (f *Files) sftp(ctx context.Context, hostID string) (*sftp.Client, error) {
 	if f.connKey == "" {
-		return f.app.hub.SFTP(ctx, hostID)
+		return f.app.Hub.SFTP(ctx, hostID)
 	}
-	return f.app.hub.SFTPKey(ctx, hostID, f.connKey)
+	return f.app.Hub.SFTPKey(ctx, hostID, f.connKey)
 }
 
 func (f *Files) ensure(ctx context.Context, hostID string) (*Connection, error) {
 	if f.connKey == "" {
-		return f.app.hub.Ensure(ctx, hostID)
+		return f.app.Hub.Ensure(ctx, hostID)
 	}
-	return f.app.hub.ensureKey(ctx, hostID, f.connKey, nil)
+	return f.app.Hub.EnsureKey(ctx, hostID, f.connKey, nil)
 }
 
 // List returns a remote directory's entries. An empty path lists the home
@@ -61,7 +61,7 @@ func (f *Files) ListAt(ctx context.Context, hostID, dir, knownHome string) (Dire
 	if err != nil {
 		return Directory{}, err
 	}
-	stopCancel := closeSFTPOnCancel(ctx, client)
+	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
 	home := knownHome
 	if home == "" {
@@ -234,7 +234,7 @@ func (f *Files) UploadPaths(ctx context.Context, hostID, remoteDir string, local
 	if err != nil {
 		return UploadReport{}, err
 	}
-	stopCancel := closeSFTPOnCancel(ctx, client)
+	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
 	report := UploadReport{}
 	for _, item := range plan {
@@ -266,7 +266,7 @@ func (f *Files) ReadText(ctx context.Context, hostID, remotePath string) (FileDo
 	if err != nil {
 		return FileDocument{}, err
 	}
-	stopCancel := closeSFTPOnCancel(ctx, client)
+	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
 	info, err := client.Stat(remotePath)
 	if err != nil {
@@ -369,7 +369,7 @@ func (f *Files) SaveTextRevisionEncoded(ctx context.Context, hostID, remotePath,
 	if err != nil {
 		return "", err
 	}
-	stopCancel := closeSFTPOnCancel(ctx, client)
+	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
 	target, err := atomicfile.ResolveRemoteWriteTarget(client, remotePath)
 	if err != nil {
@@ -419,7 +419,7 @@ func (f *Files) CreateFile(ctx context.Context, hostID, remotePath string) error
 	if err != nil {
 		return err
 	}
-	stopCancel := closeSFTPOnCancel(ctx, client)
+	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
 	if _, err := client.Stat(remotePath); err == nil {
 		return fmt.Errorf(L("文件已存在：%s"), remotePath)
@@ -450,9 +450,7 @@ func (f *Files) createFileViaShell(ctx context.Context, hostID, remotePath strin
 	if err != nil {
 		return err
 	}
-	conn.mu.Lock()
-	client := conn.client
-	conn.mu.Unlock()
+	client := conn.ClientSnapshot()
 	if client == nil {
 		return errors.New(L("未连接"))
 	}
@@ -465,7 +463,7 @@ func (f *Files) createFileViaShell(ctx context.Context, hostID, remotePath strin
 	sess.Stderr = &stderr
 	done := make(chan error, 1)
 	go func() {
-		done <- sess.Run("test ! -e " + shellQuote(remotePath) + " && : > " + shellQuote(remotePath))
+		done <- sess.Run("test ! -e " + ShellQuote(remotePath) + " && : > " + ShellQuote(remotePath))
 	}()
 	select {
 	case err := <-done:
@@ -540,9 +538,7 @@ func (f *Files) writeTextViaShell(ctx context.Context, hostID, remotePath string
 	if err != nil {
 		return err
 	}
-	conn.mu.Lock()
-	client := conn.client
-	conn.mu.Unlock()
+	client := conn.ClientSnapshot()
 	if client == nil {
 		return errors.New(L("未连接"))
 	}
@@ -563,10 +559,10 @@ func (f *Files) writeTextViaShell(ctx context.Context, hostID, remotePath string
 	// mode (and, where permitted, ownership), then the new text overwrites the
 	// temporary copy and rename replaces the original. A failed cat or mv
 	// removes the temporary file and leaves the original untouched.
-	command := "cp -p " + shellQuote(remotePath) + " " + shellQuote(tmp) +
-		" && cat > " + shellQuote(tmp) +
-		" && mv -f " + shellQuote(tmp) + " " + shellQuote(remotePath) +
-		" || { rm -f " + shellQuote(tmp) + "; exit 1; }"
+	command := "cp -p " + ShellQuote(remotePath) + " " + ShellQuote(tmp) +
+		" && cat > " + ShellQuote(tmp) +
+		" && mv -f " + ShellQuote(tmp) + " " + ShellQuote(remotePath) +
+		" || { rm -f " + ShellQuote(tmp) + "; exit 1; }"
 	go func() {
 		done <- sess.Run(command)
 	}()
@@ -597,7 +593,7 @@ func (f *Files) DownloadFolder(ctx context.Context, hostID, remotePath, localZip
 	if err != nil {
 		return err
 	}
-	stopCancel := closeSFTPOnCancel(ctx, client)
+	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
 	info, err := client.Stat(remotePath)
 	if err != nil {
@@ -778,7 +774,7 @@ func expandRemoteHome(p, home string) string {
 	return p
 }
 
-type uploadItem struct {
+type UploadItem struct {
 	Local  string
 	Remote string
 	Size   int64
@@ -895,12 +891,12 @@ func isRemoteNotExist(err error) bool {
 	return os.IsNotExist(err)
 }
 
-func buildUploadPlan(localPaths []string, remoteDir string) ([]uploadItem, error) {
+func buildUploadPlan(localPaths []string, remoteDir string) ([]UploadItem, error) {
 	base := strings.TrimSpace(remoteDir)
 	if base == "" {
 		base = "."
 	}
-	var plan []uploadItem
+	var plan []UploadItem
 	for _, local := range localPaths {
 		info, err := os.Stat(local)
 		if err != nil {
@@ -926,7 +922,7 @@ func buildUploadPlan(localPaths []string, remoteDir string) ([]uploadItem, error
 				if err != nil {
 					return err
 				}
-				plan = append(plan, uploadItem{
+				plan = append(plan, UploadItem{
 					Local:  p,
 					Remote: path.Join(base, name, filepath.ToSlash(rel)),
 					Size:   fileInfo.Size(),
@@ -938,7 +934,7 @@ func buildUploadPlan(localPaths []string, remoteDir string) ([]uploadItem, error
 			}
 			continue
 		}
-		plan = append(plan, uploadItem{
+		plan = append(plan, UploadItem{
 			Local:  local,
 			Remote: path.Join(base, filepath.Base(local)),
 			Size:   info.Size(),
@@ -952,7 +948,7 @@ func buildUploadPlan(localPaths []string, remoteDir string) ([]uploadItem, error
 }
 
 func copyLocalToRemote(ctx context.Context, client *sftp.Client, local, remote string, progress func(sent, size int64)) error {
-	stopCancel := closeSFTPOnCancel(ctx, client)
+	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
 	info, err := os.Stat(local)
 	if err != nil {
@@ -1030,7 +1026,7 @@ func copyLocalToRemote(ctx context.Context, client *sftp.Client, local, remote s
 }
 
 func downloadTo(ctx context.Context, client *sftp.Client, remote, local string) error {
-	stopCancel := closeSFTPOnCancel(ctx, client)
+	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
 	src, err := client.Open(remote)
 	if err != nil {
