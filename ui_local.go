@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/localssh"
 	"github.com/wuhen8/fletra/internal/term"
 )
 
@@ -18,7 +19,7 @@ type localSession struct {
 	HostID    string
 	InputLine string
 	// Control carries the OpenSSH control-master wrapper for this shell.
-	Control    *localSSHControl
+	Control    *localssh.Control
 	ControlErr string
 	Term       *termState
 	Starting   bool
@@ -393,7 +394,7 @@ func (d *desk) startLocalSession(ls *localSession) {
 	if ls.Control != nil {
 		ls.Control.Cleanup()
 	}
-	control, controlErr := newLocalSSHControl()
+	control, controlErr := localssh.New()
 	ls.Control = control
 	ls.ControlErr = ""
 	if controlErr != nil && runtime.GOOS == "windows" {
