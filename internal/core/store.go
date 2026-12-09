@@ -60,8 +60,6 @@ func credentialPassphraseKey(id string) string { return store.CredentialPassphra
 
 func mqttPasswordKey() string { return store.MQTTPasswordKey() }
 
-func mqttMasterKeyKey() string { return store.MQTTMasterKeyKey() }
-
 func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
 	return store.WriteFileAtomic(path, data, mode)
 }

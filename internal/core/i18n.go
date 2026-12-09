@@ -11,8 +11,6 @@ const (
 	LanguageEnglish = i18n.LanguageEnglish
 )
 
-type languageOption = i18n.LanguageOption
-
 var supportedLanguages = i18n.SupportedLanguages
 
 func normalizeLanguage(code string) string { return i18n.NormalizeLanguage(code) }

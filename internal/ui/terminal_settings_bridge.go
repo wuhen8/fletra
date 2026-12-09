@@ -9,8 +9,6 @@ var (
 	terminalScrollbacks = core.TerminalScrollbacks
 )
 
-func nearestInt(v int, options []int) int { return core.NearestInt(v, options) }
-
 func normalizeTerminalFontFamily(v string) string { return core.NormalizeTerminalFontFamily(v) }
 
 func normalizeTerminalFontSize(v int) int { return core.NormalizeTerminalFontSize(v) }

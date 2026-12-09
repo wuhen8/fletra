@@ -35,7 +35,6 @@ var (
 	iconChevron     = makeIcon(`<path d="m9 6 6 6-6 6"/>`)
 	iconChevronLeft = makeIcon(`<path d="m15 6-6 6 6 6"/>`)
 	iconChevronDown = makeIcon(`<path d="m6 9 6 6 6-6"/>`)
-	iconChevronUp   = makeIcon(`<path d="m6 15 6-6 6 6"/>`)
 	iconCheck       = makeIcon(`<path d="m5 12 5 5 9-10"/>`)
 	iconAlert       = makeIcon(`<path d="M12 3 2 20h20Z"/><path d="M12 9v5M12 17h.01"/>`)
 	iconPlug        = makeIcon(`<path d="M9 7V3M15 7V3"/><path d="M6 7h12v3a6 6 0 0 1-12 0Z"/><path d="M12 16v5"/>`)
@@ -44,14 +43,10 @@ var (
 	iconPause       = makeIcon(`<path d="M9 5v14M15 5v14"/>`)
 	iconStop        = makeIcon(`<rect x="6" y="6" width="12" height="12" rx="2"/>`)
 	iconLayers      = makeIcon(`<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/>`)
-	iconUser        = makeIcon(`<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>`)
 	iconShield      = makeIcon(`<path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6Z"/><path d="m9 12 2 2 4-4"/>`)
 	iconHome        = makeIcon(`<path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>`)
 	iconArrowLeft   = makeIcon(`<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>`)
 	iconCopy        = makeIcon(`<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>`)
-	iconPaste       = makeIcon(`<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M12 9v6"/><path d="m9 12 3 3 3-3"/>`)
-	iconMore        = makeIcon(`<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>`)
-	iconSend        = makeIcon(`<path d="m22 2-7 20-4-9-9-4Z"/><path d="m22 2-11 11"/>`)
 	iconNetwork     = makeIcon(`<circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="m7 7 3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/>`)
 	iconActivity    = makeIcon(`<path d="M3 12h4l2-6 4 12 2-6h6"/>`)
 	iconEyeOff      = makeIcon(`<path d="m3 3 18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.4 5.4A10 10 0 0 1 12 5c5 0 9 5 9 7a12 12 0 0 1-2.6 3.2"/><path d="M6.6 6.6A12 12 0 0 0 3 12c0 2 4 7 9 7a10 10 0 0 0 4-1"/>`)
@@ -82,10 +77,6 @@ func sectionTitle(c *ui.Context, title, subtitle string) {
 			ui.Text(c, subtitle).FontSize(12).TextColor(t.TextMuted)
 		}
 	})
-}
-
-func muted(c *ui.Context, s string) {
-	ui.Text(c, s).FontSize(12).TextColor(c.Theme().TextMuted)
 }
 
 func statusColor(c *ui.Context, status string) ui.Color {
@@ -282,10 +273,6 @@ func primaryIconButton(c *ui.Context, icon *ui.SVG, label string) ui.Element {
 			ui.Text(c, label).FontSize(13)
 		})
 	})
-}
-
-func fieldLabel(c *ui.Context, s string) ui.Element {
-	return ui.Text(c, s).FontSize(12).TextColor(c.Theme().TextMuted)
 }
 
 func divider(c *ui.Context) {

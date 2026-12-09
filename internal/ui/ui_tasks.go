@@ -360,9 +360,7 @@ func (d *desk) taskTargetsCard(c *ui.Context) {
 			ui.Text(c, L("单独选择")).FontSize(10).Bold().TextColor(t.TextMuted).Grow(1)
 			if d.selection.Len() > 0 && !d.taskRunning {
 				if ui.Button(c, L("带入左侧选择")).Clicked() {
-					for _, id := range d.selectedIDs() {
-						d.taskDraft.HostIDs = append(d.taskDraft.HostIDs, id)
-					}
+					d.taskDraft.HostIDs = append(d.taskDraft.HostIDs, d.selectedIDs()...)
 					d.taskDraft.HostIDs = uniqueNonEmptyIDs(d.taskDraft.HostIDs)
 				}
 			}

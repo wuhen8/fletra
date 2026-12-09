@@ -69,20 +69,19 @@ type termWriter interface {
 // terminal has to know them before it can tell a full-screen program's own
 // scrolling apart from its local scrollback.
 type termRemoteModes struct {
-	appCursor    bool
-	mouseX10     bool
-	mouseNormal  bool
-	mouseButton  bool
-	mouseAny     bool
-	sgr          bool
-	urxvt        bool
-	utf8Mouse    bool
-	bracketed    bool
-	win32        bool
-	focus        bool
-	altScroll    bool
-	altScrollOff bool
-	seq          []byte
+	appCursor   bool
+	mouseX10    bool
+	mouseNormal bool
+	mouseButton bool
+	mouseAny    bool
+	sgr         bool
+	urxvt       bool
+	utf8Mouse   bool
+	bracketed   bool
+	win32       bool
+	focus       bool
+	altScroll   bool
+	seq         []byte
 }
 
 func (m *termRemoteModes) reset() {

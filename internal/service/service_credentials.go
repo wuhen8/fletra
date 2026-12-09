@@ -104,14 +104,8 @@ func (c *Credentials) Save(in CredentialInput) (CredentialView, error) {
 		id = newCredentialID()
 	}
 	vault := c.app.Store.Vault()
-	hasPassword := vault.Has(credentialPasswordKey(id))
+	hasPassword := hasExisting && vault.Has(credentialPasswordKey(id))
 	hasKey := keyPath != ""
-	if hasExisting {
-		hasPassword = vault.Has(credentialPasswordKey(id))
-		hasKey = keyPath != ""
-	} else {
-		hasPassword = false
-	}
 	if in.PasswordChanged && strings.TrimSpace(in.Password) != "" {
 		hasPassword = true
 	}

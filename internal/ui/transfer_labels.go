@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"time"
 )
 
 // transferSpeedLabel is shared by the queue row and tests.
@@ -43,18 +42,4 @@ func humanBytes(n int64) string {
 		}
 	}
 	return fmt.Sprintf("%.1f PB", v/1024)
-}
-
-// transferDurationText keeps the start/finish line compact.
-func transferDurationText(d time.Duration) string {
-	if d < time.Second {
-		return "<1s"
-	}
-	if d < time.Minute {
-		return fmt.Sprintf("%ds", int(d.Seconds()))
-	}
-	if d < time.Hour {
-		return fmt.Sprintf("%dm%02ds", int(d.Minutes()), int(d.Seconds())%60)
-	}
-	return fmt.Sprintf("%dh%02dm", int(d.Hours()), int(d.Minutes())%60)
 }

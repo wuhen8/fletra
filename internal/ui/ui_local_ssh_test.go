@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -347,7 +346,7 @@ func TestLocalSSHCommandTitle(t *testing.T) {
 	if got := target.display(); got != "deploy@db.example.com:2222" {
 		t.Fatalf("display = %q", got)
 	}
-	if got := fmt.Sprintf("%s", target.display()); got == "" {
+	if got := target.display(); got == "" {
 		t.Fatal("empty display")
 	}
 }

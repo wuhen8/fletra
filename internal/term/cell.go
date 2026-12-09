@@ -64,10 +64,6 @@ func (c Cell) IsBlank() bool {
 	return (c.Content == "" || c.Content == " ") && c.Style.isZero() && c.Link.URL == "" && c.Image == 0 && c.Placement == 0
 }
 
-func blankCell() Cell {
-	return Cell{Content: " ", Width: 1}
-}
-
 // basic colors, close to the xterm defaults.
 var basicColors = [256]color.RGBA{
 	{0x00, 0x00, 0x00, 0xff}, {0xcd, 0x00, 0x00, 0xff},
@@ -110,14 +106,4 @@ func (e *Emulator) colorIndex(n int) color.Color {
 		n = 255
 	}
 	return e.palette[n]
-}
-
-func indexedColor(n int) color.Color {
-	if n < 0 {
-		n = 0
-	}
-	if n > 255 {
-		n = 255
-	}
-	return basicColors[n]
 }

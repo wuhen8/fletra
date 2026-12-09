@@ -203,18 +203,6 @@ func joinPathLines(paths []string) string {
 	return strings.Join(paths, "\n")
 }
 
-func sameStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 func (d *desk) saveFlowDraft(quiet bool) bool {
 	o := &d.flowDraft
 	o.Name = strings.TrimSpace(o.Name)

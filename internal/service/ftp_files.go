@@ -311,15 +311,6 @@ func ftpReadText(ctx context.Context, f *Files, hostID, remotePath string) (File
 	return FileDocument{Path: remotePath, Text: text, Encoding: encoding, Size: int64(info.Size), Mode: ftpModeString(info), ModTime: info.Time, Revision: textRevision(data)}, nil
 }
 
-func ftpWriteText(ctx context.Context, f *Files, hostID, remotePath, text string) error {
-	_, err := ftpWriteTextRevision(ctx, f, hostID, remotePath, text, "")
-	return err
-}
-
-func ftpWriteTextRevision(ctx context.Context, f *Files, hostID, remotePath, text, expectedRevision string) (string, error) {
-	return ftpWriteTextRevisionEncoded(ctx, f, hostID, remotePath, text, textenc.TextEncodingUTF8, expectedRevision)
-}
-
 func ftpWriteTextRevisionEncoded(ctx context.Context, f *Files, hostID, remotePath, text, encoding, expectedRevision string) (string, error) {
 	encoded, err := textenc.EncodeEditableText(text, encoding)
 	if err != nil {
@@ -470,7 +461,7 @@ func ftpDownloadFolder(ctx context.Context, f *Files, hostID, remotePath, localZ
 		zw := zip.NewWriter(dst)
 		rootHdr := &zip.FileHeader{Name: name + "/", Method: zip.Store}
 		rootHdr.SetMode(0o755)
-		rootHdr.SetModTime(info.Time)
+		rootHdr.Modified = info.Time
 		if _, err := zw.CreateHeader(rootHdr); err != nil {
 			_ = zw.Close()
 			return fmt.Errorf(L("写入 ZIP 目录失败：%w"), err)
@@ -508,7 +499,7 @@ func zipFTPFolder(ctx context.Context, client *ftp.ServerConn, zw *zip.Writer, r
 		if ftpIsDir(info) {
 			hdr := &zip.FileHeader{Name: rel + "/", Method: zip.Store}
 			hdr.SetMode(0o755)
-			hdr.SetModTime(info.Time)
+			hdr.Modified = info.Time
 			if _, err := zw.CreateHeader(hdr); err != nil {
 				return fmt.Errorf(L("写入 ZIP 目录失败：%w"), err)
 			}
@@ -523,7 +514,7 @@ func zipFTPFolder(ctx context.Context, client *ftp.ServerConn, zw *zip.Writer, r
 		}
 		hdr := &zip.FileHeader{Name: rel, Method: zip.Deflate}
 		hdr.SetMode(0o644)
-		hdr.SetModTime(info.Time)
+		hdr.Modified = info.Time
 		w, err := zw.CreateHeader(hdr)
 		if err != nil {
 			_ = src.Close()

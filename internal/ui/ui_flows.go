@@ -138,19 +138,6 @@ func (d *desk) flowSidebarRow(c *ui.Context, o OrchestrationConfig) {
 	})
 }
 
-func flowLastStatusKey(v string) string {
-	switch v {
-	case "success":
-		return "done"
-	case "partial":
-		return "error"
-	case "stopped":
-		return "stopped"
-	default:
-		return "waiting"
-	}
-}
-
 func (d *desk) flowView(c *ui.Context) {
 	ui.Row(c).Grow(1).FillWidth().FillHeight().Clip().Padding(16, 20, 18, 20).Gap(12).Children(func() {
 		ui.Scroll(c).Grow(1).FillHeight().TrackScroll(&d.flowScroll).Children(func() {

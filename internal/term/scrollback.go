@@ -232,10 +232,6 @@ func (s *Scrollback) setMax(max int) {
 	s.dropped = dropped
 }
 
-func (s *Scrollback) setMixed(lines [][]Cell, wrapped []bool, widths []int) {
-	s.setMixedIDs(lines, wrapped, widths, nil)
-}
-
 func (s *Scrollback) setMixedIDs(lines [][]Cell, wrapped []bool, widths []int, ids []uint64) {
 	if s == nil {
 		return
@@ -253,14 +249,6 @@ func (s *Scrollback) setMixedIDs(lines [][]Cell, wrapped []bool, widths []int, i
 		wr := i < len(wrapped) && wrapped[i]
 		s.pushLine(lines[i], wr, w, id, false)
 	}
-}
-
-func (s *Scrollback) setUniform(lines [][]Cell, wrapped []bool, width int) {
-	widths := make([]int, len(lines))
-	for i := range widths {
-		widths[i] = width
-	}
-	s.setMixed(lines, wrapped, widths)
 }
 
 // droppedLines is the number of oldest lines evicted so far. Owners use the

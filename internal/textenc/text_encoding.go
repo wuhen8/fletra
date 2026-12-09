@@ -113,18 +113,3 @@ func encodeEditableText(text, encoding string) ([]byte, error) {
 		return nil, errors.New(i18n.L("未知文本编码：") + strings.TrimSpace(encoding))
 	}
 }
-
-func textEncodingLabel(encoding string) string {
-	switch encoding {
-	case textEncodingUTF8BOM:
-		return "UTF-8 BOM"
-	case textEncodingUTF16LE:
-		return "UTF-16 LE"
-	case textEncodingUTF16BE:
-		return "UTF-16 BE"
-	case textEncodingGB18030:
-		return "GB18030"
-	default:
-		return "UTF-8"
-	}
-}

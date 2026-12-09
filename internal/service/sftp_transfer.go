@@ -475,7 +475,7 @@ func (f *Files) DownloadFolderManaged(ctx context.Context, hostID, remotePath, l
 		zw := zip.NewWriter(dst)
 		rootHdr := &zip.FileHeader{Name: name + "/", Method: zip.Store}
 		rootHdr.SetMode(info.Mode())
-		rootHdr.SetModTime(info.ModTime())
+		rootHdr.Modified = info.ModTime()
 		if _, err := zw.CreateHeader(rootHdr); err != nil {
 			_ = zw.Close()
 			return fmt.Errorf(L("写入 ZIP 目录失败：%w"), err)

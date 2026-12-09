@@ -90,10 +90,6 @@ func (d *desk) localSessionCommandRunning(ls *localSession) bool {
 	return true
 }
 
-func (d *desk) localRunning() bool {
-	return d.localSessionRunning(d.currentLocalSession())
-}
-
 func (d *desk) localView(c *ui.Context) {
 	t := c.Theme()
 	ls := d.currentLocalSession()
@@ -276,10 +272,6 @@ func (d *desk) localToolbar(c *ui.Context, ls *localSession) {
 	})
 }
 
-func (d *desk) localStatusText() string {
-	return localStatusTextFor(d.currentLocalSession())
-}
-
 func localStatusTextFor(ls *localSession) string {
 	switch {
 	case ls == nil:
@@ -295,10 +287,6 @@ func localStatusTextFor(ls *localSession) string {
 	default:
 		return L("未启动")
 	}
-}
-
-func (d *desk) localStatusKey() string {
-	return localStatusKeyFor(d.currentLocalSession())
 }
 
 func localStatusKeyFor(ls *localSession) string {

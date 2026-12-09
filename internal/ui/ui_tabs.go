@@ -298,16 +298,6 @@ func (d *desk) hasMainTabs() bool {
 	return false
 }
 
-func (d *desk) hostTabIDs() []string {
-	out := make([]string, 0, len(d.tabs))
-	for _, t := range d.tabs {
-		if t.Kind == "host" {
-			out = append(out, t.HostID)
-		}
-	}
-	return out
-}
-
 func (d *desk) activateTab(t workTab) {
 	if t.Detached {
 		if dw := d.detachedTabs[t.ID]; dw != nil && dw.Win != nil {

@@ -182,14 +182,12 @@ type desk struct {
 	selection      ui.Selection[string]
 	multiSelecting bool
 
-	mu             sync.Mutex
 	status         map[string]string
 	connInfo       map[string]ConnectResult
 	screen         string
 	current        string
 	currentSession string
 	search         string
-	lastError      string
 
 	section          string
 	sidePanel        string
@@ -348,7 +346,6 @@ type desk struct {
 	batchTab       int
 	batchKind      string
 	batchRunning   bool
-	batchIds       []string
 	batchOrder     []string
 	batch          map[string]*batchHostState
 	batchCancel    func()
@@ -1500,10 +1497,6 @@ func (d *desk) groupRow(c *ui.Context, group, name string) {
 			}
 		}
 	})
-}
-
-func (d *desk) hostRow(c *ui.Context, h HostSummary) {
-	d.hostRowAt(c, h, 0)
 }
 
 func (d *desk) hostRowAt(c *ui.Context, h HostSummary, indent int) {

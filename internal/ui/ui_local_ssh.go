@@ -402,10 +402,6 @@ func (d *desk) clearLocalTarget(ls *localSession) {
 	}
 }
 
-func (d *desk) unbindLocalHost(ls *localSession) {
-	d.clearLocalTarget(ls)
-}
-
 // trackLocalCommand keeps a small line buffer for detecting an ssh command.
 // Shell line editing can desynchronize it; any cursor/history key clears the
 // buffer so it will not bind to a stale or guessed command.

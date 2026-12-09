@@ -537,16 +537,6 @@ func batchStatusText(bs *batchHostState) string {
 	}
 }
 
-func (d *desk) resetBatchProgress(id string, status string) {
-	bs := d.batch[id]
-	if bs == nil {
-		return
-	}
-	if bs.Status != "waiting" {
-		bs.Status = status
-	}
-}
-
 func (d *desk) applyConnect(r ConnectResult) {
 	bs := d.batch[r.HostID]
 	if bs == nil {

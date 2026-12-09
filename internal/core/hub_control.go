@@ -70,7 +70,7 @@ func (h *Hub) controlClient(ctx context.Context, hostID, socket string) (*sftp.C
 		cancel()
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
-		msg := string(c.stderr.Bytes())
+		msg := c.stderr.String()
 		if msg != "" {
 			return nil, fmt.Errorf(L("打开 SFTP 失败：%s"), msg)
 		}

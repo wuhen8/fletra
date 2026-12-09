@@ -614,7 +614,7 @@ func (f *Files) DownloadFolder(ctx context.Context, hostID, remotePath, localZip
 		zw := zip.NewWriter(dst)
 		rootHdr := &zip.FileHeader{Name: name + "/", Method: zip.Store}
 		rootHdr.SetMode(info.Mode())
-		rootHdr.SetModTime(info.ModTime())
+		rootHdr.Modified = info.ModTime()
 		if _, err := zw.CreateHeader(rootHdr); err != nil {
 			_ = zw.Close()
 			return fmt.Errorf(L("写入 ZIP 目录失败：%w"), err)
@@ -657,7 +657,7 @@ func zipRemoteFolder(ctx context.Context, client *sftp.Client, zw *zip.Writer, r
 		if info.IsDir() {
 			hdr := &zip.FileHeader{Name: rel + "/", Method: zip.Store}
 			hdr.SetMode(info.Mode())
-			hdr.SetModTime(info.ModTime())
+			hdr.Modified = info.ModTime()
 			if _, err := zw.CreateHeader(hdr); err != nil {
 				return fmt.Errorf(L("写入 ZIP 目录失败：%w"), err)
 			}
@@ -672,7 +672,7 @@ func zipRemoteFolder(ctx context.Context, client *sftp.Client, zw *zip.Writer, r
 		}
 		hdr := &zip.FileHeader{Name: rel, Method: zip.Deflate}
 		hdr.SetMode(info.Mode())
-		hdr.SetModTime(info.ModTime())
+		hdr.Modified = info.ModTime()
 		w, err := zw.CreateHeader(hdr)
 		if err != nil {
 			_ = src.Close()

@@ -186,13 +186,9 @@ func mqttPasswordKey() string { return core.MQTTPasswordKey() }
 
 func hostPasswordKey(id string) string { return core.HostPasswordKey(id) }
 
-func hostPassphraseKey(id string) string { return core.HostPassphraseKey(id) }
-
 func hostRootPasswordKey(id string) string { return core.HostRootPasswordKey(id) }
 
 func credentialPasswordKey(id string) string { return core.CredentialPasswordKey(id) }
-
-func credentialPassphraseKey(id string) string { return core.CredentialPassphraseKey(id) }
 
 func newCredentialID() string { return core.NewCredentialID() }
 
@@ -206,11 +202,7 @@ func CloseSFTPOnCancel(ctx context.Context, client *sftp.Client) func() bool {
 
 func normalizeGroupName(name string) string { return core.NormalizeGroupName(name) }
 
-func newHostID() string { return core.NewHostID() }
-
 func defaultSettings() Settings { return core.DefaultSettings() }
-
-func touch(h *HostConfig) { core.TouchHost(h) }
 
 func labelIs(label, source string) bool { return core.LabelIs(label, source) }
 

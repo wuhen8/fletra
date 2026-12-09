@@ -68,9 +68,6 @@ func newScreen(w, h int, m *modes, alt bool, sb *Scrollback, reflow bool) *Scree
 	return s
 }
 
-func (s *Screen) width() int  { return s.w }
-func (s *Screen) height() int { return s.h }
-
 func (s *Screen) cellAt(x, y int) *Cell {
 	if x < 0 || x >= s.w || y < 0 || y >= s.h {
 		return nil

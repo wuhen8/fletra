@@ -173,10 +173,6 @@ func (e *Emulator) reserveImage(id uint32, w, h int) *Image {
 	return img
 }
 
-func (e *Emulator) storeImage(id uint32, src image.Image, cols, rows int) *Image {
-	return e.storeImageAt(id, src, cols, rows, true)
-}
-
 func (e *Emulator) storeImageAt(id uint32, src image.Image, cols, rows int, display bool) *Image {
 	if src == nil {
 		return nil
@@ -1246,9 +1242,7 @@ type itermDimension struct {
 
 // handleITerm2 handles OSC 1337;File=...:base64.
 func (e *Emulator) handleITerm2(payload string) {
-	if strings.HasPrefix(payload, "File=") {
-		payload = payload[len("File="):]
-	}
+	payload = strings.TrimPrefix(payload, "File=")
 	args, data, ok := strings.Cut(payload, ":")
 	if !ok {
 		return

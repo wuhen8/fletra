@@ -33,20 +33,6 @@ func (r *reflowState) newLine() []Cell {
 	return line
 }
 
-func (r *reflowState) newCells(n int) []Cell {
-	if n < 1 {
-		return nil
-	}
-	if r.bufAt+n > len(r.buf) {
-		size := max(32<<10, n)
-		r.buf = make([]Cell, size)
-		r.bufAt = 0
-	}
-	line := r.buf[r.bufAt : r.bufAt+n : r.bufAt+n]
-	r.bufAt += n
-	return line
-}
-
 func makeLine(width int) []Cell {
 	// The zero Cell is a blank single-width cell; avoid touching every slot
 	// when a large history is rewrapped.
