@@ -187,19 +187,21 @@ type OrchestrationConfig struct {
 // The task can be saved and run repeatedly; its own run history and log
 // identity stay separate from the package itself.
 type TaskConfig struct {
-	ID               string    `json:"id"`
-	Name             string    `json:"name"`
-	Description      string    `json:"description,omitempty"`
-	FlowID           string    `json:"flowId"`
-	Groups           []string  `json:"groups,omitempty"`
-	IncludeUngrouped bool      `json:"includeUngrouped,omitempty"`
-	HostIDs          []string  `json:"hostIds,omitempty"`
-	Concurrency      int       `json:"concurrency,omitempty"`
-	CreatedAt        time.Time `json:"createdAt"`
-	UpdatedAt        time.Time `json:"updatedAt"`
-	LastRunAt        time.Time `json:"lastRunAt,omitempty"`
-	LastStatus       string    `json:"lastStatus,omitempty"`
-	LastResult       string    `json:"lastResult,omitempty"`
+	ID               string   `json:"id"`
+	Name             string   `json:"name"`
+	Description      string   `json:"description,omitempty"`
+	FlowID           string   `json:"flowId"`
+	Groups           []string `json:"groups,omitempty"`
+	IncludeUngrouped bool     `json:"includeUngrouped,omitempty"`
+	HostIDs          []string `json:"hostIds,omitempty"`
+	Concurrency      int      `json:"concurrency,omitempty"`
+	// TimeoutMinutes caps the whole run; 0 means no limit (stop manually).
+	TimeoutMinutes int       `json:"timeoutMinutes,omitempty"`
+	CreatedAt      time.Time `json:"createdAt"`
+	UpdatedAt      time.Time `json:"updatedAt"`
+	LastRunAt      time.Time `json:"lastRunAt,omitempty"`
+	LastStatus     string    `json:"lastStatus,omitempty"`
+	LastResult     string    `json:"lastResult,omitempty"`
 }
 
 // HostConfig is a host as it is stored; secrets are kept apart, in the vault.

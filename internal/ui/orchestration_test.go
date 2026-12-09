@@ -637,3 +637,104 @@ fi
 		t.Fatalf("result missing: %q", d.taskResult)
 	}
 }
+
+// A script may leave a symlink in its work directory (for example
+// `ln -s /var/log/app ./logs`). Cleanup must remove the link only.
+func TestFlowCleanupDoesNotFollowSymlinkOutOfWork(t *testing.T) {
+	base := t.TempDir()
+	srv := startTestSSH(t, "pw")
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{
+		Name: "link-host", Address: "127.0.0.1", Port: srv.port(),
+		Username: "tester", Password: "pw", PasswordChanged: true, AuthMode: AuthPassword,
+	})
+	d.reloadHosts()
+	keep := filepath.Join(base, "precious")
+	if err := os.MkdirAll(keep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(keep, "data.txt"), []byte("keep me\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d.newFlow()
+	d.flowDraft.Name = "leaves a symlink"
+	d.flowDraft.RemoteDir = filepath.Join(base, "remote")
+	d.flowArtifactText = "."
+	d.flowDraft.Script = "ln -s " + shellQuote(keep) + " ./logs\n"
+	if !d.saveFlowDraft(true) {
+		t.Fatal("save flow failed")
+	}
+	d.newTaskForFlow(d.flowDraft.ID)
+	d.taskDraft.Name = "symlink task"
+	d.taskDraft.HostIDs = []string{h.ID}
+	d.startTaskRun()
+	select {
+	case <-d.taskDoneCh:
+	case <-time.After(30 * time.Second):
+		t.Fatal("flow did not finish")
+	}
+	bs := d.taskHosts[h.ID]
+	if bs == nil || bs.Status != "done" {
+		t.Fatalf("host state = %+v", bs)
+	}
+	if _, err := os.Stat(filepath.Join(keep, "data.txt")); err != nil {
+		t.Fatalf("cleanup followed a symlink and deleted files outside the work directory: %v", err)
+	}
+}
+
+func TestFlowWorkDirectoryIsPrivate(t *testing.T) {
+	srv := startTestSSH(t, "pw")
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{
+		Name: "perm-host", Address: "127.0.0.1", Port: srv.port(),
+		Username: "tester", Password: "pw", PasswordChanged: true, AuthMode: AuthPassword,
+	})
+	d.reloadHosts()
+	base := t.TempDir()
+	modeFile := filepath.Join(base, "mode.txt")
+	d.newFlow()
+	d.flowDraft.Name = "private work dir"
+	d.flowDraft.RemoteDir = filepath.Join(base, "remote")
+	// The work directory is deleted when the run ends, so the script records
+	// its own permissions in a file outside the directory.
+	d.flowDraft.Script = "stat -c %a \"$FLETRA_WORKDIR\" > " + shellQuote(modeFile) + "\n"
+	if !d.saveFlowDraft(true) {
+		t.Fatal("save flow failed")
+	}
+	d.newTaskForFlow(d.flowDraft.ID)
+	d.taskDraft.HostIDs = []string{h.ID}
+	d.startTaskRun()
+	select {
+	case <-d.taskDoneCh:
+	case <-time.After(30 * time.Second):
+		t.Fatal("flow did not finish")
+	}
+	bs := d.taskHosts[h.ID]
+	if bs == nil || bs.Status != "done" {
+		t.Fatalf("host state = %+v", bs)
+	}
+	mode, err := os.ReadFile(modeFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(mode)) != "700" {
+		t.Fatalf("work directory mode = %q, want 700", strings.TrimSpace(string(mode)))
+	}
+}
+
+// "db", "db", "db-2" must give three distinct result folders.
+func TestFlowHostFoldersAvoidSecondRoundCollisions(t *testing.T) {
+	m := flowHostFolders([]HostSummary{{ID: "1", Name: "db"}, {ID: "2", Name: "db"}, {ID: "3", Name: "db-2"}, {ID: "4", Name: "db-2"}})
+	seen := map[string]bool{}
+	for id, folder := range m {
+		if folder == "" {
+			t.Fatalf("host %s has no folder", id)
+		}
+		if seen[folder] {
+			t.Fatalf("folder %q used twice: %v", folder, m)
+		}
+		seen[folder] = true
+	}
+}

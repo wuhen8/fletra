@@ -336,7 +336,16 @@ func (d *desk) beginTaskRun(task TaskConfig, flow OrchestrationConfig, hosts []H
 	d.taskRunning = true
 	d.taskStopping = false
 	d.taskStarted = time.Now()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	// A task used to be killed after a fixed 30 minutes, which cut off
+	// long batch jobs with no way to change it. The cap is now per task
+	// and 0 means unlimited; each host can still be stopped by hand.
+	var ctx context.Context
+	var cancel context.CancelFunc
+	if task.TimeoutMinutes > 0 {
+		ctx, cancel = context.WithTimeout(context.Background(), time.Duration(task.TimeoutMinutes)*time.Minute)
+	} else {
+		ctx, cancel = context.WithCancel(context.Background())
+	}
 	d.taskCancel = cancel
 	d.taskDoneCh = make(chan struct{})
 	done := d.taskDoneCh
@@ -433,7 +442,7 @@ func (d *desk) startTaskRun() {
 		d.taskHosts[h.ID] = &taskHostState{ID: h.ID, Status: "waiting", Phase: L("等待")}
 	}
 	d.taskTotal = len(hosts)
-	d.taskRunID = "task-" + time.Now().Format("20060102-150405") + "-" + randomSuffix(3)
+	d.taskRunID = "task-" + time.Now().Format("20060102-150405") + "-" + randomSuffix(8) // separates run directories on shared remote /tmp
 	d.beginTaskRun(task, flow, hosts)
 }
 

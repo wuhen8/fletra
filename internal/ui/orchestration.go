@@ -313,10 +313,13 @@ func flowHostFolders(hosts []HostSummary) map[string]string {
 		if base == "" || base == "execution.log" {
 			base = "host"
 		}
-		used[base]++
-		if used[base] > 1 {
+		// "db", "db", "db-2" would otherwise give two hosts the folder
+		// "db-2" and let one host's retry delete the other's results.
+		for used[base] > 0 {
+			used[base]++
 			base = fmt.Sprintf("%s-%d", base, used[base])
 		}
+		used[base]++
 		out[h.ID] = base
 	}
 	return out
@@ -428,6 +431,12 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 	}
 	if err := mkdirAll(sc, work); err != nil {
 		return fail(err)
+	}
+	// Inputs and the temporary secret file live here. SFTP creates files with
+	// the server default mode, so the directory itself must keep other local
+	// users out; it is still empty at this point.
+	if err := sc.Chmod(work, 0o700); err != nil {
+		return fail(fmt.Errorf(L("设置工作目录权限失败：%w"), err))
 	}
 
 	plan, err := flowUploadPlan(flow.InputFiles, work)
@@ -556,7 +565,7 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 		if job.staged != "" {
 			remote = job.staged
 		}
-		n, err := downloadRemotePath(ctx, sc, remote, job.local)
+		n, err := downloadRemotePath(ctx, sc, remote, job.local, flowArtifactStaging)
 		if err != nil {
 			artifactErrs = append(artifactErrs, fmt.Sprintf("%s：%v", job.raw, err))
 			continue
@@ -635,7 +644,7 @@ func uploadRemoteBytes(sc *sftp.Client, remote string, data []byte) error {
 	chmodErr := f.Chmod(0o600)
 	closeErr := f.Close()
 	if chmodErr != nil {
-		return nil
+		return chmodErr
 	}
 	return closeErr
 }
@@ -735,7 +744,13 @@ func flowStageArtifact(ctx context.Context, sc *sftp.Client, target *execTarget,
 	return dest, nil
 }
 
-func downloadRemotePath(ctx context.Context, sc *sftp.Client, remote, local string) (int, error) {
+const flowArtifactStaging = "_fletra_results"
+
+// downloadRemotePath downloads a file or a directory tree. Symlinks are
+// skipped, and skip names a directory that must not be packaged when the
+// work directory itself is a result path: the root staging copy would
+// otherwise appear twice in the results.
+func downloadRemotePath(ctx context.Context, sc *sftp.Client, remote, local, skip string) (int, error) {
 	info, err := sc.Stat(remote)
 	if err != nil {
 		return 0, errors.New(L("远端路径不存在"))
@@ -752,10 +767,10 @@ func downloadRemotePath(ctx context.Context, sc *sftp.Client, remote, local stri
 	}
 	n := 0
 	for _, entry := range entries {
-		if entry.Mode()&os.ModeSymlink != 0 {
+		if entry.Mode()&os.ModeSymlink != 0 || (skip != "" && entry.Name() == skip) {
 			continue
 		}
-		count, err := downloadRemotePath(ctx, sc, path.Join(remote, entry.Name()), filepath.Join(local, entry.Name()))
+		count, err := downloadRemotePath(ctx, sc, path.Join(remote, entry.Name()), filepath.Join(local, entry.Name()), skip)
 		if err != nil {
 			return n, err
 		}

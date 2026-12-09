@@ -944,6 +944,11 @@ func buildUploadPlan(localPaths []string, remoteDir string) ([]UploadItem, error
 		return nil, errors.New(L("没有可上传的文件"))
 	}
 	sort.Slice(plan, func(i, j int) bool { return plan[i].Remote < plan[j].Remote })
+	for i := 1; i < len(plan); i++ {
+		if plan[i].Remote == plan[i-1].Remote {
+			return nil, fmt.Errorf(L("%s 和 %s 上传后都是 %s，会互相覆盖；请把文件改成不同的名字"), plan[i-1].Local, plan[i].Local, plan[i].Remote)
+		}
+	}
 	return plan, nil
 }
 
@@ -1099,12 +1104,17 @@ func mkdirAll(client *sftp.Client, dir string) error {
 	return nil
 }
 
+// removeAll deletes a remote tree without following symbolic links. Stat
+// follows links, so a link to a directory would otherwise be read and emptied
+// through the link: a script that leaves `ln -s /data/logs ./logs` in its work
+// directory would have /data/logs wiped at cleanup. Lstat sees the link itself
+// and only the link is removed.
 func removeAll(client *sftp.Client, remotePath string) error {
-	info, err := client.Stat(remotePath)
+	info, err := client.Lstat(remotePath)
 	if err != nil {
 		return err
 	}
-	if !info.IsDir() {
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 		return client.Remove(remotePath)
 	}
 	entries, err := client.ReadDir(remotePath)
@@ -1112,6 +1122,12 @@ func removeAll(client *sftp.Client, remotePath string) error {
 		return err
 	}
 	for _, entry := range entries {
+		if entry.Mode()&os.ModeSymlink != 0 {
+			if err := client.Remove(path.Join(remotePath, entry.Name())); err != nil {
+				return err
+			}
+			continue
+		}
 		if err := removeAll(client, path.Join(remotePath, entry.Name())); err != nil {
 			return err
 		}

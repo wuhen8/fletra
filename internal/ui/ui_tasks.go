@@ -203,6 +203,9 @@ func (d *desk) emptyTaskView(c *ui.Context) {
 	})
 }
 
+// taskTimeoutChoices lists the selectable whole-run limits; "0" is unlimited.
+var taskTimeoutChoices = []string{"0", "15", "30", "60", "120", "240"}
+
 func (d *desk) taskSettingsCard(c *ui.Context) {
 	t := c.Theme()
 	card(c, func() {
@@ -235,6 +238,20 @@ func (d *desk) taskSettingsCard(c *ui.Context) {
 			ui.Textf(c, L("%d 台目标 · 最多同时 %d 台"), d.taskTargetCount(d.taskDraft), taskConcurrency(d.taskDraft.Concurrency)).FontSize(10).TextColor(t.TextMuted).Grow(1)
 		})
 		ui.Text(c, L("完成一台立即释放并发位，下一台马上开始；不等待整批结束。")).FontSize(10).TextColor(t.TextMuted)
+		ui.Field(c, L("超时"), func() {
+			minutes := "0"
+			if d.taskDraft.TimeoutMinutes > 0 {
+				minutes = fmt.Sprintf("%d", d.taskDraft.TimeoutMinutes)
+			}
+			sel := ui.Select(c, &minutes, taskTimeoutChoices).Label(L("任务超时")).Width(110)
+			sel.Disabled(d.taskRunning)
+			if sel.Changed() {
+				if v, err := strconv.Atoi(minutes); err == nil {
+					d.taskDraft.TimeoutMinutes = v
+				}
+			}
+		}).Width(110)
+		ui.Text(c, L("整个任务的最长运行时间；到点后所有主机都会停止。")).FontSize(10).TextColor(t.TextMuted)
 	})
 }
 
