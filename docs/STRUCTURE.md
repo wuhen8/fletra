@@ -29,3 +29,5 @@
 | `internal/textenc/` | 文本编码转换 |
 
 `internal/ui` 内部按 `ui_*.go`、`terminal*.go`、`orchestration.go`、`task*.go` 等文件名分组，只做界面和交互，不直接持有 SSH/SFTP 客户端。`internal/service` 通过 `core.App` 访问连接与存储，UI 只调用服务方法。
+
+界面框架固定在 MyGo `v0.11.1`，这是 0.x 线的最后一个发布。MyGo `v1.0`（beta）是按保留模式重写的另一套 API：视图函数不再接收 `ui.Context`、状态改为 signal、颜色和尺寸移到 `style` 包，没有兼容层。升级意味着重写 `internal/ui` 的全部界面代码，因此没有直接改版本；移植需要单开分支，先拿一个独立窗口试点。
