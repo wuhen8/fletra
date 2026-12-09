@@ -10,7 +10,7 @@ import (
 	"github.com/wuhen8/fletra/internal/auth"
 )
 
-// Compatibility exports used while the UI layer still lives in internal/app.
+// Compatibility exports used while the UI layer still lives in internal/service.
 
 func SafeLogFileName(name string) string { return safeLogFileName(name) }
 

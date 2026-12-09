@@ -375,7 +375,7 @@ make ci        # test + vet
 |---|---|
 | `main.go` | 唯一入口，调用 `internal/ui.Run` |
 | `internal/ui/` | 原生窗口、页面路由、主机/文件/编排/任务/设置界面、终端渲染与交互、应用启动 |
-| `internal/app/` | 业务服务层：主机与凭据、会话、批量执行、SFTP/FTP 文件操作、SSH 配置同步 |
+| `internal/service/` | 业务服务层：主机与凭据、会话、批量执行、SFTP/FTP 文件操作、SSH 配置同步 |
 | `internal/core/` | 应用核心：`App` 组合、SSH 连接池与 Hub、Agent Hub、执行身份、加密变量、串口/Telnet、终端会话与缓冲、存储与模型兼容层 |
 | `internal/agent/` | MQTT Agent 的发现、PTY 会话、命令 Shell 与主密钥 |
 | `internal/agentproto/` | Agent 协议消息与常量 |

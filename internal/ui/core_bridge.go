@@ -6,7 +6,7 @@ import (
 
 	"github.com/pkg/sftp"
 
-	svc "github.com/wuhen8/fletra/internal/app"
+	svc "github.com/wuhen8/fletra/internal/service"
 
 	"github.com/wuhen8/fletra/internal/core"
 )
