@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wuhen8/fletra/internal/auth"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -98,7 +99,7 @@ func (h *Hub) resolveProxyHost(spec string) (HostConfig, error) {
 		return HostConfig{}, err
 	}
 	if user == "" {
-		user = defaultCredentialUsername(h.store)
+		user = auth.DefaultCredentialUsername(h.store)
 		if user == "" {
 			user = localSSHUser()
 		}
@@ -142,7 +143,7 @@ func parseProxySpec(spec string) (user, host string, port int, err error) {
 }
 
 func (h *Hub) openProxyClient(ctx context.Context, jump HostConfig, parent *ssh.Client, timeout time.Duration) (*ssh.Client, error) {
-	plan, err := buildAuthPlan(h.store, jump)
+	plan, err := auth.BuildPlan(h.store, jump)
 	if err != nil {
 		return nil, fmt.Errorf(L("跳板机 %s 凭据不可用：%w"), jump.Name, err)
 	}

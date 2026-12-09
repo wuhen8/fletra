@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/wuhen8/fletra/internal/auth"
 )
 
 // Batch runs work on many hosts at once.
@@ -31,11 +32,11 @@ func (b *Batch) concurrency() int {
 
 // Connect logs in to every host, in parallel, and streams one result per
 // host as it completes.
-func (b *Batch) Connect(ctx context.Context, hostIDs []string, override *AuthOverride, results *mygo.Channel[ConnectResult]) error {
+func (b *Batch) Connect(ctx context.Context, hostIDs []string, override *auth.Override, results *mygo.Channel[ConnectResult]) error {
 	return b.connectAll(ctx, hostIDs, override, results.Send)
 }
 
-func (b *Batch) connectAll(ctx context.Context, hostIDs []string, override *AuthOverride, emit func(ConnectResult) error) error {
+func (b *Batch) connectAll(ctx context.Context, hostIDs []string, override *auth.Override, emit func(ConnectResult) error) error {
 	ids, err := checkIDs(b.app, hostIDs)
 	if err != nil {
 		return err

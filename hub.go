@@ -15,6 +15,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/pkg/sftp"
+	"github.com/wuhen8/fletra/internal/auth"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -137,7 +138,7 @@ func (h *Hub) Connect(ctx context.Context, hostID string) ConnectResult {
 
 // ConnectWith logs in with a one-off authentication override, used by the
 // batch login form. An already connected host keeps its connection.
-func (h *Hub) ConnectWith(ctx context.Context, hostID string, override *AuthOverride) ConnectResult {
+func (h *Hub) ConnectWith(ctx context.Context, hostID string, override *auth.Override) ConnectResult {
 	res := ConnectResult{HostID: hostID}
 	start := time.Now()
 	conn, err := h.ensure(ctx, hostID, override)
@@ -167,13 +168,13 @@ func (h *Hub) Ensure(ctx context.Context, hostID string) (*Connection, error) {
 	return h.ensure(ctx, hostID, nil)
 }
 
-func (h *Hub) ensure(ctx context.Context, hostID string, override *AuthOverride) (*Connection, error) {
+func (h *Hub) ensure(ctx context.Context, hostID string, override *auth.Override) (*Connection, error) {
 	return h.ensureKey(ctx, hostID, hostID, override)
 }
 
 // ensureKey keeps one independent SSH connection per connection key. hostID
 // still identifies the saved host for authentication, status and terminals.
-func (h *Hub) ensureKey(ctx context.Context, hostID, key string, override *AuthOverride) (*Connection, error) {
+func (h *Hub) ensureKey(ctx context.Context, hostID, key string, override *auth.Override) (*Connection, error) {
 	if key == "" {
 		key = hostID
 	}
@@ -211,7 +212,7 @@ func (h *Hub) ensureKey(ctx context.Context, hostID, key string, override *AuthO
 // It is used for root execution: the root login must not replace the host's
 // normal cached connection. The returned cleanup closes the client and any
 // proxy jumpers.
-func (h *Hub) ClientAs(ctx context.Context, hostID string, override *AuthOverride) (*ssh.Client, func(), error) {
+func (h *Hub) ClientAs(ctx context.Context, hostID string, override *auth.Override) (*ssh.Client, func(), error) {
 	host, err := h.store.Host(hostID)
 	if err != nil {
 		return nil, nil, err
@@ -219,7 +220,7 @@ func (h *Hub) ClientAs(ctx context.Context, hostID string, override *AuthOverrid
 	if !isSSHProtocol(host.Protocol) {
 		return nil, nil, errors.New(L("该主机不是 SSH 协议"))
 	}
-	plan, err := buildAuthPlanOverride(h.store, host, override)
+	plan, err := auth.BuildPlanOverride(h.store, host, override)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -262,7 +263,7 @@ func (h *Hub) ClientAs(ctx context.Context, hostID string, override *AuthOverrid
 	return client, cleanup, nil
 }
 
-func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, override *AuthOverride) error {
+func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, override *auth.Override) error {
 	conn.mu.Lock()
 	defer conn.mu.Unlock()
 	if conn.aborting.Load() {
@@ -271,7 +272,7 @@ func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, overr
 	if conn.client != nil {
 		return nil
 	}
-	plan, err := buildAuthPlanOverride(h.store, host, override)
+	plan, err := auth.BuildPlanOverride(h.store, host, override)
 	if err != nil {
 		h.forget(conn)
 		return err
@@ -385,7 +386,7 @@ func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, overr
 
 // authFailureHint turns ssh's "no supported methods remain" into a message
 // that names the missing credential instead of only the attempted methods.
-func authFailureHint(plan *authPlan) string {
+func authFailureHint(plan *auth.Plan) string {
 	switch {
 	case plan.Key && plan.Password:
 		return L("服务器拒绝了私钥和密码。请检查用户名、私钥/口令、密码，以及服务器允许的认证方式")

@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/auth"
 )
 
 func (d *desk) openBatch(tab int) {
@@ -578,7 +579,7 @@ func (d *desk) startBatchLogin() {
 		d.toastErr(L("请至少选择一台主机"))
 		return
 	}
-	override := &AuthOverride{Mode: d.batchAuthMode, Password: d.batchPassword}
+	override := &auth.Override{Mode: d.batchAuthMode, Password: d.batchPassword}
 	passwordSet := override.Password != ""
 	d.batchPassword = ""
 	d.prepareBatch(ids, "login")

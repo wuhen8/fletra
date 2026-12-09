@@ -27,6 +27,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/text/encoding/simplifiedchinese"
 
+	"github.com/wuhen8/fletra/internal/auth"
 	"github.com/wuhen8/fletra/internal/textenc"
 )
 
@@ -1117,7 +1118,7 @@ func TestBatchPasswordOverrideIsOneOff(t *testing.T) {
 		Username: "tester", AuthMode: AuthKey,
 	})
 	var got []ConnectResult
-	err := (&Batch{app: app}).connectAll(context.Background(), []string{host.ID}, &AuthOverride{
+	err := (&Batch{app: app}).connectAll(context.Background(), []string{host.ID}, &auth.Override{
 		Mode: AuthPassword, Password: "pw",
 	}, func(r ConnectResult) error {
 		got = append(got, r)
@@ -1250,7 +1251,7 @@ func TestOnDemandPasswordRecovery(t *testing.T) {
 	} else if !isAuthError(res.Error) {
 		t.Fatalf("error is not recognized as auth failure: %s", res.Error)
 	}
-	res := app.hub.ConnectWith(context.Background(), host.ID, &AuthOverride{Mode: AuthAuto, Password: "right"})
+	res := app.hub.ConnectWith(context.Background(), host.ID, &auth.Override{Mode: AuthAuto, Password: "right"})
 	if !res.Ok {
 		t.Fatalf("interactive password failed: %s", res.Error)
 	}

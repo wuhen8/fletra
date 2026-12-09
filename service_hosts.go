@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/wuhen8/fletra/internal/auth"
 )
 
 // Hosts is the service the page calls to manage hosts and credentials.
@@ -328,8 +329,8 @@ func (a *App) summary(hc HostConfig) HostSummary {
 	hasRootPassword := false
 	fingerprint := ""
 	if protocol == ProtocolSSH {
-		label, keySource, passwordSource, credID, credName, hasKey, _ = credentialSummary(a.store, hc)
-		effective := resolveHost(a.store, hc)
+		label, keySource, passwordSource, credID, credName, hasKey, _ = auth.Summary(a.store, hc)
+		effective := auth.Resolve(a.store, hc)
 		username = effective.Username
 		hasPassword = a.store.Vault().Has(hostPasswordKey(hc.ID)) || a.store.HasTempPassword(hc.ID)
 		hasPassphrase = a.store.Vault().Has(hostPassphraseKey(hc.ID))
