@@ -64,10 +64,10 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		return h.app.summary(hc), nil
 	}
 	address := strings.TrimSpace(in.Address)
-	serialPort := strings.TrimSpace(in.SerialPort)
+	serialDevice := strings.TrimSpace(in.SerialPort)
 	port := in.Port
 	if protocol == ProtocolSerial {
-		if serialPort == "" {
+		if serialDevice == "" {
 			return HostSummary{}, errors.New(L("请填写串口设备"))
 		}
 		port = 0
@@ -110,7 +110,7 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 	}
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
-		name = serialPort
+		name = serialDevice
 		if protocol != ProtocolSerial {
 			name = address
 		}
@@ -167,7 +167,7 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		Protocol:          protocol,
 		Address:           address,
 		Port:              port,
-		SerialPort:        serialPort,
+		SerialPort:        serialDevice,
 		Username:          strings.TrimSpace(in.Username),
 		CredentialID:      credentialID,
 		Group:             strings.TrimSpace(in.Group),

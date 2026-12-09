@@ -23,7 +23,7 @@ func TestSerialPortConfigurationAndRawIO(t *testing.T) {
 	name := tty.Name()
 	_ = tty.Close()
 
-	f, err := openSerialDevice(name, HostConfig{
+	f, err := serialport.Open(name, HostConfig{
 		SerialBaud: 115200, SerialDataBits: 8, SerialStopBits: 1,
 		SerialParity: SerialParityNone, SerialFlow: SerialFlowNone,
 	})

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/wuhen8/fletra/internal/serialport"
 	"io"
 	"runtime"
 	"strings"
@@ -24,7 +25,7 @@ type SerialShell struct {
 	SID         string
 	HostIDValue string
 	device      string
-	port        serialPort
+	port        serialport.Port
 	hub         *Hub
 
 	buf     terminalBuffer
@@ -86,7 +87,7 @@ func (h *Hub) openSerialShell(host HostConfig, cols, rows int) (ShellInfo, error
 	if err != nil {
 		return ShellInfo{}, err
 	}
-	port, err := openSerialDevice(device, host)
+	port, err := serialport.Open(device, host)
 	if err != nil {
 		release()
 		return ShellInfo{}, fmt.Errorf(L("打开串口 %s 失败：%w"), device, err)
@@ -149,14 +150,14 @@ func (s *SerialShell) ControlState() (dtr, rts bool) {
 }
 
 func (s *SerialShell) SetDTR(asserted bool) error {
-	return s.setControlLine(serialLineDTR, asserted)
+	return s.setControlLine(serialport.LineDTR, asserted)
 }
 
 func (s *SerialShell) SetRTS(asserted bool) error {
-	return s.setControlLine(serialLineRTS, asserted)
+	return s.setControlLine(serialport.LineRTS, asserted)
 }
 
-func (s *SerialShell) setControlLine(line serialControlLine, asserted bool) error {
+func (s *SerialShell) setControlLine(line serialport.ControlLine, asserted bool) error {
 	if s.Closed() {
 		return errTerminalClosed
 	}
@@ -167,9 +168,9 @@ func (s *SerialShell) setControlLine(line serialControlLine, asserted bool) erro
 	}
 	s.stateMu.Lock()
 	switch line {
-	case serialLineDTR:
+	case serialport.LineDTR:
 		s.dtr = asserted
-	case serialLineRTS:
+	case serialport.LineRTS:
 		s.rts = asserted
 	}
 	s.stateMu.Unlock()

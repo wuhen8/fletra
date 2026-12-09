@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
+	"github.com/wuhen8/fletra/internal/serialport"
 )
 
 // terminalOptionsMenuFor belongs to the terminal canvas. It carries the
@@ -82,17 +83,17 @@ func (d *desk) serialControlMenu(m *ui.Menu, sh *SerialShell) {
 	label := fmt.Sprintf(L("串口控制线（DTR %s / RTS %s）"), serialLineLevel(dtr), serialLineLevel(rts))
 	m.Submenu(label, func(sm *ui.Menu) {
 		if sm.Item(L("DTR 置高")).Chosen() {
-			d.setSerialControlLine(sh, serialLineDTR, true)
+			d.setSerialControlLine(sh, serialport.LineDTR, true)
 		}
 		if sm.Item(L("DTR 置低")).Chosen() {
-			d.setSerialControlLine(sh, serialLineDTR, false)
+			d.setSerialControlLine(sh, serialport.LineDTR, false)
 		}
 		sm.Separator()
 		if sm.Item(L("RTS 置高")).Chosen() {
-			d.setSerialControlLine(sh, serialLineRTS, true)
+			d.setSerialControlLine(sh, serialport.LineRTS, true)
 		}
 		if sm.Item(L("RTS 置低")).Chosen() {
-			d.setSerialControlLine(sh, serialLineRTS, false)
+			d.setSerialControlLine(sh, serialport.LineRTS, false)
 		}
 	})
 	if m.Item(L("发送 Break（250 ms）")).Chosen() {
@@ -111,12 +112,12 @@ func serialLineLevel(high bool) string {
 	return L("低")
 }
 
-func (d *desk) setSerialControlLine(sh *SerialShell, line serialControlLine, asserted bool) {
+func (d *desk) setSerialControlLine(sh *SerialShell, line serialport.ControlLine, asserted bool) {
 	var err error
 	switch line {
-	case serialLineDTR:
+	case serialport.LineDTR:
 		err = sh.SetDTR(asserted)
-	case serialLineRTS:
+	case serialport.LineRTS:
 		err = sh.SetRTS(asserted)
 	default:
 		err = errors.New(L("不支持的串口控制线"))
@@ -126,7 +127,7 @@ func (d *desk) setSerialControlLine(sh *SerialShell, line serialControlLine, ass
 		return
 	}
 	name := "DTR"
-	if line == serialLineRTS {
+	if line == serialport.LineRTS {
 		name = "RTS"
 	}
 	if asserted {

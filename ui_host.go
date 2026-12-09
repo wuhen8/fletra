@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
+	"github.com/wuhen8/fletra/internal/serialport"
 	"github.com/wuhen8/fletra/internal/term"
 )
 
@@ -934,7 +935,7 @@ func (d *desk) hostModalView(c *ui.Context) {
 						ui.Row(c).Gap(8).Children(func() {
 							ui.TextInput(c, &d.hostForm.SerialPort).Height(34).Placeholder("COM3 或 /dev/ttyUSB0").Label(L("串口设备")).Grow(1)
 							if ui.Button(c, L("扫描")).Clicked() {
-								d.serialPorts = serialPortCandidates()
+								d.serialPorts = serialport.Candidates()
 								if len(d.serialPorts) == 0 {
 									d.toastErr(L("未检测到串口设备，请手动填写设备路径"))
 								}
@@ -1058,7 +1059,7 @@ func (d *desk) openNewHost() {
 		SerialParity:      SerialParityNone,
 		SerialFlow:        SerialFlowNone,
 	}
-	d.serialPorts = serialPortCandidates()
+	d.serialPorts = serialport.Candidates()
 	d.hostModal = true
 }
 
@@ -1110,7 +1111,7 @@ func (d *desk) editHost(h HostSummary) {
 		KeepAliveCountMax: keepAliveCountValue(h),
 		LoginBlockID:      h.LoginBlockID,
 	}
-	d.serialPorts = serialPortCandidates()
+	d.serialPorts = serialport.Candidates()
 	d.hostModal = true
 }
 
@@ -1160,10 +1161,10 @@ func (d *desk) saveHost() {
 		return
 	}
 	addr := strings.TrimSpace(f.Address)
-	serialPort := strings.TrimSpace(f.SerialPort)
+	serialDevice := strings.TrimSpace(f.SerialPort)
 	port := 0
 	if protocol == ProtocolSerial {
-		if serialPort == "" {
+		if serialDevice == "" {
 			f.Err = L("请填写串口设备")
 			return
 		}
@@ -1241,7 +1242,7 @@ func (d *desk) saveHost() {
 		Protocol:             protocol,
 		Address:              addr,
 		Port:                 port,
-		SerialPort:           serialPort,
+		SerialPort:           serialDevice,
 		SerialBaud:           serialBaud,
 		SerialDataBits:       serialBits,
 		SerialStopBits:       serialStop,

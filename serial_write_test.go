@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"github.com/wuhen8/fletra/internal/serialport"
 	"testing"
 	"time"
 )
@@ -24,7 +25,7 @@ func (p *shortSerialPort) Close() error                    { return nil }
 func (p *shortSerialPort) SetReadDeadline(time.Time) error { return nil }
 func (p *shortSerialPort) Fd() uintptr                     { return 0 }
 func (p *shortSerialPort) ControlState() (bool, bool)      { return true, true }
-func (p *shortSerialPort) SetControlLine(serialControlLine, bool) error {
+func (p *shortSerialPort) SetControlLine(serialport.ControlLine, bool) error {
 	return nil
 }
 func (p *shortSerialPort) SendBreak(time.Duration) error { return nil }
