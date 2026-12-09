@@ -5,25 +5,26 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/theme"
 )
 
 func TestNormalizeThemeMode(t *testing.T) {
 	tests := map[string]string{
-		"":        appThemeSystem,
-		"system":  appThemeSystem,
-		"auto":    appThemeSystem,
-		"light":   appThemeLight,
-		"LIGHT":   appThemeLight,
-		"dark":    appThemeDark,
-		" dark ":  appThemeDark,
-		"unknown": appThemeSystem,
+		"":        theme.System,
+		"system":  theme.System,
+		"auto":    theme.System,
+		"light":   theme.Light,
+		"LIGHT":   theme.Light,
+		"dark":    theme.Dark,
+		" dark ":  theme.Dark,
+		"unknown": theme.System,
 	}
 	for in, want := range tests {
-		if got := normalizeThemeMode(in); got != want {
-			t.Errorf("normalizeThemeMode(%q) = %q, want %q", in, got, want)
+		if got := theme.NormalizeMode(in); got != want {
+			t.Errorf("theme.NormalizeMode(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if themeModeAt(themeModeIndex(appThemeDark)) != appThemeDark {
+	if theme.ModeAt(theme.ModeIndex(theme.Dark)) != theme.Dark {
 		t.Fatal("dark mode did not survive the segmented index round-trip")
 	}
 }
@@ -43,19 +44,19 @@ func TestModernThemeFollowsPinnedMode(t *testing.T) {
 func TestThemePreferencePersists(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	d.settings.Theme = appThemeDark
+	d.settings.Theme = theme.Dark
 	if !d.saveSettings(true) {
 		t.Fatalf("saveSettings failed: %s", d.settingsErr)
 	}
-	if got := d.app.store.Settings().Theme; got != appThemeDark {
-		t.Fatalf("stored theme = %q, want %q", got, appThemeDark)
+	if got := d.app.store.Settings().Theme; got != theme.Dark {
+		t.Fatalf("stored theme = %q, want %q", got, theme.Dark)
 	}
-	d.settings.Theme = appThemeLight
+	d.settings.Theme = theme.Light
 	if !d.saveSettings(true) {
 		t.Fatalf("second saveSettings failed: %s", d.settingsErr)
 	}
-	if got := d.app.store.Settings().Theme; got != appThemeLight {
-		t.Fatalf("stored theme = %q, want %q", got, appThemeLight)
+	if got := d.app.store.Settings().Theme; got != theme.Light {
+		t.Fatalf("stored theme = %q, want %q", got, theme.Light)
 	}
 }
 
@@ -76,10 +77,10 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.settings.Theme != appThemeDark {
+	if d.settings.Theme != theme.Dark {
 		t.Fatalf("settings theme = %q, want dark", d.settings.Theme)
 	}
-	if got := d.app.store.Settings().Theme; got != appThemeDark {
+	if got := d.app.store.Settings().Theme; got != theme.Dark {
 		t.Fatalf("stored theme = %q, want dark", got)
 	}
 	assertDarkFrame(t, tt.Image(), true)
@@ -88,7 +89,7 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.settings.Theme != appThemeLight {
+	if d.settings.Theme != theme.Light {
 		t.Fatalf("settings theme = %q, want light", d.settings.Theme)
 	}
 	assertDarkFrame(t, tt.Image(), false)
@@ -97,7 +98,7 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.settings.Theme != appThemeSystem {
+	if d.settings.Theme != theme.System {
 		t.Fatalf("settings theme = %q, want system", d.settings.Theme)
 	}
 	assertDarkFrame(t, tt.Image(), false)

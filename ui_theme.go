@@ -1,6 +1,10 @@
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/theme"
+)
 
 // modernTheme gives the app a graphite-and-iris palette: a cool graphite
 // workspace, clean white content cards and a restrained plum accent,
@@ -57,10 +61,10 @@ func modernTheme(base ui.Theme, dark bool) ui.Theme {
 func applyModernTheme(c *ui.Context, mode string) {
 	base := c.Theme()
 	dark := base.Dark
-	switch normalizeThemeMode(mode) {
-	case appThemeLight:
+	switch theme.NormalizeMode(mode) {
+	case theme.Light:
 		dark = false
-	case appThemeDark:
+	case theme.Dark:
 		dark = true
 	}
 	t := modernTheme(*base, dark)
@@ -72,4 +76,14 @@ func applyModernTheme(c *ui.Context, mode string) {
 		t.FontSize = base.FontSize * prefs.TextScale
 	}
 	c.SetTheme(&t)
+}
+
+// applyThemeSource synchronizes the native window appearance with the app
+// preference. Headless tests have no window, and their colors come from
+// applyModernTheme's explicit mode instead.
+func (d *desk) applyThemeSource() {
+	if d == nil || d.win == nil {
+		return
+	}
+	mygo.Theme.SetSource(theme.SourceFor(d.settings.Theme))
 }

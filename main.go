@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wuhen8/fletra/internal/migrate"
+	"github.com/wuhen8/fletra/internal/theme"
 )
 
 func main() {
@@ -53,7 +54,7 @@ func main() {
 		// Apply the saved appearance before the first window exists so the
 		// title bar and the first frame agree; applyModernTheme also picks
 		// the matching palette for this window.
-		mygo.Theme.SetSource(themeSourceFor(d.settings.Theme))
+		mygo.Theme.SetSource(theme.SourceFor(d.settings.Theme))
 		win = mygo.NewWindow(mygo.WindowOptions{
 			Title:     "Fletra",
 			Width:     1360,

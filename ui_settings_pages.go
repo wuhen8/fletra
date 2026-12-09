@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/theme"
 )
 
 type settingsNavItem struct {
@@ -164,19 +165,19 @@ func (d *desk) settingsAppearancePanel(c *ui.Context) {
 	card(c, func() {
 		settingsCardHeader(c, iconSun, L("应用主题"), L("亮色、暗色或跟随系统"), nil)
 		ui.Field(c, L("主题模式"), func() {
-			choice := themeModeIndex(d.settings.Theme)
+			choice := theme.ModeIndex(d.settings.Theme)
 			segmented := ui.Segmented(c, &choice,
 				L("跟随系统"), L("浅色"), L("深色"),
 			).FillEqually().Label(L("主题模式"))
 			if segmented.Changed() {
-				d.chooseThemeMode(themeModeAt(choice))
+				d.chooseThemeMode(theme.ModeAt(choice))
 			}
 		}).Description(L("选择后立即应用并保存；终端 ANSI 配色仍在「终端」页单独设置。"))
 		ui.Text(c, L("跟随系统会随桌面外观自动切换；固定模式会覆盖系统设置。")).FontSize(10).TextColor(t.TextMuted)
 		divider(c)
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, L("当前主题")).FontSize(11).TextColor(t.TextMuted).Width(90)
-			ui.Text(c, themeModeLabel(d.settings.Theme)).FontSize(12).Bold().Grow(1)
+			ui.Text(c, theme.ModeLabel(d.settings.Theme)).FontSize(12).Bold().Grow(1)
 		})
 	})
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/theme"
 )
 
 func writeThemeShot(t *testing.T, path string, v func(*ui.Context), w, h int, systemDark bool) {
@@ -28,16 +29,16 @@ func TestThemeAppearanceShots(t *testing.T) {
 	d.openSettings()
 	d.settingsTab = "appearance"
 
-	d.settings.Theme = appThemeLight
+	d.settings.Theme = theme.Light
 	writeThemeShot(t, "/tmp/theme-settings-light.png", d.view, 1200, 820, true)
-	d.settings.Theme = appThemeDark
+	d.settings.Theme = theme.Dark
 	writeThemeShot(t, "/tmp/theme-settings-dark.png", d.view, 1200, 820, false)
-	d.settings.Theme = appThemeSystem
+	d.settings.Theme = theme.System
 	writeThemeShot(t, "/tmp/theme-settings-system-dark.png", d.view, 1200, 820, true)
 
 	d.goOverview()
-	d.settings.Theme = appThemeDark
+	d.settings.Theme = theme.Dark
 	writeThemeShot(t, "/tmp/theme-overview-dark.png", d.view, 1358, 855, false)
-	d.settings.Theme = appThemeLight
+	d.settings.Theme = theme.Light
 	writeThemeShot(t, "/tmp/theme-overview-light.png", d.view, 1358, 855, true)
 }

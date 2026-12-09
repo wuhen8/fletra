@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/theme"
 )
 
 func (d *desk) ensureSettingsTab() {
@@ -19,7 +20,7 @@ func (d *desk) openSettings() {
 	d.screen = screenSettings
 	d.trimTerminalFrameCaches()
 	d.settings = d.app.store.Settings()
-	d.settings.Theme = normalizeThemeMode(d.settings.Theme)
+	d.settings.Theme = theme.NormalizeMode(d.settings.Theme)
 	d.applyThemeSource()
 	if !validSettingsTab(d.settingsTab) {
 		d.settingsTab = "terminal"
@@ -37,7 +38,7 @@ func (d *desk) openSettings() {
 // preference, so a theme picked on the settings page survives a restart even
 // when the rest of the form is left unsaved.
 func (d *desk) chooseThemeMode(mode string) {
-	mode = normalizeThemeMode(mode)
+	mode = theme.NormalizeMode(mode)
 	if d.settings.Theme == mode {
 		return
 	}
@@ -117,7 +118,7 @@ func (d *desk) saveSettings(quiet bool) bool {
 	v.TerminalView = normalizeTerminalView(v.TerminalView)
 	normalizeTerminalSettings(&v)
 	v.Language = normalizeLanguage(v.Language)
-	v.Theme = normalizeThemeMode(v.Theme)
+	v.Theme = theme.NormalizeMode(v.Theme)
 	v.MQTTBrokerURL = normalizeBrokerURL(strings.TrimSpace(v.MQTTBrokerURL))
 	v.MQTTClientID = strings.TrimSpace(v.MQTTClientID)
 	v.MQTTUsername = strings.TrimSpace(v.MQTTUsername)
