@@ -1,8 +1,9 @@
-package main
+package agent
 
 import (
 	"context"
 	"github.com/wuhen8/fletra/internal/agentproto"
+	"github.com/wuhen8/fletra/internal/i18n"
 	"strings"
 	"sync"
 	"time"
@@ -11,7 +12,7 @@ import (
 
 const agentCommandBacklogLimit = 256 << 10
 
-const agentCommandPrompt = "\x1b[38;5;111m$\x1b[0m "
+const CommandPrompt = "\x1b[38;5;111m$\x1b[0m "
 
 // AgentCommandShell is the line-oriented Agent terminal. Each Enter sends one
 // signed command through the existing one-shot protocol; the UI reuses the
@@ -47,7 +48,7 @@ func newAgentCommandShell(hub *AgentHub, hostID, agentID, session string) *Agent
 		session: session,
 	}
 	s.mu.Lock()
-	s.appendLocked([]byte(agentCommandPrompt))
+	s.appendLocked([]byte(CommandPrompt))
 	s.mu.Unlock()
 	return s
 }
@@ -103,7 +104,7 @@ func (s *AgentCommandShell) Closed() bool {
 }
 
 func (s *AgentCommandShell) Close() {
-	s.markClosed(L("命令终端已关闭"))
+	s.markClosed(i18n.L("命令终端已关闭"))
 	s.hub.removeCommandShell(s.session)
 }
 
@@ -172,7 +173,7 @@ func (s *AgentCommandShell) feedLocked(data []byte) ([]byte, string) {
 				s.histIndex = len(s.history)
 			}
 			if line == "" {
-				out = append(out, []byte(agentCommandPrompt)...)
+				out = append(out, []byte(CommandPrompt)...)
 				continue
 			}
 			if s.busy {
@@ -189,13 +190,13 @@ func (s *AgentCommandShell) feedLocked(data []byte) ([]byte, string) {
 		case 0x03:
 			s.line = nil
 			out = append(out, []byte("^C\r\n")...)
-			out = append(out, []byte(agentCommandPrompt)...)
+			out = append(out, []byte(CommandPrompt)...)
 		case 0x15:
 			s.line = nil
 			out = append(out, s.redrawLocked()...)
 		case 0x0c:
 			s.line = nil
-			out = append(out, []byte("\x1b[2J\x1b[H"+agentCommandPrompt)...)
+			out = append(out, []byte("\x1b[2J\x1b[H"+CommandPrompt)...)
 		case 0x1b:
 			if i+1 < len(data) && data[i+1] == '[' {
 				j := i + 2
@@ -241,7 +242,7 @@ func (s *AgentCommandShell) feedLocked(data []byte) ([]byte, string) {
 }
 
 func (s *AgentCommandShell) redrawLocked() []byte {
-	return []byte("\r\x1b[2K" + agentCommandPrompt + string(s.line))
+	return []byte("\r\x1b[2K" + CommandPrompt + string(s.line))
 }
 
 func deleteLastRune(line []byte) []byte {
@@ -296,7 +297,7 @@ func (s *AgentCommandShell) execute(cmd string) {
 
 	var out []byte
 	if err != nil {
-		out = append(out, []byte("\x1b[38;5;203m"+L("执行失败：")+err.Error()+"\x1b[0m\r\n")...)
+		out = append(out, []byte("\x1b[38;5;203m"+i18n.L("执行失败：")+err.Error()+"\x1b[0m\r\n")...)
 	} else {
 		if res.Output != "" {
 			text := terminalizeCommandText(res.Output)
@@ -324,5 +325,5 @@ func (s *AgentCommandShell) execute(cmd string) {
 	s.busy = false
 	s.mu.Unlock()
 	s.emit(out)
-	s.emit([]byte(agentCommandPrompt))
+	s.emit([]byte(CommandPrompt))
 }

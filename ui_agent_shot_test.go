@@ -22,13 +22,10 @@ func agentShotHost(t *testing.T, d *desk) (HostSummary, string) {
 		Pty: false, Version: "0.1.59",
 	}
 	raw, _ := json.Marshal(status)
-	if err := d.app.agents.applyStatusFor(id, raw); err != nil {
+	if err := d.app.agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
-	d.app.agents.mu.Lock()
-	d.app.agents.state = "connected"
-	d.app.agents.lastError = ""
-	d.app.agents.mu.Unlock()
+	d.app.agents.SetBrokerState("connected", "")
 	d.reloadHosts()
 	h, err := d.app.store.Host(agentproto.HostID(id))
 	if err != nil {

@@ -1,8 +1,9 @@
-package main
+package agent
 
 import (
 	"errors"
 	"github.com/wuhen8/fletra/internal/agentproto"
+	"github.com/wuhen8/fletra/internal/i18n"
 	"sync"
 )
 
@@ -74,7 +75,7 @@ func (s *AgentShell) Write(data []byte) error {
 	case s.sendCh <- agentShellSend{kind: agentproto.PtyInput, data: chunk}:
 		return nil
 	default:
-		return errors.New(L("终端输入过快，请稍后重试"))
+		return errors.New(i18n.L("终端输入过快，请稍后重试"))
 	}
 }
 
@@ -138,7 +139,7 @@ func (s *AgentShell) Close() {
 	case s.sendCh <- agentShellSend{kind: agentproto.PtyClose}:
 	case <-s.done:
 	default:
-		s.markClosed(L("终端已关闭"))
+		s.markClosed(i18n.L("终端已关闭"))
 	}
 }
 
@@ -158,11 +159,11 @@ func (s *AgentShell) runSender() {
 				seq = s.seq
 			}
 			if err := s.publish(item.kind, item.data, item.cols, item.rows, seq); err != nil {
-				s.markClosed(L("终端连接已中断：") + err.Error())
+				s.markClosed(i18n.L("终端连接已中断：") + err.Error())
 				return
 			}
 			if item.kind == agentproto.PtyClose {
-				s.markClosed(L("终端已关闭"))
+				s.markClosed(i18n.L("终端已关闭"))
 				return
 			}
 		}

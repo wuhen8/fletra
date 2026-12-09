@@ -1,4 +1,4 @@
-package main
+package agent
 
 import (
 	"bytes"
@@ -20,6 +20,9 @@ import (
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/wuhen8/fletra/internal/agentproto"
 	"github.com/wuhen8/fletra/internal/hostproto"
+	"github.com/wuhen8/fletra/internal/i18n"
+	"github.com/wuhen8/fletra/internal/model"
+	"github.com/wuhen8/fletra/internal/store"
 )
 
 type mqttClient interface {
@@ -34,7 +37,7 @@ type mqttClient interface {
 // pending command requests. It is independent from the SSH Hub: a device can
 // be managed over MQTT even though it has no SSH listener.
 type AgentHub struct {
-	store *Store
+	store Store
 
 	mu         sync.Mutex
 	client     mqttClient
@@ -50,7 +53,7 @@ type AgentHub struct {
 	ensureMu   sync.Mutex
 }
 
-func NewAgentHub(store *Store) *AgentHub {
+func NewAgentHub(store Store) *AgentHub {
 	h := &AgentHub{
 		store:      store,
 		state:      "disabled",
@@ -101,9 +104,9 @@ func (h *AgentHub) Start() {
 		h.fail(nil, err.Error())
 		return
 	}
-	url := normalizeBrokerURL(settings.MQTTBrokerURL)
+	url := NormalizeBrokerURL(settings.MQTTBrokerURL)
 	if url == "" {
-		h.fail(nil, L("请先在设置中填写 MQTT Broker 地址"))
+		h.fail(nil, i18n.L("请先在设置中填写 MQTT Broker 地址"))
 		return
 	}
 	opts, err := h.clientOptions(settings, url)
@@ -129,7 +132,7 @@ func (h *AgentHub) Start() {
 func (h *AgentHub) connect(client mqttClient) {
 	token := client.Connect()
 	if !token.WaitTimeout(12 * time.Second) {
-		h.fail(client, L("MQTT 连接超时"))
+		h.fail(client, i18n.L("MQTT 连接超时"))
 		return
 	}
 	if err := token.Error(); err != nil {
@@ -137,7 +140,7 @@ func (h *AgentHub) connect(client mqttClient) {
 	}
 }
 
-func (h *AgentHub) clientOptions(settings Settings, url string) (*mqtt.ClientOptions, error) {
+func (h *AgentHub) clientOptions(settings model.Settings, url string) (*mqtt.ClientOptions, error) {
 	opts := mqtt.NewClientOptions().AddBroker(url)
 	clientID := strings.TrimSpace(settings.MQTTClientID)
 	if clientID == "" {
@@ -147,7 +150,7 @@ func (h *AgentHub) clientOptions(settings Settings, url string) (*mqtt.ClientOpt
 	if strings.TrimSpace(settings.MQTTUsername) != "" {
 		opts.SetUsername(strings.TrimSpace(settings.MQTTUsername))
 	}
-	if password := h.store.Vault().Get(mqttPasswordKey()); password != "" {
+	if password := h.store.Vault().Get(store.MQTTPasswordKey()); password != "" {
 		opts.SetPassword(password)
 	}
 	opts.SetAutoReconnect(true)
@@ -175,16 +178,16 @@ func (h *AgentHub) clientOptions(settings Settings, url string) (*mqtt.ClientOpt
 	return opts, nil
 }
 
-func mqttTLSConfig(settings Settings) (*tls.Config, error) {
+func mqttTLSConfig(settings model.Settings) (*tls.Config, error) {
 	cfg := &tls.Config{InsecureSkipVerify: settings.MQTTInsecureSkipVerify} //nolint:gosec -- explicit opt-in for self-signed brokers
 	if path := strings.TrimSpace(settings.MQTTCACert); path != "" {
-		data, err := os.ReadFile(expandHome(path))
+		data, err := os.ReadFile(store.ExpandHome(path))
 		if err != nil {
-			return nil, fmt.Errorf(L("读取 MQTT CA 证书失败：%w"), err)
+			return nil, fmt.Errorf(i18n.L("读取 MQTT CA 证书失败：%w"), err)
 		}
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(data) {
-			return nil, errors.New(L("MQTT CA 证书中没有有效的 PEM 证书"))
+			return nil, errors.New(i18n.L("MQTT CA 证书中没有有效的 PEM 证书"))
 		}
 		cfg.RootCAs = pool
 	}
@@ -210,7 +213,7 @@ func (h *AgentHub) onConnect(client mqtt.Client) {
 			h.onMessage(msg.Topic(), msg.Payload())
 		})
 		if !token.WaitTimeout(5*time.Second) || token.Error() != nil {
-			h.fail(client, L("订阅 MQTT 主题失败：")+errorText(token.Error()))
+			h.fail(client, i18n.L("订阅 MQTT 主题失败：")+errorText(token.Error()))
 			return
 		}
 	}
@@ -227,7 +230,7 @@ func (h *AgentHub) onConnectionLost(client mqtt.Client, err error) {
 		snap.Online = false
 	}
 	h.mu.Unlock()
-	h.closeAllPty(L("MQTT Broker 已断开"))
+	h.closeAllPty(i18n.L("MQTT Broker 已断开"))
 	h.notify(agentproto.AgentEvent{Kind: "broker"})
 }
 
@@ -262,7 +265,7 @@ func (h *AgentHub) onMessage(topic string, payload []byte) {
 	}
 	switch kind {
 	case agentproto.TopicStatus:
-		_ = h.applyStatusFor(agentID, payload)
+		_ = h.ApplyStatus(agentID, payload)
 	case agentproto.TopicRes:
 		h.handleResult(payload)
 	case agentproto.TopicPty:
@@ -310,14 +313,14 @@ func (h *AgentHub) handlePtyOutput(topicAgentID string, payload []byte) {
 	if out.Closed {
 		reason := strings.TrimSpace(out.Error)
 		if reason == "" {
-			reason = L("终端已结束")
+			reason = i18n.L("终端已结束")
 		}
 		shell.markClosed(reason)
 		return
 	}
 	data, err := base64.StdEncoding.DecodeString(out.Data)
 	if err != nil {
-		shell.markClosed(L("Agent 返回了无法解析的终端数据"))
+		shell.markClosed(i18n.L("Agent 返回了无法解析的终端数据"))
 		return
 	}
 	shell.handleOutput(data)
@@ -341,7 +344,7 @@ func (h *AgentHub) removePtyShell(session string, shell *AgentShell) {
 func (h *AgentHub) OpenCommandTerminal(agentID, hostID string) (*AgentCommandShell, error) {
 	agentID = agentproto.NormalizeAgentID(agentID)
 	if agentID == "" {
-		return nil, errors.New(L("Agent ID 无效"))
+		return nil, errors.New(i18n.L("Agent ID 无效"))
 	}
 	h.mu.Lock()
 	client := h.client
@@ -349,10 +352,10 @@ func (h *AgentHub) OpenCommandTerminal(agentID, hostID string) (*AgentCommandShe
 	snap := h.agents[agentID]
 	h.mu.Unlock()
 	if client == nil || state != "connected" || !client.IsConnected() {
-		return nil, errors.New(L("MQTT Broker 未连接"))
+		return nil, errors.New(i18n.L("MQTT Broker 未连接"))
 	}
 	if snap == nil || !snap.Online {
-		return nil, errors.New(L("Agent 当前离线，无法打开终端"))
+		return nil, errors.New(i18n.L("Agent 当前离线，无法打开终端"))
 	}
 	shell := newAgentCommandShell(h, hostID, agentID, agentproto.NewSessionID())
 	h.mu.Lock()
@@ -370,7 +373,7 @@ func (h *AgentHub) removeCommandShell(session string) {
 func (h *AgentHub) OpenTerminal(ctx context.Context, agentID, hostID string, cols, rows int) (*AgentShell, error) {
 	agentID = agentproto.NormalizeAgentID(agentID)
 	if agentID == "" {
-		return nil, errors.New(L("Agent ID 无效"))
+		return nil, errors.New(i18n.L("Agent ID 无效"))
 	}
 	if cols < 2 {
 		cols = 80
@@ -384,13 +387,13 @@ func (h *AgentHub) OpenTerminal(ctx context.Context, agentID, hostID string, col
 	snap := h.agents[agentID]
 	h.mu.Unlock()
 	if client == nil || state != "connected" || !client.IsConnected() {
-		return nil, errors.New(L("MQTT Broker 未连接"))
+		return nil, errors.New(i18n.L("MQTT Broker 未连接"))
 	}
 	if snap == nil || !snap.Online {
-		return nil, errors.New(L("Agent 当前离线，无法打开终端"))
+		return nil, errors.New(i18n.L("Agent 当前离线，无法打开终端"))
 	}
 	if !snap.Status.Pty {
-		return nil, errors.New(L("这个 Agent 还不支持交互终端；请更新 Agent 后重试"))
+		return nil, errors.New(i18n.L("这个 Agent 还不支持交互终端；请更新 Agent 后重试"))
 	}
 	key, err := h.ensureMasterKey()
 	if err != nil {
@@ -425,13 +428,13 @@ func (h *AgentHub) OpenTerminal(ctx context.Context, agentID, hostID string, col
 	token := client.Publish(agentproto.Topic(agentID, agentproto.TopicCmd), 1, false, payload)
 	if !token.WaitTimeout(5 * time.Second) {
 		removeWaiter()
-		shell.markClosed(L("打开 Agent 终端超时：MQTT Broker 没有响应"))
-		return nil, errors.New(L("打开 Agent 终端超时：MQTT Broker 没有响应"))
+		shell.markClosed(i18n.L("打开 Agent 终端超时：MQTT Broker 没有响应"))
+		return nil, errors.New(i18n.L("打开 Agent 终端超时：MQTT Broker 没有响应"))
 	}
 	if err := token.Error(); err != nil {
 		removeWaiter()
-		shell.markClosed(L("发送打开终端请求失败：") + err.Error())
-		return nil, fmt.Errorf(L("发送打开终端请求失败：%w"), err)
+		shell.markClosed(i18n.L("发送打开终端请求失败：") + err.Error())
+		return nil, fmt.Errorf(i18n.L("发送打开终端请求失败：%w"), err)
 	}
 	openCtx := ctx
 	var cancel context.CancelFunc
@@ -442,20 +445,20 @@ func (h *AgentHub) OpenTerminal(ctx context.Context, agentID, hostID string, col
 	select {
 	case <-openCtx.Done():
 		removeWaiter()
-		shell.markClosed(L("等待 Agent 打开终端超时"))
-		return nil, errors.New(L("等待 Agent 打开终端超时"))
+		shell.markClosed(i18n.L("等待 Agent 打开终端超时"))
+		return nil, errors.New(i18n.L("等待 Agent 打开终端超时"))
 	case res := <-ch:
 		if strings.TrimSpace(res.Error) != "" {
 			shell.markClosed(res.Error)
 			return nil, errors.New(res.Error)
 		}
 		if res.Kind != "" && res.Kind != agentproto.PtyOpenResult {
-			shell.markClosed(L("Agent 返回了未知的终端响应"))
-			return nil, errors.New(L("Agent 返回了未知的终端响应"))
+			shell.markClosed(i18n.L("Agent 返回了未知的终端响应"))
+			return nil, errors.New(i18n.L("Agent 返回了未知的终端响应"))
 		}
 		if res.Session != "" && res.Session != session {
-			shell.markClosed(L("Agent 返回的终端会话不匹配"))
-			return nil, errors.New(L("Agent 返回的终端会话不匹配"))
+			shell.markClosed(i18n.L("Agent 返回的终端会话不匹配"))
+			return nil, errors.New(i18n.L("Agent 返回的终端会话不匹配"))
 		}
 		shell.startSender()
 		return shell, nil
@@ -469,7 +472,7 @@ func (h *AgentHub) publishPtyRequest(agentID, session, kind string, data []byte,
 	state := h.state
 	h.mu.Unlock()
 	if client == nil || state != "connected" || !client.IsConnected() {
-		return errors.New(L("MQTT Broker 未连接"))
+		return errors.New(i18n.L("MQTT Broker 未连接"))
 	}
 	key, err := h.ensureMasterKey()
 	if err != nil {
@@ -495,7 +498,7 @@ func (h *AgentHub) publishPtyRequest(agentID, session, kind string, data []byte,
 	}
 	token := client.Publish(agentproto.Topic(agentID, agentproto.TopicCmd), 1, false, payload)
 	if !token.WaitTimeout(5 * time.Second) {
-		return errors.New(L("发送终端数据超时"))
+		return errors.New(i18n.L("发送终端数据超时"))
 	}
 	return token.Error()
 }
@@ -547,19 +550,19 @@ func (h *AgentHub) closeAllPty(reason string) {
 	}
 }
 
-// applyStatusFor parses one sys/<id>/status payload and updates the cache and
+// ApplyStatus parses one sys/<id>/status payload and updates the cache and
 // the auto-discovered host. It is exported as an internal method for tests.
-func (h *AgentHub) applyStatusFor(topicAgentID string, payload []byte) error {
+func (h *AgentHub) ApplyStatus(topicAgentID string, payload []byte) error {
 	var status agentproto.AgentStatusPayload
 	if err := json.Unmarshal(payload, &status); err != nil {
-		return fmt.Errorf(L("解析 Agent 状态失败：%w"), err)
+		return fmt.Errorf(i18n.L("解析 Agent 状态失败：%w"), err)
 	}
 	status.ID = agentproto.NormalizeAgentID(status.ID)
 	if status.ID == "" {
 		status.ID = agentproto.NormalizeAgentID(topicAgentID)
 	}
 	if status.ID == "" || agentproto.NormalizeAgentID(topicAgentID) != status.ID {
-		return errors.New(L("Agent 状态中的 ID 与主题不一致"))
+		return errors.New(i18n.L("Agent 状态中的 ID 与主题不一致"))
 	}
 	if h.isIgnored(status.ID) {
 		return nil
@@ -596,7 +599,7 @@ func (h *AgentHub) ensureAgentHost(status agentproto.AgentStatusPayload) (string
 	if hc, ok := h.store.HostByAgentID(status.ID); ok {
 		if status.LocalIP != "" && hc.Address != status.LocalIP && hostproto.IsAgent(hc.Protocol) {
 			hc.Address = status.LocalIP
-			touch(&hc)
+			store.Touch(&hc)
 			if err := h.store.UpsertHost(hc); err == nil {
 				return hc.ID, false
 			}
@@ -604,7 +607,7 @@ func (h *AgentHub) ensureAgentHost(status agentproto.AgentStatusPayload) (string
 		return hc.ID, false
 	}
 	settings := h.store.Settings()
-	group := normalizeGroupName(settings.MQTTDefaultGroup)
+	group := store.NormalizeGroupName(settings.MQTTDefaultGroup)
 	if group == "" {
 		group = "mqtt_agents"
 	}
@@ -614,14 +617,14 @@ func (h *AgentHub) ensureAgentHost(status agentproto.AgentStatusPayload) (string
 		address = status.PublicIPv4
 	}
 	now := time.Now()
-	hc := HostConfig{
+	hc := model.HostConfig{
 		ID:        agentproto.HostID(status.ID),
 		Name:      name,
-		Protocol:  ProtocolAgent,
+		Protocol:  model.ProtocolAgent,
 		Address:   address,
 		Port:      0,
 		Group:     group,
-		AuthMode:  AuthAuto,
+		AuthMode:  model.AuthAuto,
 		AgentID:   status.ID,
 		Source:    "mqtt",
 		CreatedAt: now,
@@ -632,7 +635,7 @@ func (h *AgentHub) ensureAgentHost(status agentproto.AgentStatusPayload) (string
 	}
 	_ = h.store.AddGroup(group)
 	if err := h.store.UpsertHost(hc); err != nil {
-		h.fail(nil, L("保存自动发现的 Agent 失败：")+err.Error())
+		h.fail(nil, i18n.L("保存自动发现的 Agent 失败：")+err.Error())
 		return "", false
 	}
 	return hc.ID, true
@@ -705,9 +708,9 @@ func (h *AgentHub) UpdateAgentMeta(hostID, name, group string) error {
 		return err
 	}
 	if !hostproto.IsAgent(hc.Protocol) {
-		return errors.New(L("这不是一个 Agent 主机"))
+		return errors.New(i18n.L("这不是一个 Agent 主机"))
 	}
-	if group = normalizeGroupName(group); group != "" {
+	if group = store.NormalizeGroupName(group); group != "" {
 		if err := h.store.AddGroup(group); err != nil {
 			return err
 		}
@@ -793,7 +796,7 @@ func (h *AgentHub) EnsureMasterKey() (string, error) {
 
 func (h *AgentHub) ensureMasterKey() (ed25519.PrivateKey, error) {
 	vault := h.store.Vault()
-	raw := vault.Get(mqttMasterKeyKey())
+	raw := vault.Get(store.MQTTMasterKeyKey())
 	if raw != "" {
 		if key, err := parseAgentMasterKey(raw); err == nil {
 			return key, nil
@@ -801,11 +804,11 @@ func (h *AgentHub) ensureMasterKey() (ed25519.PrivateKey, error) {
 	}
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
-		return nil, fmt.Errorf(L("生成 Agent 主密钥失败：%w"), err)
+		return nil, fmt.Errorf(i18n.L("生成 Agent 主密钥失败：%w"), err)
 	}
 	_ = pub
-	if err := vault.Set(mqttMasterKeyKey(), hex.EncodeToString(priv)); err != nil {
-		return nil, fmt.Errorf(L("保存 Agent 主密钥失败：%w"), err)
+	if err := vault.Set(store.MQTTMasterKeyKey(), hex.EncodeToString(priv)); err != nil {
+		return nil, fmt.Errorf(i18n.L("保存 Agent 主密钥失败：%w"), err)
 	}
 	return priv, nil
 }
@@ -818,8 +821,8 @@ func (h *AgentHub) SetMasterKey(raw string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := h.store.Vault().Set(mqttMasterKeyKey(), hex.EncodeToString(key)); err != nil {
-		return "", fmt.Errorf(L("保存 Agent 主密钥失败：%w"), err)
+	if err := h.store.Vault().Set(store.MQTTMasterKeyKey(), hex.EncodeToString(key)); err != nil {
+		return "", fmt.Errorf(i18n.L("保存 Agent 主密钥失败：%w"), err)
 	}
 	return hex.EncodeToString(key.Public().(ed25519.PublicKey)), nil
 }
@@ -835,7 +838,7 @@ func parseAgentMasterKey(raw string) (ed25519.PrivateKey, error) {
 	cleaned = strings.ReplaceAll(cleaned, "\t", "")
 	data, err := hex.DecodeString(cleaned)
 	if err != nil {
-		return nil, errors.New(L("Agent 主密钥格式不正确：请输入十六进制私钥"))
+		return nil, errors.New(i18n.L("Agent 主密钥格式不正确：请输入十六进制私钥"))
 	}
 	switch len(data) {
 	case ed25519.SeedSize:
@@ -844,16 +847,16 @@ func parseAgentMasterKey(raw string) (ed25519.PrivateKey, error) {
 		seed := data[:ed25519.SeedSize]
 		derived := ed25519.NewKeyFromSeed(seed)
 		if !bytes.Equal(derived[ed25519.SeedSize:], data[ed25519.SeedSize:]) {
-			return nil, errors.New(L("Agent 主密钥校验失败：私钥的后 32 字节与种子不匹配"))
+			return nil, errors.New(i18n.L("Agent 主密钥校验失败：私钥的后 32 字节与种子不匹配"))
 		}
 		return derived, nil
 	default:
-		return nil, errors.New(L("Agent 主密钥长度不正确：应为 64 或 128 个十六进制字符"))
+		return nil, errors.New(i18n.L("Agent 主密钥长度不正确：应为 64 或 128 个十六进制字符"))
 	}
 }
 
 func (h *AgentHub) RegenerateMasterKey() (string, error) {
-	if err := h.store.Vault().Delete(mqttMasterKeyKey()); err != nil {
+	if err := h.store.Vault().Delete(store.MQTTMasterKeyKey()); err != nil {
 		return "", err
 	}
 	return h.EnsureMasterKey()
@@ -863,11 +866,11 @@ func (h *AgentHub) RegenerateMasterKey() (string, error) {
 func (h *AgentHub) SendCommand(ctx context.Context, agentID, cmd string, timeoutSec int) (agentproto.AgentCommandResult, error) {
 	agentID = agentproto.NormalizeAgentID(agentID)
 	if agentID == "" {
-		return agentproto.AgentCommandResult{}, errors.New(L("Agent ID 无效"))
+		return agentproto.AgentCommandResult{}, errors.New(i18n.L("Agent ID 无效"))
 	}
 	cmd = strings.TrimSpace(cmd)
 	if cmd == "" {
-		return agentproto.AgentCommandResult{}, errors.New(L("命令不能为空"))
+		return agentproto.AgentCommandResult{}, errors.New(i18n.L("命令不能为空"))
 	}
 	settings := h.store.Settings()
 	if timeoutSec <= 0 {
@@ -885,10 +888,10 @@ func (h *AgentHub) SendCommand(ctx context.Context, agentID, cmd string, timeout
 	snap := h.agents[agentID]
 	h.mu.Unlock()
 	if client == nil || state != "connected" || !client.IsConnected() {
-		return agentproto.AgentCommandResult{}, errors.New(L("MQTT Broker 未连接"))
+		return agentproto.AgentCommandResult{}, errors.New(i18n.L("MQTT Broker 未连接"))
 	}
 	if snap == nil || !snap.Online {
-		return agentproto.AgentCommandResult{}, errors.New(L("Agent 当前离线，无法发送命令"))
+		return agentproto.AgentCommandResult{}, errors.New(i18n.L("Agent 当前离线，无法发送命令"))
 	}
 	key, err := h.ensureMasterKey()
 	if err != nil {
@@ -919,11 +922,11 @@ func (h *AgentHub) SendCommand(ctx context.Context, agentID, cmd string, timeout
 	token := client.Publish(agentproto.Topic(agentID, agentproto.TopicCmd), 1, false, payload)
 	if !token.WaitTimeout(5 * time.Second) {
 		removeWaiter()
-		return agentproto.AgentCommandResult{}, errors.New(L("发送命令超时：MQTT Broker 没有响应"))
+		return agentproto.AgentCommandResult{}, errors.New(i18n.L("发送命令超时：MQTT Broker 没有响应"))
 	}
 	if err := token.Error(); err != nil {
 		removeWaiter()
-		return agentproto.AgentCommandResult{}, fmt.Errorf(L("发送命令失败：%w"), err)
+		return agentproto.AgentCommandResult{}, fmt.Errorf(i18n.L("发送命令失败：%w"), err)
 	}
 	select {
 	case <-ctx.Done():
@@ -952,13 +955,13 @@ func (h *AgentHub) Close() {
 	waiters := h.waiters
 	h.waiters = map[string]chan agentproto.AgentCommandResult{}
 	h.mu.Unlock()
-	h.closeAllPty(L("应用正在退出"))
+	h.closeAllPty(i18n.L("应用正在退出"))
 	if client != nil {
 		client.Disconnect(250)
 	}
 	for _, ch := range waiters {
 		select {
-		case ch <- agentproto.AgentCommandResult{Error: L("应用正在退出")}:
+		case ch <- agentproto.AgentCommandResult{Error: i18n.L("应用正在退出")}:
 		default:
 		}
 	}
@@ -980,13 +983,13 @@ func (h *AgentHub) stopClient() {
 		snap.Online = false
 	}
 	h.mu.Unlock()
-	h.closeAllPty(L("MQTT Broker 连接已重置"))
+	h.closeAllPty(i18n.L("MQTT Broker 连接已重置"))
 	if client != nil {
 		client.Disconnect(0)
 	}
 }
 
-func normalizeBrokerURL(raw string) string {
+func NormalizeBrokerURL(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return ""
@@ -1020,4 +1023,13 @@ func randomHex(n int) string {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// SetBrokerState updates the cached connection state without opening a broker
+// connection. It is used by broker lifecycle code and UI test harnesses.
+func (h *AgentHub) SetBrokerState(state, lastError string) {
+	h.mu.Lock()
+	h.state = state
+	h.lastError = lastError
+	h.mu.Unlock()
 }

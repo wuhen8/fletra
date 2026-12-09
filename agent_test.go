@@ -1,15 +1,12 @@
 package main
 
 import (
-	"context"
 	"crypto/ed25519"
-	"encoding/hex"
 	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
-	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/wuhen8/fletra/internal/agentproto"
 )
 
@@ -88,7 +85,7 @@ func TestAgentStatusCreatesAndUpdatesHost(t *testing.T) {
 		CPUModel: "Ryzen 7", CPUCores: 8, MemTotal: "16.0 GB",
 	}
 	raw, _ := json.Marshal(first)
-	if err := app.agents.applyStatusFor(id, raw); err != nil {
+	if err := app.agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
 	host, err := app.store.Host(agentproto.HostID(id))
@@ -107,7 +104,7 @@ func TestAgentStatusCreatesAndUpdatesHost(t *testing.T) {
 
 	second := agentproto.AgentStatusPayload{ID: id, Ts: time.Now().Unix(), Uptime: 20, CPUPercent: 2.5, MemPercent: 30, LocalIP: "10.0.0.13"}
 	raw, _ = json.Marshal(second)
-	if err := app.agents.applyStatusFor(id, raw); err != nil {
+	if err := app.agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
 	host, _ = app.store.Host(agentproto.HostID(id))
@@ -126,7 +123,7 @@ func TestAgentStatusRejectsMismatchedID(t *testing.T) {
 	}
 	defer app.Close()
 	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: "deadbeef0001"})
-	if err := app.agents.applyStatusFor("aabbcc112233", raw); err == nil {
+	if err := app.agents.ApplyStatus("aabbcc112233", raw); err == nil {
 		t.Fatal("mismatched Agent ID was accepted")
 	}
 }
@@ -145,7 +142,7 @@ func TestAgentIgnoredStatusDoesNotCreateHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.12"})
-	if err := app.agents.applyStatusFor(id, raw); err != nil {
+	if err := app.agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := app.store.Host(agentproto.HostID(id)); err == nil {
@@ -165,7 +162,7 @@ func TestAgentRestoreRecreatesHiddenHost(t *testing.T) {
 
 	id := "aabbcc112233"
 	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.12", CPUPercent: 2})
-	if err := app.agents.applyStatusFor(id, raw); err != nil {
+	if err := app.agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
 	host, err := app.store.Host(agentproto.HostID(id))
@@ -217,156 +214,6 @@ func TestAgentMasterKeyStableAndRegenerated(t *testing.T) {
 	}
 }
 
-func TestAgentMasterKeyManualImport(t *testing.T) {
-	app, err := NewApp(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer app.Close()
-
-	seed := []byte("0123456789abcdef0123456789abcdef")
-	priv := ed25519.NewKeyFromSeed(seed)
-	wantPub := hex.EncodeToString(priv.Public().(ed25519.PublicKey))
-
-	// 32-byte seed with whitespace and an 0x prefix.
-	input := "0x" + hex.EncodeToString(seed[:16]) + " " + hex.EncodeToString(seed[16:])
-	pub, err := app.agents.SetMasterKey(input)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if pub != wantPub {
-		t.Fatalf("imported seed public key = %q, want %q", pub, wantPub)
-	}
-	gotPub, err := app.agents.EnsureMasterKey()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if gotPub != wantPub {
-		t.Fatalf("stored key public = %q, want %q", gotPub, wantPub)
-	}
-	stored, err := app.agents.ensureMasterKey()
-	if err != nil {
-		t.Fatal(err)
-	}
-	req := agentproto.AgentCommandRequest{Cmd: "uname -a", Ts: time.Now().Unix(), Nonce: "test-nonce"}
-	req.Sign = agentproto.SignCommand(stored, req)
-	if !agentproto.VerifyCommand(priv.Public().(ed25519.PublicKey), req) {
-		t.Fatal("a command signed with the imported key is not accepted by the old public key")
-	}
-
-	// A full 64-byte private key is accepted too.
-	priv2 := ed25519.NewKeyFromSeed([]byte("fedcba9876543210fedcba9876543210"))
-	if pub, err := app.agents.SetMasterKey(hex.EncodeToString(priv2)); err != nil {
-		t.Fatal(err)
-	} else if pub != hex.EncodeToString(priv2.Public().(ed25519.PublicKey)) {
-		t.Fatalf("full private key public = %q", pub)
-	}
-
-	if _, err := app.agents.SetMasterKey("not-a-key"); err == nil {
-		t.Fatal("invalid key was accepted")
-	}
-	broken := append([]byte(nil), priv...)
-	broken[len(broken)-1] ^= 0xff
-	if _, err := app.agents.SetMasterKey(hex.EncodeToString(broken)); err == nil {
-		t.Fatal("private key with a mismatched public half was accepted")
-	}
-}
-
-type fakeMQTTToken struct{}
-
-func (fakeMQTTToken) Wait() bool                     { return true }
-func (fakeMQTTToken) WaitTimeout(time.Duration) bool { return true }
-func (fakeMQTTToken) Done() <-chan struct{}          { ch := make(chan struct{}); close(ch); return ch }
-func (fakeMQTTToken) Error() error                   { return nil }
-
-type fakeMQTTClient struct {
-	hub      *AgentHub
-	topic    string
-	sigValid bool
-	lastReq  agentproto.AgentCommandRequest
-}
-
-func (f *fakeMQTTClient) Connect() mqtt.Token     { return fakeMQTTToken{} }
-func (f *fakeMQTTClient) Disconnect(quiesce uint) {}
-func (f *fakeMQTTClient) Subscribe(topic string, qos byte, callback mqtt.MessageHandler) mqtt.Token {
-	return fakeMQTTToken{}
-}
-func (f *fakeMQTTClient) IsConnected() bool { return true }
-func (f *fakeMQTTClient) Publish(topic string, qos byte, retained bool, payload interface{}) mqtt.Token {
-	f.topic = topic
-	raw, _ := payload.([]byte)
-	var req agentproto.AgentCommandRequest
-	if err := json.Unmarshal(raw, &req); err != nil {
-		return fakeMQTTToken{}
-	}
-	f.lastReq = req
-	key, err := f.hub.ensureMasterKey()
-	if err == nil {
-		f.sigValid = agentproto.VerifyCommand(key.Public().(ed25519.PublicKey), req)
-	}
-	result, _ := json.Marshal(agentproto.AgentCommandResult{ID: req.ID, Output: "hello\n", ExitCode: 0, DurationMs: 5})
-	f.hub.handleResult(result)
-	return fakeMQTTToken{}
-}
-
-func TestAgentSendCommandSignsAndReceives(t *testing.T) {
-	app, err := NewApp(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer app.Close()
-
-	id := "aabbcc112233"
-	hub := app.agents
-	fake := &fakeMQTTClient{hub: hub}
-	hub.mu.Lock()
-	hub.client = fake
-	hub.state = "connected"
-	hub.agents[id] = &agentproto.AgentSnapshot{AgentID: id, Online: true, LastSeen: time.Now(), Status: agentproto.AgentStatusPayload{ID: id}}
-	hub.mu.Unlock()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	res, err := hub.SendCommand(ctx, id, "echo hello", 5)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Output != "hello\n" || res.ExitCode != 0 {
-		t.Fatalf("result = %+v", res)
-	}
-	if fake.topic != agentproto.Topic(id, agentproto.TopicCmd) {
-		t.Fatalf("topic = %q", fake.topic)
-	}
-	if fake.lastReq.Cmd != "echo hello" || fake.lastReq.Timeout != 5 {
-		t.Fatalf("request = %+v", fake.lastReq)
-	}
-	if !fake.sigValid {
-		t.Fatal("published command was not signed correctly")
-	}
-}
-
-func TestAgentSendCommandOffline(t *testing.T) {
-	app, err := NewApp(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer app.Close()
-
-	id := "aabbcc112233"
-	hub := app.agents
-	hub.mu.Lock()
-	hub.client = &fakeMQTTClient{hub: hub}
-	hub.state = "connected"
-	hub.agents[id] = &agentproto.AgentSnapshot{AgentID: id, Online: false, Status: agentproto.AgentStatusPayload{ID: id}}
-	hub.mu.Unlock()
-
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	if _, err := hub.SendCommand(ctx, id, "uptime", 5); err == nil {
-		t.Fatal("offline Agent accepted a command")
-	}
-}
-
 func TestAgentBrokerURLNormalization(t *testing.T) {
 	cases := map[string]string{
 		"":                                "",
@@ -392,7 +239,7 @@ func TestAgentHostNameAndGroupSurviveStatus(t *testing.T) {
 	defer app.Close()
 	id := "aabbcc112233"
 	raw, _ := json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.12", CPUPercent: 1})
-	if err := app.agents.applyStatusFor(id, raw); err != nil {
+	if err := app.agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
 	host, err := app.store.Host(agentproto.HostID(id))
@@ -403,7 +250,7 @@ func TestAgentHostNameAndGroupSurviveStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ = json.Marshal(agentproto.AgentStatusPayload{ID: id, LocalIP: "10.0.0.13", CPUPercent: 2})
-	if err := app.agents.applyStatusFor(id, raw); err != nil {
+	if err := app.agents.ApplyStatus(id, raw); err != nil {
 		t.Fatal(err)
 	}
 	host, err = app.store.Host(agentproto.HostID(id))

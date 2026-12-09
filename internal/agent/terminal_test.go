@@ -1,4 +1,4 @@
-package main
+package agent
 
 import (
 	"context"
@@ -74,26 +74,23 @@ func (f *ptyTestClient) requests() []agentproto.AgentCommandRequest {
 	return append([]agentproto.AgentCommandRequest(nil), f.reqs...)
 }
 
-func newPtyTestHub(t *testing.T) (*App, *ptyTestClient) {
+func newPtyTestHub(t *testing.T) (*AgentHub, *ptyTestClient) {
 	t.Helper()
-	app, err := NewApp(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
+	hub := newAgentTestHub(t)
 	id := "aabbcc112233"
 	status := agentproto.AgentStatusPayload{
 		ID: id, Ts: time.Now().Unix(), Uptime: 100, CPUPercent: 12, MemPercent: 30,
 		LocalIP: "10.0.0.12", OS: "linux 6.1", Arch: "amd64", Pty: true, Version: "0.2.0",
 	}
-	if err := app.agents.applyStatusFor(id, mustJSON(status)); err != nil {
+	if err := hub.ApplyStatus(id, mustJSON(status)); err != nil {
 		t.Fatal(err)
 	}
-	client := &ptyTestClient{hub: app.agents, agent: id}
-	app.agents.mu.Lock()
-	app.agents.client = client
-	app.agents.state = "connected"
-	app.agents.mu.Unlock()
-	return app, client
+	client := &ptyTestClient{hub: hub, agent: id}
+	hub.mu.Lock()
+	hub.client = client
+	hub.state = "connected"
+	hub.mu.Unlock()
+	return hub, client
 }
 
 func TestAgentPtyTokenBindsEveryField(t *testing.T) {
@@ -119,12 +116,12 @@ func TestAgentPtyTokenBindsEveryField(t *testing.T) {
 }
 
 func TestAgentTerminalOpenInputOutputAndClose(t *testing.T) {
-	app, client := newPtyTestHub(t)
-	defer app.Close()
+	hub, client := newPtyTestHub(t)
+	defer hub.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	sh, err := app.agents.OpenTerminal(ctx, "aabbcc112233", "agent_test", 100, 30)
+	sh, err := hub.OpenTerminal(ctx, "aabbcc112233", "agent_test", 100, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +153,7 @@ func TestAgentTerminalOpenInputOutputAndClose(t *testing.T) {
 	if input.Cmd != agentproto.PtyRequestToken(input) {
 		t.Fatal("input token does not bind fields")
 	}
-	key, _ := app.agents.ensureMasterKey()
+	key, _ := hub.ensureMasterKey()
 	if !agentproto.VerifyCommand(key.Public().(ed25519.PublicKey), input) {
 		t.Fatal("input signature did not verify")
 	}
@@ -165,7 +162,7 @@ func TestAgentTerminalOpenInputOutputAndClose(t *testing.T) {
 		t.Fatalf("input data = %q", data)
 	}
 
-	app.agents.handlePtyOutput("aabbcc112233", mustJSON(agentproto.AgentPtyOutput{
+	hub.handlePtyOutput("aabbcc112233", mustJSON(agentproto.AgentPtyOutput{
 		ID: "aabbcc112233", Session: sh.ID(), Seq: 1,
 		Data: base64.StdEncoding.EncodeToString([]byte("Linux edge\r\n")),
 	}))
@@ -200,10 +197,10 @@ func TestAgentTerminalOpenInputOutputAndClose(t *testing.T) {
 }
 
 func TestAgentTerminalUsesOneShotCommands(t *testing.T) {
-	app, client := newPtyTestHub(t)
-	defer app.Close()
+	hub, client := newPtyTestHub(t)
+	defer hub.Close()
 
-	sh, err := app.agents.OpenCommandTerminal("aabbcc112233", "agent_test")
+	sh, err := hub.OpenCommandTerminal("aabbcc112233", "agent_test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,15 +275,15 @@ func TestAgentCommandShellDoesNotAddBusyNotice(t *testing.T) {
 }
 
 func TestAgentCommandTerminalClosesWhenBrokerDrops(t *testing.T) {
-	app, _ := newPtyTestHub(t)
-	defer app.Close()
-	sh, err := app.agents.OpenCommandTerminal("aabbcc112233", "agent_test")
+	hub, _ := newPtyTestHub(t)
+	defer hub.Close()
+	sh, err := hub.OpenCommandTerminal("aabbcc112233", "agent_test")
 	if err != nil {
 		t.Fatal(err)
 	}
 	closed := make(chan string, 1)
 	sh.SetClosed(func(reason string) { closed <- reason })
-	app.agents.closeAllPty("broker down")
+	hub.closeAllPty("broker down")
 	select {
 	case reason := <-closed:
 		if reason != "broker down" {
@@ -298,15 +295,15 @@ func TestAgentCommandTerminalClosesWhenBrokerDrops(t *testing.T) {
 }
 
 func TestAgentTerminalClosesWhenBrokerDrops(t *testing.T) {
-	app, _ := newPtyTestHub(t)
-	defer app.Close()
-	sh, err := app.agents.OpenTerminal(context.Background(), "aabbcc112233", "agent_test", 80, 24)
+	hub, _ := newPtyTestHub(t)
+	defer hub.Close()
+	sh, err := hub.OpenTerminal(context.Background(), "aabbcc112233", "agent_test", 80, 24)
 	if err != nil {
 		t.Fatal(err)
 	}
 	closed := make(chan string, 1)
 	sh.SetClosed(func(reason string) { closed <- reason })
-	app.agents.closeAllPty("broker down")
+	hub.closeAllPty("broker down")
 	select {
 	case reason := <-closed:
 		if reason != "broker down" {
