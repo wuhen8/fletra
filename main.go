@@ -1,7 +1,7 @@
 package main
 
-import "github.com/wuhen8/fletra/internal/app"
+import "github.com/wuhen8/fletra/internal/ui"
 
 func main() {
-	app.Run()
+	ui.Run()
 }

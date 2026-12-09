@@ -369,85 +369,35 @@ make ci        # test + vet
 
 ## 代码结构
 
-根目录只保留 `main.go` 启动入口。下表中未写目录的 Go 文件均位于 `internal/app/`；已经拆出的包会标注完整路径。
+根目录只保留 `main.go`，业务代码全部在 `internal/` 下按职责分层。包之间通过 `App`、`Store`、`Hub` 和窄接口组合，不再把 UI、SSH、存储、文件传输堆在同一个包里。
 
-| 文件 | 作用 |
+| 路径 | 作用 |
 |---|---|
-| `main.go` | 原生窗口启动入口，调用 `internal/app.Run` |
-| `ui_app.go` | 应用状态、侧栏、分组右键菜单、总览、页面路由 |
-| `ui_settings.go` | 设置页：分类导航、终端、SSH 同步、凭据与日志 |
-| `i18n.go` | 语言状态、内置词典加载、`L`/`T` 翻译与双语标签匹配 |
-| `internal/i18n/en-US.json` | 英文词典，覆盖全部界面文案和后端错误/状态提示 |
-| `ssh_sync.go` | `~/.ssh/config` 自动同步与冲突处理 |
-| `exec_log.go` | 终端与任务日志、成功/失败分流、变量文件名与 JSONL 写入 |
-| `ui_host.go` | 主机工作区、终端、FTP 入口、主机/设置表单 |
-| `model.go` | 配置、主机、凭据与编排包/任务数据结构 |
-| `task.go` | 任务选择、保存、运行调度与运行结果 |
-| `orchestration.go` | 编排包解析、任务运行、可选结果下载与 ZIP 打包 |
-| `flow_transfer.go` | `.fletraflow` 编排包导入导出与输入文件解包 |
-| `ui_flows.go` | 左侧编排包列表、脚本与输入编辑、导入导出入口 |
-| `ui_tasks.go` | 左侧任务列表、编排包选择、主机选择与运行结果 |
-| `ui_auth.go` | 连接失败后的 SSH 密码补录弹窗 |
-| `ui_local.go` | 本地终端页面与启动/重启/关闭 |
-| `ui_local_ssh.go` | 本地终端 ssh 临时目标、生命周期与右侧连接 |
-| `local_ssh_control.go` | OpenSSH ControlMaster 通用类型、控制 socket 发现与 Windows 能力边界 |
-| `local_ssh_control_unix.go` / `local_ssh_control_windows.go` | Unix wrapper 生命周期 / Windows 明确不支持提示 |
-| `hub_control.go` | 通过控制 socket 复用 SSH 打开 SFTP 子系统 |
-| `local_shell.go` | 本地 PTY 终端核心、Shell 选择与生命周期 |
-| `local_shell_platform_unix.go` | Unix 前台进程组检测与 SIGHUP/SIGKILL |
-| `local_shell_platform_windows.go` | Windows Job Object、前台子进程检测与 taskkill 回退 |
-| `ui_transfer.go` | SFTP 传输调度、进度/暂停/取消/重试与队列界面 |
-| `sftp_transfer.go` | 独立 SFTP 子通道、断点续传、临时文件与清理 |
-| `ui_paste.go` | 多行粘贴确认、代码围栏解包与可编辑预览 |
-| `terminal_search.go` | 终端搜索、匹配定位与高亮 |
-| `terminal_link.go` | OSC 8 与文本链接识别 |
-| `ui_files.go` | SFTP / FTP 文件浏览器与单机上传下载 |
-| `service_files.go` | SFTP / FTP 文件服务与编辑器读写 |
-| `ftp_files.go` | FTP 短连接、目录/上传/下载/编辑/删除实现 |
-| `ui_ftp_host.go` | FTP 全宽文件管理页 |
-| `ui_import_csv.go` | CSV/TSV 批量导入主机界面与模板下载 |
-| `importer.go` | CSV/TSV 表头识别、字段解析与校验 |
-| `ui_groups.go` | 分组右键菜单、创建/重命名/删除分组 |
-| `exec_as.go` | 普通/root 执行身份；root 用户名直接执行，非 root 用户用 root 密码 `su` |
-| `secrets.go` | 加密变量、保护密码和编排环境变量 |
-| `interactive_block.go` | 交互式代码块 token 解析、转义、直接替换、token 校验与输出等待匹配 |
-| `interactive_runner.go` | 交互式代码块执行器、PTY 输入、expect 和忙碌状态 |
-| `ui_commands.go` | 代码块编辑器、插入操作弹出菜单、加密变量搜索选择器、红色格式校验与固定错误状态行 |
-| `terminal_secrets.go` | 终端加密值直接替换后的输出/复制掩码与跨分块过滤 |
-| `ui_kit.go` | 原生图标、卡片、格式化与 ANSI 清理 |
-| `ui_theme.go` | 石墨灰 + 灰调鸢尾紫明暗主题、圆角与终端配色 |
-| `ui_tabs.go` | 终端标签栏、标签拖拽分离与主机选择状态 |
-| `ui_detach.go` | 终端标签独立原生窗口、拖回合并与独立终端画布 |
-| `ui_editor_window.go` | 文件编辑器独立原生窗口生命周期与标题 |
-| `ui_close.go` | 退出/关窗活动工作统计、原生确认与清理 |
-| `host_stats.go` | 主机概况采集与指标卡 |
-| `store.go` | 配置与 AES-GCM vault |
-| `credentials.go` | 凭据解析与 SSH auth plan |
-| `hub.go` | 连接池、主机密钥、PTY shell、协议化终端注册表 |
-| `host_protocol.go` | 协议归一化、串口参数校验与协议展示 |
-| `terminal_session.go` | 协议中立终端接口与 SSH 适配 |
-| `internal/term/parser.go` / `emulator.go` | VT 解析、CSI/OSC/DCS/APC 分发、模式、字符集与查询应答 |
-| `internal/term/images.go` | Kitty、iTerm2、SIXEL 图片解码与单元格占位 |
-| `internal/term/scrollback.go` / `reflow.go` | 环形回滚与字节预算、全量逻辑行重排、锚点映射 |
-| `internal/term/diff.go` | 行级屏幕快照与差分 |
-| `terminal_buffer.go` | Telnet/串口共享回滚缓冲、输出广播与关闭状态 |
-| `telnet_shell.go` | Telnet TCP 会话、RFC 854 协商与 IAC 状态机 |
-| `serial_shell.go` | 跨平台串口会话核心、读循环与设备断开处理 |
-| `serial_io_linux.go` / `serial_io_darwin.go` | Unix termios：raw 模式、波特率、校验与流控 |
-| `serial_port_unix.go` | Unix poll + deadline 串口实现 |
-| `serial_port_windows.go` | Win32 COM、DCB 流控、overlapped 读写与超时 |
-| `serial_ports.go` | `/dev/ttyUSB*`、`/dev/ttyACM*`、`/dev/ttyS*`、`/dev/cu.*` 枚举 |
-| `serial_ports_windows.go` | Windows 注册表 COM 端口枚举与自然排序 |
-| `proxy.go` | ProxyJump 连接链与跳板机解析 |
-| `agent_protocol.go` | MQTT Agent 状态、命令、PTY 主题与签名 token |
-| `agent_hub.go` | Broker 连接、自动发现、一次性命令与 Agent PTY 会话管理 |
-| `agent_shell.go` | Agent PTY 输入队列、输出 backlog 与关闭回调 |
-| `agent/main.go` / `agent/pty.go` | Agent 端 MQTT 协议、PTY/ConPTY 会话与状态心跳 |
-| `service_*.go` | 主机、会话、批量、SFTP/FTP 服务层 |
-| `sshtest_test.go` | 真实 SSH/SFTP 测试服务器与端到端测试 |
-| `orchestration_perf_test.go` | 可选 1000 台任务压测入口 |
-| `latency_proxy_test.go` | 压测用的固定 RTT 延迟代理 |
-| `native_ui_test.go` | 原生视图的无窗口交互测试 |
+| `main.go` | 唯一入口，调用 `internal/ui.Run` |
+| `internal/ui/` | 原生窗口、页面路由、主机/文件/编排/任务/设置界面、终端渲染与交互、应用启动 |
+| `internal/app/` | 业务服务层：主机与凭据、会话、批量执行、SFTP/FTP 文件操作、SSH 配置同步 |
+| `internal/core/` | 应用核心：`App` 组合、SSH 连接池与 Hub、Agent Hub、执行身份、加密变量、串口/Telnet、终端会话与缓冲、存储与模型兼容层 |
+| `internal/agent/` | MQTT Agent 的发现、PTY 会话、命令 Shell 与主密钥 |
+| `internal/agentproto/` | Agent 协议消息与常量 |
+| `internal/model/` | 配置、主机、凭据、编排包、任务等共享数据结构 |
+| `internal/store/` | 本地配置、Vault、主机/凭据/编排包/任务持久化 |
+| `internal/sshconfig/` | `~/.ssh/config` 解析与同步 |
+| `internal/sshexec/` | SSH 命令执行与输出分块 |
+| `internal/auth/` | 认证方式解析、凭据选择与主机摘要 |
+| `internal/hostproto/` | 协议归一化、默认端口与展示标签 |
+| `internal/hostimport/` | CSV/TSV 主机导入解析 |
+| `internal/hoststats/` | 主机状态探测与解析 |
+| `internal/localshell/` | 跨平台本地 Shell 发现与 PTY 后端 |
+| `internal/localssh/` | 本地 OpenSSH 临时目标与控制连接 |
+| `internal/serialport/` | 跨平台串口打开与控制线 |
+| `internal/term/` | 终端仿真核心 |
+| `internal/theme/` | 主题与外观来源 |
+| `internal/i18n/` | 中英文词典与语言匹配 |
+| `internal/migrate/` | 旧数据目录与旧编排路径迁移 |
+| `internal/atomicfile/` | 原子写文件 |
+| `internal/textenc/` | 文本编码转换 |
+
+`internal/ui` 内部仍按 `ui_*.go`、`terminal*.go`、`orchestration.go`、`task*.go` 等文件名分组；这一层只做界面和交互，不直接持有 SSH/SFTP 客户端。`internal/app` 的服务通过 `core.App` 访问连接与存储，UI 只调用服务方法。后续如果某个域继续变大，可以在 `internal/` 下再拆独立包，而不需要动根目录。
 
 ## 性能实测
 

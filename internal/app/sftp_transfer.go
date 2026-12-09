@@ -10,7 +10,6 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/pkg/sftp"
 
@@ -42,7 +41,7 @@ func NewTransferState() *TransferState {
 	}
 }
 
-func (s *TransferState) reset() {
+func (s *TransferState) Reset() {
 	if s == nil {
 		return
 	}
@@ -53,36 +52,36 @@ func (s *TransferState) reset() {
 	s.DownloadSig = ""
 }
 
-func (s *TransferState) generation() int {
+func (s *TransferState) CurrentGeneration() int {
 	if s == nil || s.Generation < 1 {
 		return 1
 	}
 	return s.Generation
 }
 
-// transferCallbacks are the queue's observation points inside a transfer.
+// TransferCallbacks are the queue's observation points inside a transfer.
 // Check is called between chunks and returns errTransferPaused or
 // errTransferCancelled when the user takes control.
-type transferCallbacks struct {
+type TransferCallbacks struct {
 	Progress func(done, total int64, current string)
 	Temp     func(remote, local string)
 	Check    func() error
 }
 
-func (cb transferCallbacks) check() error {
+func (cb TransferCallbacks) check() error {
 	if cb.Check == nil {
 		return nil
 	}
 	return cb.Check()
 }
 
-func (cb transferCallbacks) progress(done, total int64, current string) {
+func (cb TransferCallbacks) progress(done, total int64, current string) {
 	if cb.Progress != nil {
 		cb.Progress(done, total, current)
 	}
 }
 
-func (cb transferCallbacks) temp(remote, local string) {
+func (cb TransferCallbacks) temp(remote, local string) {
 	if cb.Temp != nil {
 		cb.Temp(remote, local)
 	}
@@ -135,7 +134,7 @@ func uploadFileSignature(info os.FileInfo) string {
 // or a dropped connection, and renames it into place only after the complete
 // file has been written. A source file whose size or mtime changed between
 // attempts starts over instead of appending stale bytes.
-func (f *Files) UploadPathsManaged(ctx context.Context, hostID, remoteDir string, localPaths []string, taskID int, state *TransferState, cb transferCallbacks) (UploadReport, error) {
+func (f *Files) UploadPathsManaged(ctx context.Context, hostID, remoteDir string, localPaths []string, taskID int, state *TransferState, cb TransferCallbacks) (UploadReport, error) {
 	if f.isFTPHost(hostID) {
 		if err := cb.check(); err != nil {
 			return UploadReport{}, err
@@ -192,7 +191,7 @@ func (f *Files) UploadPathsManaged(ctx context.Context, hostID, remoteDir string
 			cb.progress(done, total, item.Remote)
 			continue
 		}
-		sent, copyErr := f.copyLocalToRemoteManaged(ctx, client, item, taskID, state.generation(), state, cb, done, total)
+		sent, copyErr := f.copyLocalToRemoteManaged(ctx, client, item, taskID, state.CurrentGeneration(), state, cb, done, total)
 		if copyErr != nil {
 			done += sent
 			if errors.Is(copyErr, errTransferPaused) || errors.Is(copyErr, errTransferCancelled) {
@@ -213,7 +212,7 @@ func (f *Files) UploadPathsManaged(ctx context.Context, hostID, remoteDir string
 	return report, nil
 }
 
-func (f *Files) copyLocalToRemoteManaged(ctx context.Context, client *sftp.Client, item UploadItem, taskID, generation int, state *TransferState, cb transferCallbacks, doneBase, total int64) (int64, error) {
+func (f *Files) copyLocalToRemoteManaged(ctx context.Context, client *sftp.Client, item UploadItem, taskID, generation int, state *TransferState, cb TransferCallbacks, doneBase, total int64) (int64, error) {
 	info, err := os.Stat(item.Local)
 	if err != nil {
 		return 0, fmt.Errorf(L("读取 %s 失败：%w"), item.Local, err)
@@ -305,7 +304,7 @@ func (f *Files) copyLocalToRemoteManaged(ctx context.Context, client *sftp.Clien
 // DownloadFileManaged is the queued single-file download. It writes a local
 // partial file and resumes from its size; the final name only appears after
 // the remote file has been read completely.
-func (f *Files) DownloadFileManaged(ctx context.Context, hostID, remotePath, localPath string, taskID int, state *TransferState, cb transferCallbacks) error {
+func (f *Files) DownloadFileManaged(ctx context.Context, hostID, remotePath, localPath string, taskID int, state *TransferState, cb TransferCallbacks) error {
 	if f.isFTPHost(hostID) {
 		if err := cb.check(); err != nil {
 			return err
@@ -347,7 +346,7 @@ func (f *Files) DownloadFileManaged(ctx context.Context, hostID, remotePath, loc
 	}
 	state.DownloadSig = sig
 	total := info.Size()
-	tmp := localTransferPart(localPath, taskID, state.generation())
+	tmp := localTransferPart(localPath, taskID, state.CurrentGeneration())
 	if err := os.MkdirAll(filepath.Dir(localPath), 0o755); err != nil {
 		return fmt.Errorf(L("创建本地目录失败：%w"), err)
 	}
@@ -434,7 +433,7 @@ func (f *Files) DownloadFileManaged(ctx context.Context, hostID, remotePath, loc
 // cannot be resumed safely because its central directory is written last, so
 // pause keeps the task and a retry starts a fresh archive. Progress is
 // reported in processed bytes; the total is unknown until the walk finishes.
-func (f *Files) DownloadFolderManaged(ctx context.Context, hostID, remotePath, localZip string, cb transferCallbacks) error {
+func (f *Files) DownloadFolderManaged(ctx context.Context, hostID, remotePath, localZip string, cb TransferCallbacks) error {
 	if f.isFTPHost(hostID) {
 		if err := cb.check(); err != nil {
 			return err
@@ -520,58 +519,4 @@ func (f *Files) RemoveTransferParts(ctx context.Context, hostID string, remotePa
 		}
 		_ = client.Remove(p)
 	}
-}
-
-// transferSpeedLabel is shared by the queue row and tests.
-func transferSpeedLabel(bytesPerSecond int64) string {
-	if bytesPerSecond <= 0 {
-		return ""
-	}
-	return humanBytes(bytesPerSecond) + "/s"
-}
-
-func transferETALabel(remaining int64, bytesPerSecond int64) string {
-	if bytesPerSecond <= 0 || remaining <= 0 {
-		return ""
-	}
-	sec := float64(remaining) / float64(bytesPerSecond)
-	if sec < 1 {
-		return L("即将完成")
-	}
-	if sec < 60 {
-		return fmt.Sprintf(L("约 %d 秒"), int(sec+0.5))
-	}
-	if sec < 3600 {
-		return fmt.Sprintf(L("约 %d 分钟"), int(sec/60+0.5))
-	}
-	return fmt.Sprintf(L("约 %.1f 小时"), sec/3600)
-}
-
-func humanBytes(n int64) string {
-	if n < 1024 {
-		return fmt.Sprintf("%d B", n)
-	}
-	units := []string{"KB", "MB", "GB", "TB"}
-	v := float64(n)
-	for _, unit := range units {
-		v /= 1024
-		if v < 1024 {
-			return fmt.Sprintf("%.1f %s", v, unit)
-		}
-	}
-	return fmt.Sprintf("%.1f PB", v/1024)
-}
-
-// transferDurationText keeps the start/finish line compact.
-func transferDurationText(d time.Duration) string {
-	if d < time.Second {
-		return "<1s"
-	}
-	if d < time.Minute {
-		return fmt.Sprintf("%ds", int(d.Seconds()))
-	}
-	if d < time.Hour {
-		return fmt.Sprintf("%dm%02ds", int(d.Minutes()), int(d.Seconds())%60)
-	}
-	return fmt.Sprintf("%dh%02dm", int(d.Hours()), int(d.Minutes())%60)
 }

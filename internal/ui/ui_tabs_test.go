@@ -1,0 +1,792 @@
+package ui
+
+import (
+	"bytes"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+)
+
+func TestTabsAndGroupSelection(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.closeAllLocalTerminals()
+	for _, in := range []HostInput{
+		{Name: "prod-a", Address: "127.0.0.1", Port: 22, Username: "root", Group: "生产", AuthMode: AuthAuto},
+		{Name: "prod-b", Address: "127.0.0.1", Port: 22, Username: "root", Group: "生产", AuthMode: AuthAuto},
+		{Name: "dev", Address: "127.0.0.1", Port: 22, Username: "root", Group: "开发", AuthMode: AuthAuto},
+	} {
+		_host := in
+		_host.Port = 22
+		if _, err := NewHosts(d.app).Save(_host); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.reloadHosts()
+	if n := d.selectGroup("生产"); n != 2 {
+		t.Fatalf("group selection got %d, want 2", n)
+	}
+	if len(d.selectedIDs()) != 2 {
+		t.Fatalf("selected ids: %v", d.selectedIDs())
+	}
+	d.ensureHostTab(d.selectedIDs()[0])
+	d.ensureLocalTab("local:9", "本地终端")
+	if len(d.tabs) != 2 {
+		t.Fatalf("tabs: %+v", d.tabs)
+	}
+	d.openLocalTerminal()
+	if d.screen != screenLocal || len(d.tabs) != 3 {
+		t.Fatalf("screen = %s tabs=%+v", d.screen, d.tabs)
+	}
+	if d.currentLocal != d.tabs[2].ID {
+		t.Fatalf("current local = %q tabs=%+v", d.currentLocal, d.tabs)
+	}
+}
+
+func TestGroupRowClickCollapsesGroup(t *testing.T) {
+	d := newTestDesk(t)
+	if err := d.app.Store.AddGroup("生产"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewHosts(d.app).Save(HostInput{
+		Name: "prod-a", Address: "127.0.0.1", Port: 22, Username: "root", Group: "生产", AuthMode: AuthAuto,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	d.reloadHosts()
+	tt := ui.NewTester(d.view, 1200, 820)
+	if err := tt.Click("生产"); err != nil {
+		t.Fatal(err)
+	}
+	if d.groupExpanded("生产") {
+		t.Fatalf("group row click did not collapse the group")
+	}
+	if d.selection.Len() != 0 {
+		t.Fatalf("group row click changed selection: %d", d.selection.Len())
+	}
+}
+
+func TestLocalPlusCreatesIndependentTerminals(t *testing.T) {
+	d := newTestDesk(t)
+	d.openLocalTerminal()
+	d.openLocalTerminal()
+	if len(d.locals) != 2 || len(d.tabs) != 2 {
+		t.Fatalf("locals=%d tabs=%+v", len(d.locals), d.tabs)
+	}
+	if d.tabs[0].ID == d.tabs[1].ID || d.tabs[0].Title == d.tabs[1].Title {
+		t.Fatalf("tabs are not independent: %+v", d.tabs)
+	}
+	if d.currentLocal != d.tabs[1].ID {
+		t.Fatalf("current=%q want %q", d.currentLocal, d.tabs[1].ID)
+	}
+	d.focusLocalSession(d.tabs[0].ID)
+	if d.currentLocal != d.tabs[0].ID || d.screen != screenLocal {
+		t.Fatalf("focus failed: screen=%s current=%q", d.screen, d.currentLocal)
+	}
+	d.closeAllLocalTerminals()
+}
+
+func TestGroupTreeNestsHosts(t *testing.T) {
+	d := newTestDesk(t)
+	if err := d.app.Store.AddGroup("生产"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewHosts(d.app).Save(HostInput{
+		Name: "prod-a", Address: "127.0.0.1", Port: 22, Group: "生产",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	d.reloadHosts()
+	rows := d.sideRows()
+	if len(rows) != 4 || rows[0].group != "" || rows[1].group != "ssh_config" || rows[2].group != "生产" || rows[3].host == nil {
+		t.Fatalf("rows = %+v", rows)
+	}
+	d.toggleGroup("生产")
+	if rows := d.sideRows(); len(rows) != 3 {
+		t.Fatalf("collapsed rows = %+v", rows)
+	}
+}
+
+func TestDeleteHostsClearsTabsAndSelection(t *testing.T) {
+	d := newTestDesk(t)
+	ids := make([]string, 0, 3)
+	for _, name := range []string{"prod-a", "prod-b", "dev"} {
+		h, err := NewHosts(d.app).Save(HostInput{Name: name, Address: "127.0.0.1", Port: 22, Group: "生产", AuthMode: AuthAuto})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, h.ID)
+	}
+	d.reloadHosts()
+	for _, id := range ids[:2] {
+		d.selection.Add(id)
+		d.ensureHostTab(id)
+	}
+	d.screen = screenHost
+	d.current = ids[0]
+	if err := d.deleteHostsNow(ids[:2]); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.hosts) != 1 || d.selection.Len() != 0 {
+		t.Fatalf("hosts=%d selected=%d", len(d.hosts), d.selection.Len())
+	}
+	if len(d.tabs) != 0 {
+		t.Fatalf("tabs not cleaned: %+v", d.tabs)
+	}
+	if d.screen != screenOverview {
+		t.Fatalf("screen = %s, want overview", d.screen)
+	}
+}
+
+func TestHostContextMenuDeletesSelection(t *testing.T) {
+	d := newTestDesk(t)
+	ids := make([]string, 0, 2)
+	for _, name := range []string{"prod-a", "prod-b"} {
+		h, err := NewHosts(d.app).Save(HostInput{Name: name, Address: "127.0.0.1", Port: 22})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, h.ID)
+	}
+	d.reloadHosts()
+	for _, id := range ids {
+		d.selection.Add(id)
+	}
+	tt := ui.NewTester(d.view, 1200, 820)
+	if err := tt.RightClick("prod-a"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("删除") {
+		t.Fatalf("batch delete menu missing: %q", tt.Texts())
+	}
+	if err := tt.Click("删除"); err != nil {
+		t.Fatal(err)
+	}
+	if !d.confirm.Open || d.confirm.Title != "删除选中的 2 台主机？" {
+		t.Fatalf("confirm = %+v", d.confirm)
+	}
+	d.confirm.Open = false
+	d.confirm.Action = nil
+}
+
+type recordingTermWriter struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (w *recordingTermWriter) Write(b []byte) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.buf.Write(b)
+	return nil
+}
+
+func (w *recordingTermWriter) Resize(cols, rows int) error { return nil }
+
+func (w *recordingTermWriter) text() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.buf.String()
+}
+
+func TestSyncTerminalInputOnlyInTiles(t *testing.T) {
+	d := newTestDesk(t)
+	d.ensureHostTab("a")
+	d.ensureHostTab("b")
+	ls := seedLocalSession(t, d)
+	localWriter := &recordingTermWriter{}
+	ls.Term.shell = localWriter
+	d.termViewMode = "tiles"
+	d.openTermsView()
+	ts1, ts2 := d.termFor("a"), d.termFor("b")
+	w1, w2 := &recordingTermWriter{}, &recordingTermWriter{}
+	ts1.shell, ts2.shell = w1, w2
+	d.settings.SyncTerminalInput = true
+	d.writeTerm(ts1, []byte("ls\r"))
+	if w1.text() != "ls\r" || w2.text() != "ls\r" || localWriter.text() != "ls\r" {
+		t.Fatalf("tiled sync input: a=%q b=%q local=%q", w1.text(), w2.text(), localWriter.text())
+	}
+
+	// In tab view the same setting must not broadcast to any other tab.
+	d.termViewMode = "tabs"
+	d.showHostTerminal("a")
+	d.writeTerm(ts1, []byte("pwd\r"))
+	d.writeTerm(ls.Term, []byte("whoami\r"))
+	if w1.text() != "ls\rpwd\r" || w2.text() != "ls\r" || localWriter.text() != "ls\rwhoami\r" {
+		t.Fatalf("tabs must stay independent: a=%q b=%q local=%q", w1.text(), w2.text(), localWriter.text())
+	}
+}
+
+func TestTileButtonUsesTiledViewMode(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	a, err := NewHosts(d.app).Save(HostInput{Name: "tile-a", Address: "127.0.0.1", Port: 22, Username: "root", AuthMode: AuthAuto})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewHosts(d.app).Save(HostInput{Name: "tile-b", Address: "127.0.0.1", Port: 22, Username: "root", AuthMode: AuthAuto})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.reloadHosts()
+	d.ensureHostTab(a.ID)
+	d.ensureHostTab(b.ID)
+	w1, w2 := &recordingTermWriter{}, &recordingTermWriter{}
+	d.termFor(a.ID).shell = w1
+	d.termFor(b.ID).shell = w2
+	d.openHost(a.ID)
+
+	tt := ui.NewTester(d.view, 1200, 800)
+	tt.Frame()
+	if err := tt.Click("分屏"); err != nil {
+		t.Fatalf("tile button missing: %v", err)
+	}
+	if d.termViewMode != "tiles" || d.app.Store.Settings().TerminalView != "tiles" || d.screen != screenTerms {
+		t.Fatalf("tile button did not enter the tiled view: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
+	}
+	tt.Frame()
+	tt.RightClickAt(700, 450)
+	if !menuHas(tt.Menu(), "同步输入") {
+		t.Fatalf("sync option missing after tile button: %v", tt.Menu())
+	}
+	if err := tt.Click("同步输入"); err != nil {
+		t.Fatal(err)
+	}
+	if !d.settings.SyncTerminalInput {
+		t.Fatal("sync input was not enabled from the tiled menu")
+	}
+	d.writeTerm(d.termFor(a.ID), []byte("ls\r"))
+	if w1.text() != "ls\r" || w2.text() != "ls\r" {
+		t.Fatalf("tile button input did not sync: a=%q b=%q", w1.text(), w2.text())
+	}
+	if err := tt.Click("退出分屏"); err != nil {
+		t.Fatal(err)
+	}
+	if d.termViewMode != "tabs" || d.app.Store.Settings().TerminalView != "tabs" || d.screen != screenHost {
+		t.Fatalf("exit tile did not restore tabs: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
+	}
+}
+
+func TestTerminalInputReturnsToLiveScreen(t *testing.T) {
+	d := newTestDesk(t)
+	ts := d.termFor("a")
+	w := &recordingTermWriter{}
+	ts.shell = w
+	ts.emu.WriteString("one\r\ntwo\r\n")
+	ts.scroll = 3
+	ts.lastHistory = 5
+	d.writeTerm(ts, []byte("pwd\r"))
+	if ts.scroll != 0 {
+		t.Fatalf("typing kept scrollback offset %d", ts.scroll)
+	}
+	if ts.lastHistory != ts.emu.ScrollbackLen() {
+		t.Fatalf("history snapshot = %d, want %d", ts.lastHistory, ts.emu.ScrollbackLen())
+	}
+	if w.text() != "pwd\r" {
+		t.Fatalf("writer got %q", w.text())
+	}
+}
+
+func TestSendCommandToAllTargets(t *testing.T) {
+	d := newTestDesk(t)
+	d.ensureHostTab("a")
+	d.ensureHostTab("b")
+	ts1, ts2 := d.termFor("a"), d.termFor("b")
+	w1, w2 := &recordingTermWriter{}, &recordingTermWriter{}
+	ts1.shell, ts2.shell = w1, w2
+	d.commandTarget = "all"
+	d.sendCommandLine("uptime", "a")
+	if w1.text() != "uptime\r" || w2.text() != "uptime\r" {
+		t.Fatalf("command all: a=%q b=%q", w1.text(), w2.text())
+	}
+	if d.commandText != "" {
+		t.Fatalf("command input not cleared: %q", d.commandText)
+	}
+}
+
+func TestTilesViewOnlyOpensExplicitly(t *testing.T) {
+	d := newTestDesk(t)
+	d.termViewMode = "tiles"
+	d.ensureHostTab("a")
+	d.ensureHostTab("b")
+	d.screen = screenHost
+	d.showHostTerminal("b")
+	if d.screen != screenHost || d.current != "b" {
+		t.Fatalf("new connection must stay on host page: screen=%s current=%s", d.screen, d.current)
+	}
+	d.openTermsView()
+	if d.screen != screenTerms {
+		t.Fatalf("explicit tile view did not open: %s", d.screen)
+	}
+}
+
+func TestCommandBlockPersists(t *testing.T) {
+	d := newTestDesk(t)
+	d.settings.CommandBlocks = append(d.settings.CommandBlocks, CommandBlock{ID: "cmd_test", Name: "磁盘", Command: "df -h"})
+	if !d.saveSettings(true) {
+		t.Fatalf("save settings: %s", d.settingsErr)
+	}
+	got := d.app.Store.Settings().CommandBlocks
+	if len(got) != 1 || got[0].Command != "df -h" || got[0].Name != "磁盘" {
+		t.Fatalf("command blocks = %+v", got)
+	}
+}
+
+func TestTerminalOptionsContextMenu(t *testing.T) {
+	d := newTestDesk(t)
+	h, err := NewHosts(d.app).Save(HostInput{Name: "term", Address: "127.0.0.1", Port: 22, Username: "root", AuthMode: AuthAuto})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.reloadHosts()
+	d.ensureHostTab(h.ID)
+	d.termFor(h.ID).shell = &recordingTermWriter{}
+	d.termFor(h.ID).emu.Write([]byte("ready\n"))
+	d.openHost(h.ID)
+	tt := ui.NewTester(d.view, 1200, 820)
+	tt.Frame()
+	tt.RightClickAt(700, 450)
+	if len(tt.Menu()) == 0 {
+		t.Fatalf("terminal context menu missing: %v", tt.Texts())
+	}
+	if !tt.HasText("平铺视图") {
+		t.Fatalf("terminal view option missing: %q", tt.Texts())
+	}
+	if menuHas(tt.Menu(), "同步输入") {
+		t.Fatalf("sync input must not appear in tab view: %v", tt.Menu())
+	}
+	for _, want := range []string{"粘贴", "复制全部", "清屏"} {
+		if !menuHas(tt.Menu(), want) {
+			t.Fatalf("terminal menu missing %q: %v", want, tt.Menu())
+		}
+	}
+	if menuHas(tt.Menu(), "命令发送到激活窗口") || menuHas(tt.Menu(), "新建代码块…") {
+		t.Fatalf("command-bar options leaked into terminal menu: %v", tt.Menu())
+	}
+	d.ensureHostTab("b")
+	tt.Frame()
+	tt.RightClickAt(700, 450)
+	if err := tt.Click("平铺视图"); err != nil {
+		t.Fatal(err)
+	}
+	if d.termViewMode != "tiles" || d.app.Store.Settings().TerminalView != "tiles" || d.screen != screenTerms {
+		t.Fatalf("view not applied: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
+	}
+	tt.Frame()
+	tt.RightClickAt(700, 450)
+	if len(tt.Menu()) == 0 {
+		t.Fatal("terminal context menu did not reopen")
+	}
+	if !menuHas(tt.Menu(), "同步输入") {
+		t.Fatalf("sync option missing from tiled menu: %v", tt.Menu())
+	}
+	if err := tt.Click("同步输入"); err != nil {
+		t.Fatal(err)
+	}
+	if !d.settings.SyncTerminalInput || !d.app.Store.Settings().SyncTerminalInput {
+		t.Fatal("sync input not enabled from menu")
+	}
+	if err := tt.Click("展开命令输入"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	rect, ok := tt.Find("命令输入框")
+	if !ok {
+		t.Fatalf("command input not found: %q", tt.Texts())
+	}
+	tt.RightClickAt(rect.X+rect.W/2, rect.Y+rect.H/2)
+	if len(tt.Menu()) == 0 {
+		t.Fatalf("command input context menu missing: %v", tt.Texts())
+	}
+	if menuHas(tt.Menu(), "平铺视图") || menuHas(tt.Menu(), "同步输入") {
+		t.Fatalf("terminal options leaked into command menu: %v", tt.Menu())
+	}
+	if !menuHas(tt.Menu(), "Copy") && !menuHas(tt.Menu(), "复制") {
+		t.Fatalf("text editing actions missing from command menu: %v", tt.Menu())
+	}
+	if !menuHas(tt.Menu(), "新建代码块…") {
+		t.Fatalf("command block management missing from command menu: %v", tt.Menu())
+	}
+	if err := tt.Click("命令发送到所有打开终端"); err != nil {
+		t.Fatal(err)
+	}
+	if d.commandTarget != "all" {
+		t.Fatalf("command target = %q", d.commandTarget)
+	}
+}
+
+func menuHas(items []string, want string) bool {
+	for _, item := range items {
+		if item == want {
+			return true
+		}
+	}
+	return false
+}
+
+func TestSFTPContextMenus(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "sftp-menu", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.screen = screenHost
+	d.current = h.ID
+	d.sidePanel = sidePanelFiles
+	d.filesHost = h.ID
+	d.filesLoaded = true
+	d.filesDir = "/"
+	d.filesHome = "/"
+	d.files = []FileEntry{
+		{Name: "notes.txt", Path: "/notes.txt"},
+		{Name: "logs", Path: "/logs", IsDir: true},
+	}
+	d.fileAt = -1
+	tt := ui.NewTester(d.view, 1358, 855)
+	tt.Frame()
+	if tt.HasText("双击文件编辑 · 右键更多 · ⌘/Ctrl+R 刷新") {
+		t.Fatalf("file action bar should not be rendered: %q", tt.Texts())
+	}
+	if err := tt.RightClick("notes.txt"); err != nil {
+		t.Fatal(err)
+	}
+	menu := tt.Menu()
+	if !menuHas(menu, "下载") || !menuHas(menu, "编辑") || !menuHas(menu, "重命名") || !menuHas(menu, "删除文件") || !menuHas(menu, "新建文件") {
+		t.Fatalf("file menu = %v", menu)
+	}
+	if menuHas(menu, "上传文件") {
+		t.Fatalf("file menu leaked folder actions: %v", menu)
+	}
+	tt.ClickAt(200, 500)
+	tt.RightClick("logs")
+	menu = tt.Menu()
+	if !menuHas(menu, "新建文件") || !menuHas(menu, "上传文件") || !menuHas(menu, "上传文件夹") || !menuHas(menu, "下载（打包为 ZIP）") || !menuHas(menu, "重命名") || !menuHas(menu, "删除文件夹") {
+		t.Fatalf("folder menu = %v", menu)
+	}
+	if menuHas(menu, "编辑") {
+		t.Fatalf("folder menu leaked file actions: %v", menu)
+	}
+}
+
+func TestSFTPNewFileMenuAndEmptyAreaMenu(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "sftp-newfile", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.screen = screenHost
+	d.current = h.ID
+	d.sidePanel = sidePanelFiles
+	d.filesHost = h.ID
+	d.filesLoaded = true
+	d.filesDir = "/"
+	d.filesHome = "/"
+	d.files = []FileEntry{{Name: "logs", Path: "/logs", IsDir: true}}
+	d.fileAt = -1
+	tt := ui.NewTester(d.view, 1358, 855)
+	tt.Frame()
+
+	tt.RightClick("logs")
+	menu := tt.Menu()
+	if !menuHas(menu, "新建文件") {
+		t.Fatalf("folder menu missing new file: %v", menu)
+	}
+	// Table cell menus are native pop-up menus; open the prompt directly to
+	// verify the dialog the menu item invokes.
+	d.newFile(h, "/logs")
+	tt.Frame()
+	if !d.prompt.Open || d.prompt.Title != "新建文件" || d.prompt.Label != "文件名" {
+		t.Fatalf("new file prompt = %+v", d.prompt)
+	}
+	d.prompt.Open = false
+	d.prompt.Action = nil
+	tt.Frame()
+
+	d.files = nil
+	d.fileAt = -1
+	tt.Frame()
+	if !tt.HasText("这个目录是空的") {
+		t.Fatalf("empty state missing: %v", tt.Texts())
+	}
+	if err := tt.RightClick("这个目录是空的"); err != nil {
+		t.Fatal(err)
+	}
+	menu = tt.Menu()
+	if !menuHas(menu, "新建文件") || !menuHas(menu, "新建文件夹") || !menuHas(menu, "刷新目录") {
+		t.Fatalf("empty area menu = %v", menu)
+	}
+}
+
+func TestRemoteEditorRendersWithSyntaxLanguage(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	buf := editor.NewBuffer("package ui\n\nfunc main() {}\n")
+	buf.SetLanguage(editor.LanguageFor("main.go"))
+	showEditorWindowForTest(d, &remoteEditor{
+		Entry: FileEntry{Name: "main.go", Path: "/srv/main.go"},
+		State: &editor.State{Buffer: buf, Label: "main.go"},
+	})
+	tt := ui.NewTester(d.view, 1358, 855)
+	tt.Frame()
+	if !tt.HasText("main.go") || !tt.HasText("保存") || !tt.HasText("Go") {
+		t.Fatalf("editor texts = %q", tt.Texts())
+	}
+}
+
+func TestLocalCommandMenuUsesGenericTargets(t *testing.T) {
+	d := newTestDesk(t)
+	ls := seedLocalSession(t, d)
+	ls.Term.shell = &recordingTermWriter{}
+	tt := ui.NewTester(d.view, 1200, 820)
+	tt.Frame()
+	if err := tt.Click("展开命令输入"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	rect, ok := tt.Find("命令输入框")
+	if !ok {
+		t.Fatal("command input not found")
+	}
+	tt.RightClickAt(rect.X+rect.W/2, rect.Y+rect.H/2)
+	if !menuHas(tt.Menu(), "命令发送到激活窗口") || !menuHas(tt.Menu(), "命令发送到所有打开终端") {
+		t.Fatalf("local command menu is not generic: %v", tt.Menu())
+	}
+	if menuHas(tt.Menu(), "命令发送到当前本地终端") {
+		t.Fatalf("local-only command target still present: %v", tt.Menu())
+	}
+	if err := tt.Click("命令发送到所有打开终端"); err != nil {
+		t.Fatal(err)
+	}
+	if d.commandTarget != "all" {
+		t.Fatalf("command target = %q", d.commandTarget)
+	}
+}
+
+func TestClosingActiveTabSelectsPreviousTab(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	ids := make([]string, 0, 3)
+	for _, name := range []string{"close-a", "close-b", "close-c"} {
+		h := saveHost(t, d.app, HostInput{Name: name, Address: "10.0.0.10", Port: 22, AuthMode: AuthAuto})
+		ids = append(ids, h.ID)
+	}
+	d.reloadHosts()
+	for _, id := range ids {
+		d.ensureHostTab(id)
+	}
+	d.openHost(ids[1])
+	if d.screen != screenHost || d.current != ids[1] {
+		t.Fatalf("setup screen=%s current=%s", d.screen, d.current)
+	}
+
+	d.closeTabsNow([]workTab{d.tabs[1]})
+	if d.screen != screenHost || d.current != ids[0] {
+		t.Fatalf("after close screen=%s current=%s, want previous %s", d.screen, d.current, ids[0])
+	}
+	if len(d.tabs) != 2 {
+		t.Fatalf("tabs after close = %+v", d.tabs)
+	}
+
+	d.closeTabsNow([]workTab{d.tabs[0]})
+	if d.current != ids[2] {
+		t.Fatalf("closing first tab current=%s, want %s", d.current, ids[2])
+	}
+	d.closeTabsNow([]workTab{d.tabs[0]})
+	if d.screen != screenOverview || len(d.tabs) != 0 {
+		t.Fatalf("after last close screen=%s tabs=%+v", d.screen, d.tabs)
+	}
+}
+
+func TestCommandBlocksPanelIsSeparateFromInput(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "blocks-host", Address: "10.0.0.30", Port: 22, AuthMode: AuthAuto})
+	d.reloadHosts()
+	d.openHost(h.ID)
+	d.status[h.ID] = "connected"
+	d.termFor(h.ID).shell = &recordingTermWriter{}
+	d.settings.CommandBlocks = []CommandBlock{{ID: "cmd_disk", Name: "磁盘", Command: "df -h"}}
+	tt := ui.NewTester(d.view, 1200, 820)
+	tt.Frame()
+	if _, ok := tt.Find("命令输入框"); ok {
+		t.Fatal("command input should start collapsed")
+	}
+
+	if err := tt.Click("展开代码块"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("代码块") || !tt.HasText("磁盘") || !tt.HasText("df -h") {
+		t.Fatalf("code block panel missing: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("命令输入框"); ok {
+		t.Fatal("command input opened together with code blocks")
+	}
+	if err := tt.Click("全部窗口"); err != nil {
+		t.Fatal(err)
+	}
+	if d.commandTarget != "all" {
+		t.Fatalf("target = %q, want all", d.commandTarget)
+	}
+	if err := tt.Click("磁盘"); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.termFor(h.ID).shell.(*recordingTermWriter).text(); got != "df -h\r" {
+		t.Fatalf("block command sent = %q", got)
+	}
+
+	if err := tt.Click("展开命令输入"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := tt.Find("命令输入框"); !ok {
+		t.Fatal("command input missing after opening input panel")
+	}
+	if tt.HasText("磁盘") {
+		t.Fatal("code block panel still visible after opening command input")
+	}
+}
+
+func TestSettingsOpensAsClosableTab(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	d.openSettings()
+	if d.screen != screenSettings || d.tabIndex("settings") < 0 || d.activeTabID() != "settings" {
+		t.Fatalf("settings not opened as a tab: screen=%s tab=%d active=%s", d.screen, d.tabIndex("settings"), d.activeTabID())
+	}
+	tt := ui.NewTester(d.view, 1358, 855)
+	tt.Frame()
+	if !tt.HasText("关闭标签") || !tt.HasText("复制、右键与命令发送") {
+		t.Fatalf("settings tab or content missing: %v", tt.Texts())
+	}
+	if tt.HasText("所有主机与运行状态") {
+		t.Fatalf("settings still shows the old page header: %v", tt.Texts())
+	}
+	d.closeTabsNow([]workTab{{ID: "settings", Kind: "settings", Title: L("设置")}})
+	if d.screen != screenOverview || len(d.tabs) != 0 {
+		t.Fatalf("closing the last settings tab should return to overview: screen=%s tabs=%d", d.screen, len(d.tabs))
+	}
+}
+
+func TestTabDragReordersTabs(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.closeAllLocalTerminals()
+
+	lsA := seedLocalSession(t, d)
+	lsA.Title = "Alpha"
+	d.ensureLocalTab(lsA.ID, lsA.Title)
+	lsB := d.addLocalSession()
+	lsB.Title = "Beta"
+	d.ensureLocalTab(lsB.ID, lsB.Title)
+	lsC := d.addLocalSession()
+	lsC.Title = "Gamma"
+	d.ensureLocalTab(lsC.ID, lsC.Title)
+	d.currentLocal = lsA.ID
+
+	tt := ui.NewTester(d.view, 1200, 820)
+	tt.Frame()
+	a, okA := tt.Find("Alpha")
+	b, okB := tt.Find("Beta")
+	g, okG := tt.Find("Gamma")
+	if !okA || !okB || !okG || a.W <= 0 || g.W <= 0 {
+		t.Fatalf("tab labels not laid out: %q", tt.Texts())
+	}
+	assertOrder := func(want ...string) {
+		t.Helper()
+		if len(d.tabs) != len(want) {
+			t.Fatalf("tabs=%+v want %v", d.tabs, want)
+		}
+		for i := range want {
+			if d.tabs[i].Title != want[i] {
+				t.Fatalf("tab order = %v, want %v", tabTitles(d.tabs), want)
+			}
+		}
+	}
+
+	// Drag Alpha past Gamma's midpoint: it should land last, not merely swap
+	// with Beta, and the strip must keep all three tabs.
+	tt.Press(a.X+a.W/2, a.Y+a.H/2)
+	tt.Move(g.X+g.W-2, g.Y+4)
+	if !d.tabDrag.active {
+		t.Fatalf("drag did not become active: %+v", d.tabDrag)
+	}
+	tt.Release(g.X+g.W-2, g.Y+4)
+	assertOrder("Beta", "Gamma", "Alpha")
+
+	// The strip is not rebuilt into its final layout at once: Beta starts
+	// at its old place and glides left, proving the spring transition is
+	// visible instead of a one-frame snap.
+	b0, _ := tt.Find("Beta")
+	tt.Advance(50 * time.Millisecond)
+	b1, _ := tt.Find("Beta")
+	tt.Advance(400 * time.Millisecond)
+	b2, _ := tt.Find("Beta")
+	if b0.X == b1.X || b1.X == b2.X {
+		t.Fatalf("tab did not animate: start=%v mid=%v settled=%v", b0.X, b1.X, b2.X)
+	}
+	if !((b0.X > b1.X && b1.X > b2.X) || (b0.X < b1.X && b1.X < b2.X)) {
+		t.Fatalf("tab did not glide toward its slot: start=%v mid=%v settled=%v", b0.X, b1.X, b2.X)
+	}
+	if d.tabDrag.id != "" {
+		t.Fatalf("drag state did not finish: %+v", d.tabDrag)
+	}
+
+	// A plain click must still activate the tab after the drag handler ran.
+	tt.Click("Beta")
+	tt.Advance(400 * time.Millisecond)
+	if d.currentLocal != lsB.ID {
+		t.Fatalf("click after drag selected %q, want %q", d.currentLocal, lsB.ID)
+	}
+
+	// Drag Gamma to the front of the pill row.
+	g, okG = tt.Find("Gamma")
+	b, okB = tt.Find("Beta")
+	if !okG || !okB {
+		t.Fatalf("missing tab labels: %q", tt.Texts())
+	}
+	tt.Press(g.X+g.W/2, g.Y+g.H/2)
+	tt.Move(b.X+2, b.Y+4)
+	tt.Release(b.X+2, b.Y+4)
+	assertOrder("Gamma", "Beta", "Alpha")
+}
+
+func tabTitles(tabs []workTab) []string {
+	out := make([]string, len(tabs))
+	for i := range tabs {
+		out[i] = tabs[i].Title
+	}
+	return out
+}
+func TestSidePanelIsPerHostTab(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	a := saveHost(t, d.app, HostInput{Name: "panel-a", Address: "127.0.0.1", Port: 22})
+	b := saveHost(t, d.app, HostInput{Name: "panel-b", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+
+	d.openHost(a.ID)
+	d.sidePanel = sidePanelFiles
+	d.filesHost = a.ID
+	d.filesSession = a.ID
+	d.filesLoaded = true
+
+	d.openHost(b.ID)
+	if d.sidePanel != "" {
+		t.Fatalf("panel leaked into another host tab: %q", d.sidePanel)
+	}
+	d.openHost(a.ID)
+	if d.sidePanel != sidePanelFiles {
+		t.Fatalf("panel did not return with its host tab: %q", d.sidePanel)
+	}
+
+	d.openHost(b.ID)
+	d.sidePanel = sidePanelStats
+	d.openHost(a.ID)
+	if d.sidePanel != sidePanelFiles {
+		t.Fatalf("stats state replaced host A panel: %q", d.sidePanel)
+	}
+	d.openHost(b.ID)
+	if d.sidePanel != sidePanelStats {
+		t.Fatalf("stats state did not return with host B tab: %q", d.sidePanel)
+	}
+}

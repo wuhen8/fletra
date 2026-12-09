@@ -1,0 +1,1412 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+	"github.com/wuhen8/fletra/internal/hostproto"
+)
+
+type directoryCacheEntry struct {
+	Dir Directory
+	At  time.Time
+}
+
+// filePanelState is the part of one host's SFTP panel worth keeping while the
+// user looks at another tab. Hiding the panel or switching tabs must not make
+// the next visit jump back to the login directory.
+type filePanelState struct {
+	HostID  string
+	Session string
+	Dir     string
+	Home    string
+	Parent  string
+	Files   []FileEntry
+	Err     string
+	Loaded  bool
+	At      int
+	Table   ui.ListState
+}
+
+// editorDragState tracks a press on the editor's title bar. Buttons inside the
+// bar keep working because a drag only starts after the pointer moves.
+type editorDragState struct {
+	armed    bool
+	active   bool
+	startX   float32
+	startY   float32
+	startPos ui.Point
+}
+
+// editorWindow is a floating, non-modal code editor with one tab per file.
+// Pos is the window's top-left in the main window; the rest of the app stays
+// interactive around it.
+type editorWindow struct {
+	Open         bool
+	Tabs         []*remoteEditor
+	Active       int
+	Pos          ui.Point
+	PosSet       bool
+	W            float32
+	H            float32
+	Header       ui.Rect
+	TabStrip     ui.Rect
+	ChipRects    []ui.Rect
+	CloseButton  ui.Rect
+	Drag         editorDragState
+	FocusPending bool
+	// Win is the native window when the editor runs separately from the
+	// main window. It is nil in headless tests and while the in-app fallback
+	// is being rendered.
+	Win     *mygo.Window
+	Closing bool
+}
+
+// remoteDragPayload is an in-app drag of remote rows, taken by the
+// download shelf below the file table.
+type remoteDragPayload struct {
+	Entries []FileEntry
+}
+
+type remoteEditor struct {
+	HostID   string
+	ConnKey  string
+	Entry    FileEntry
+	State    *editor.State
+	Revision string
+	Encoding string
+	Loading  bool
+	Saving   bool
+	Err      string
+}
+
+func (d *desk) remoteDownloadDrop(c *ui.Context, h HostSummary) {
+	t := c.Theme()
+	shelf := ui.Row(c).Height(38).Padding(0, 10).Gap(8).AlignItems(ui.Center).Radius(10).
+		Background(t.Surface).Border(1, t.Border)
+	if _, over := ui.DragOver[remoteDragPayload](shelf); over {
+		shelf.Background(t.Accent.Alpha(0.08)).BorderColor(t.Accent.Alpha(0.55))
+	}
+	payload, dropped := ui.Drop[remoteDragPayload](shelf)
+	shelf.Children(func() {
+		ui.Icon(c, iconDownload).Size(14, 14).TextColor(t.Accent)
+		ui.Text(c, L("拖到此处下载")).FontSize(11).Bold()
+		hint := L("文件与文件夹（文件夹打包为 ZIP）")
+		if _, over := ui.DragOver[remoteDragPayload](shelf); over {
+			hint = L("松开即可下载")
+		}
+		ui.Text(c, hint).FontSize(10).TextColor(t.TextMuted).Grow(1).SingleLine()
+	})
+	if dropped {
+		d.chooseDroppedDownload(h, payload.Entries)
+	}
+}
+
+func (d *desk) chooseDroppedDownload(h HostSummary, entries []FileEntry) {
+	if len(entries) == 0 {
+		return
+	}
+	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: d.win, Title: L("选择下载位置"), Directory: true})
+	if err != nil {
+		d.toastErr(L("选择下载位置失败：") + err.Error())
+		return
+	}
+	if len(paths) == 0 {
+		return
+	}
+	d.queueDroppedDownload(h, entries, paths[0])
+}
+
+func (d *desk) queueDroppedDownload(h HostSummary, entries []FileEntry, dest string) {
+	for _, e := range entries {
+		local := filepath.Join(dest, e.Name)
+		if e.IsDir {
+			local = filepath.Join(dest, e.Name+".zip")
+		}
+		d.enqueueDownload(h, e.Name, e.Path, local, e.IsDir)
+	}
+}
+
+func (d *desk) filesTab(c *ui.Context, h HostSummary) {
+	t := c.Theme()
+	waiting := d.tempTargetWaiting(h)
+	if !d.filesLoaded && !d.filesLoading && !waiting {
+		d.loadFiles(h.ID, d.filesDir)
+	}
+	reserve := d.transferQueueReserve()
+	root := ui.Column(c).Grow(1).FillWidth().Gap(8)
+	root.Children(func() {
+
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			if iconButton(c, iconArrowLeft, L("上级目录")).Clicked() && d.filesParent != "" {
+				d.loadFiles(h.ID, d.filesParent)
+			}
+			if iconButton(c, iconHome, L("主目录")).Clicked() {
+				d.loadFiles(h.ID, d.filesHome)
+			}
+			var input ui.Element
+			ui.Column(c).Grow(1).Children(func() {
+				input = ui.TextInput(c, &d.filesDir).Height(34).Placeholder("/var/www").Label(L("远程目录")).Font("monospace").FillWidth()
+			})
+			if input.Submitted() {
+				d.loadFiles(h.ID, d.filesDir)
+			}
+			if iconButton(c, iconRefresh, L("刷新（⌘/Ctrl+R）")).Clicked() {
+				d.loadFiles(h.ID, d.filesDir)
+			}
+			if d.filesLoading {
+				ui.Spinner(c).Size(13, 13).Label(L("正在加载目录"))
+			}
+		})
+
+		if waiting && !d.filesLoading {
+			ui.Column(c).Fill().Padding(22).Gap(10).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				ui.Row(c).Size(44, 44).Radius(22).Background(t.Accent.Alpha(0.1)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+					ui.Spinner(c).Size(20, 20)
+				})
+				ui.Text(c, L("正在等待本地 SSH 连接")).FontSize(14).Bold().TextColor(t.Text).TextAlign(ui.Center)
+				ui.Text(c, L("连接建立后，这里会通过同一个 SSH 会话打开 SFTP，不会再次认证。")).FontSize(11).TextColor(t.TextMuted).TextAlign(ui.Center)
+			})
+			return
+		}
+		ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+			if primaryIconButton(c, iconUpload, L("上传")).Clicked() {
+				d.chooseUpload(h, false)
+			}
+			if ui.Button(c, L("上传文件夹")).Clicked() {
+				d.chooseUpload(h, true)
+			}
+			if ui.Button(c, L("新建文件夹")).Clicked() {
+				d.newFolder(h)
+			}
+		})
+		if d.filesErr != "" {
+			ui.Row(c).Padding(9, 10).Gap(8).AlignItems(ui.Center).Radius(8).
+				Background(t.Danger.Alpha(0.08)).Border(1, t.Danger.Alpha(0.25)).Children(func() {
+				ui.Icon(c, iconAlert).Size(14, 14).TextColor(t.Danger)
+				ui.Text(c, d.filesErr).FontSize(11).TextColor(t.Danger).Grow(1)
+				if d.isTempHost(h.ID) && isAuthError(d.filesErr) {
+					ui.Text(c, L("请在本地终端重新执行 ssh 并输入密码")).FontSize(10).TextColor(t.TextMuted)
+				}
+				if iconButton(c, iconX, L("关闭")).Clicked() {
+					d.filesErr = ""
+				}
+			})
+		}
+
+		card := ui.Column(c).Grow(1).Shrink(1).FillWidth().Padding(0).Radius(16).Background(t.Surface).Border(1, t.Border)
+		dropped := card.DroppedFiles()
+		dragOver := card.FileDragOver()
+		if dragOver {
+			card.BorderColor(t.Accent.Alpha(0.7)).Background(t.Accent.Alpha(0.05))
+		}
+		card.ContextMenu(func(m *ui.Menu) {
+			if m.Item(L("新建文件")).Chosen() {
+				d.newFile(h, d.filesDir)
+			}
+			if m.Item(L("新建文件夹")).Chosen() {
+				d.newFolder(h)
+			}
+			m.Separator()
+			if m.Item(L("刷新目录")).Chosen() {
+				d.loadFiles(h.ID, d.filesDir)
+			}
+		})
+		card.Children(func() {
+			if len(d.files) == 0 {
+				ui.Column(c).Padding(30).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, iconFolder).Size(26, 26).TextColor(t.TextMuted)
+					ui.Text(c, L("这个目录是空的")).FontSize(13).Bold()
+					ui.Text(c, L("可以上传文件，或新建文件夹、新建文件。")).FontSize(11).TextColor(t.TextMuted)
+				})
+				return
+			}
+			d.fileTable.RoundRows = true
+			d.fileTable.RowHeight = 36
+			d.fileTable.Key = func(i int) any { return d.files[i].Path }
+			d.fileTable.Selected = &d.fileAt
+			// Keep the chosen file in the accent while the table is unfocused.
+			d.fileTable.KeepAccent = true
+			d.fileTable.DragRows = func(rows []int) any {
+				var picked []FileEntry
+				for _, row := range rows {
+					if row >= 0 && row < len(d.files) {
+						picked = append(picked, d.files[row])
+					}
+				}
+				if len(picked) == 0 {
+					return nil
+				}
+				return remoteDragPayload{Entries: picked}
+			}
+			d.fileTable.CellMenu = func(m *ui.Menu, row, col int) {
+				if row < 0 || row >= len(d.files) {
+					return
+				}
+				entry := d.files[row]
+				d.fileAt = row
+				if entry.IsDir {
+					if m.Item(L("新建文件")).Chosen() {
+						d.newFile(h, entry.Path)
+					}
+					m.Separator()
+					if m.Item(L("上传文件")).Chosen() {
+						d.chooseUploadTo(h, entry.Path, false)
+					}
+					if m.Item(L("上传文件夹")).Chosen() {
+						d.chooseUploadTo(h, entry.Path, true)
+					}
+					m.Separator()
+					if m.Item(L("下载（打包为 ZIP）")).Chosen() {
+						d.downloadFolder(h, entry)
+					}
+					m.Separator()
+					if m.Item(L("重命名")).Chosen() {
+						d.renameFile(h, entry)
+					}
+					if m.Item(L("删除文件夹")).Chosen() {
+						d.deleteFile(h, entry)
+					}
+					return
+				}
+				if m.Item(L("编辑")).Chosen() {
+					d.openFileEditor(h, entry)
+				}
+				if m.Item(L("下载")).Chosen() {
+					d.downloadFile(h, entry)
+				}
+				m.Separator()
+				if m.Item(L("重命名")).Chosen() {
+					d.renameFile(h, entry)
+				}
+				if m.Item(L("删除文件")).Chosen() {
+					d.deleteFile(h, entry)
+				}
+				m.Separator()
+				if m.Item(L("新建文件")).Chosen() {
+					d.newFile(h, path.Dir(entry.Path))
+				}
+			}
+			cols := []ui.TableColumn{
+				{Title: L("名称")},
+				{Title: L("大小"), Width: 64, Align: ui.End},
+				{Title: L("修改"), Width: 96},
+			}
+			table := ui.Table(c, &d.fileTable, cols, len(d.files), func(row, col int) {
+				e := d.files[row]
+				chosen := d.fileTable.CellSelected(row, col)
+				textColor, mutedColor := t.Text, t.TextMuted
+				if chosen {
+					textColor, mutedColor = t.AccentText, t.AccentText.Alpha(0.82)
+				}
+				switch col {
+				case 0:
+					ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 5).Children(func() {
+						iconColor := mutedColor
+						if e.IsDir {
+							iconColor = t.Accent
+							if chosen {
+								iconColor = t.AccentText
+							}
+						}
+						if e.IsDir {
+							ui.Icon(c, iconFolder).Size(16, 16).TextColor(iconColor)
+						} else {
+							ui.Icon(c, iconFile).Size(16, 16).TextColor(iconColor)
+						}
+						ui.Text(c, e.Name).FontSize(12).TextColor(textColor).SingleLine()
+						if e.IsSymlink {
+							if chosen {
+								ui.Text(c, L("链接")).FontSize(10).TextColor(t.AccentText)
+							} else {
+								pill(c, L("链接"), t.Warning)
+							}
+						}
+					})
+				case 1:
+					if e.IsDir {
+						ui.Text(c, "—").FontSize(11).TextColor(mutedColor).SingleLine()
+					} else {
+						ui.Text(c, formatSize(e.Size)).FontSize(11).TextColor(mutedColor).SingleLine()
+					}
+				case 2:
+					ui.Text(c, formatWhen(e.ModTime)).FontSize(11).TextColor(mutedColor).SingleLine()
+				}
+			}).Grow(1)
+			if table.Submitted() && d.fileAt >= 0 && d.fileAt < len(d.files) {
+				e := d.files[d.fileAt]
+				if e.IsDir {
+					d.loadFiles(h.ID, e.Path)
+				} else {
+					d.openFileEditor(h, e)
+				}
+			}
+		})
+		d.remoteDownloadDrop(c, h)
+		if len(dropped) > 0 {
+			d.startUploadTo(h, d.filesDir, dropped)
+		}
+		if reserve > 0 {
+			ui.Row(c).FillWidth().Height(reserve)
+		}
+		d.transferQueueView(c, h, true)
+	})
+}
+
+const sftpDirCacheTTL = 15 * time.Second
+
+// stashFilePanel saves the active host's directory and list before another
+// host's panel replaces them. Collapsing a panel never calls this: the same
+// host keeps its fields and opens exactly where it was.
+func (d *desk) stashFilePanel() {
+	if d.filesHost == "" {
+		return
+	}
+	if d.filePanels == nil {
+		d.filePanels = map[string]filePanelState{}
+	}
+	session := d.filesSession
+	if session == "" {
+		session = d.filesHost
+	}
+	d.filePanels[session] = filePanelState{
+		HostID:  d.filesHost,
+		Session: session,
+		Dir:     d.filesDir,
+		Home:    d.filesHome,
+		Parent:  d.filesParent,
+		Files:   d.files,
+		Err:     d.filesErr,
+		Loaded:  d.filesLoaded,
+		At:      d.fileAt,
+		Table:   d.fileTable,
+	}
+}
+
+// dropFilePanel forgets one session's directory when its terminal tab is
+// closed, never when the drawer is collapsed.
+func (d *desk) dropFilePanel(session string) {
+	if session == "" {
+		return
+	}
+	delete(d.filePanels, session)
+	if d.filesSession != session {
+		return
+	}
+	d.filesHost = ""
+	d.filesSession = ""
+	d.filesKey = ""
+	d.filesLoaded = false
+	d.filesLoading = false
+	d.filesSeq++
+	d.files = nil
+	d.filesErr = ""
+	d.filesDir = ""
+	d.filesHome = ""
+	d.filesParent = ""
+	d.fileAt = -1
+	d.fileTable = ui.ListState{}
+}
+
+func (d *desk) dropFilePanelsForHost(hostID string) {
+	if hostID == "" {
+		return
+	}
+	for session, panel := range d.filePanels {
+		if panel.HostID == hostID {
+			delete(d.filePanels, session)
+		}
+	}
+	if d.filesHost == hostID {
+		d.dropFilePanel(d.filesSession)
+	}
+}
+
+func dirCacheKey(hostID, dir string) string {
+	return hostID + "\x00" + path.Clean(dir)
+}
+
+func (d *desk) applyDirectory(hostID string, out Directory) {
+	d.filesHost = hostID
+	d.filesLoaded = true
+	d.filesDir = out.Path
+	d.filesHome = out.Home
+	d.filesParent = out.Parent
+	d.files = out.Entries
+	d.fileAt = -1
+	d.fileTable = ui.ListState{}
+}
+
+func (d *desk) cachedDirectory(hostID, dir string) (Directory, bool) {
+	key := dirCacheKey(hostID, dir)
+	entry, ok := d.dirCache[key]
+	if !ok {
+		return Directory{}, false
+	}
+	if time.Since(entry.At) > sftpDirCacheTTL {
+		delete(d.dirCache, key)
+		return Directory{}, false
+	}
+	return entry.Dir, true
+}
+
+func (d *desk) rememberDirectory(hostID, requested string, out Directory) {
+	if d.dirCache == nil {
+		d.dirCache = map[string]directoryCacheEntry{}
+	}
+	if len(d.dirCache) > 64 {
+		for key := range d.dirCache {
+			delete(d.dirCache, key)
+			break
+		}
+	}
+	entry := directoryCacheEntry{Dir: out, At: time.Now()}
+	d.dirCache[dirCacheKey(hostID, requested)] = entry
+	d.dirCache[dirCacheKey(hostID, out.Path)] = entry
+}
+
+func (d *desk) invalidateDirectoryCache(hostID string) {
+	prefix := hostID + "\x00"
+	for key := range d.dirCache {
+		if strings.HasPrefix(key, prefix) {
+			delete(d.dirCache, key)
+		}
+	}
+}
+
+func (d *desk) loadFiles(hostID, dir string) {
+	seq := d.filesSeq + 1
+	d.filesSeq = seq
+	d.filesLoading = true
+	d.filesErr = ""
+	session, connKey := d.filesSession, d.filesKey
+	if session == "" {
+		session = hostID
+	}
+	if connKey == "" {
+		connKey = hostID
+	}
+	if cached, ok := d.cachedDirectory(hostID, dir); ok {
+		d.applyDirectory(hostID, cached)
+	}
+	homeHint := d.filesHome
+	go func() {
+		defer d.recoverBackground("sftp.list")
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		out, err := NewFilesAt(d.app, connKey).ListAt(ctx, hostID, dir, homeHint)
+		d.update(func() {
+			if seq != d.filesSeq || d.filesSession != session {
+				return
+			}
+			d.filesLoading = false
+			if err != nil {
+				d.filesErr = err.Error()
+				d.filesLoaded = true
+				return
+			}
+			d.applyDirectory(hostID, out)
+			d.rememberDirectory(hostID, dir, out)
+		})
+	}()
+}
+
+func (d *desk) chooseUpload(h HostSummary, folder bool) {
+	d.chooseUploadTo(h, d.filesDir, folder)
+}
+
+func (d *desk) chooseUploadTo(h HostSummary, dir string, folder bool) {
+	go func() {
+		defer d.recoverBackground("sftp.choose-upload")
+		opts := mygo.OpenDialogOptions{Parent: d.win, Title: L("选择要上传的文件"), Multiple: true}
+		if folder {
+			opts = mygo.OpenDialogOptions{Parent: d.win, Title: L("选择要上传的文件夹"), Directory: true}
+		}
+		paths, err := mygo.Dialog.Open(opts)
+		if err != nil {
+			d.update(func() { d.toastErr(err.Error()) })
+			return
+		}
+		if len(paths) == 0 {
+			return
+		}
+		d.startUploadTo(h, dir, paths)
+	}()
+}
+
+func (d *desk) startUploadTo(h HostSummary, dir string, paths []string) {
+	if len(paths) == 0 {
+		return
+	}
+	if hostproto.IsFTP(h.Protocol) {
+		d.enqueueUpload(h, dir, paths)
+		return
+	}
+	files := NewFilesAt(d.app, d.filesKey)
+	captured := append([]string(nil), paths...)
+	go func() {
+		defer d.recoverBackground("sftp.upload-conflicts")
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		conflicts, err := files.UploadConflicts(ctx, h.ID, dir, captured)
+		d.update(func() {
+			if err != nil {
+				d.toastErr(L("检查远端同名文件失败：") + err.Error())
+				return
+			}
+			if len(conflicts) == 0 {
+				d.enqueueUpload(h, dir, captured)
+				return
+			}
+			names := make([]string, 0, 4)
+			for i, c := range conflicts {
+				if i == 3 {
+					names = append(names, fmt.Sprintf(L("等 %d 项"), len(conflicts)))
+					break
+				}
+				names = append(names, c.Name)
+			}
+			d.confirm = confirmState{
+				Open:         true,
+				Danger:       true,
+				Title:        L("远端已存在同名目标"),
+				Message:      fmt.Sprintf(L("继续上传会覆盖：%s。"), strings.Join(names, ", ")),
+				ConfirmLabel: L("覆盖上传"),
+				Action: func() {
+					d.enqueueUpload(h, dir, captured)
+				},
+			}
+		})
+	}()
+}
+
+func (d *desk) downloadFile(h HostSummary, e FileEntry) {
+	if e.IsDir {
+		d.toastErr(L("暂不支持下载文件夹"))
+		return
+	}
+	go func() {
+		defer d.recoverBackground("sftp.download-file")
+		savePath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+			Parent:      d.win,
+			Title:       L("保存到本地"),
+			DefaultPath: filepath.Base(e.Name),
+		})
+		if err != nil {
+			d.update(func() { d.toastErr(err.Error()) })
+			return
+		}
+		if savePath == "" {
+			return
+		}
+		d.update(func() {
+			d.enqueueDownload(h, e.Name, e.Path, savePath, false)
+		})
+	}()
+}
+
+func (d *desk) downloadFolder(h HostSummary, e FileEntry) {
+	if !e.IsDir {
+		d.downloadFile(h, e)
+		return
+	}
+	go func() {
+		defer d.recoverBackground("sftp.download-folder")
+		savePath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+			Parent:      d.win,
+			Title:       L("保存文件夹压缩包"),
+			DefaultPath: e.Name + ".zip",
+		})
+		if err != nil {
+			d.update(func() { d.toastErr(err.Error()) })
+			return
+		}
+		if savePath == "" {
+			return
+		}
+		d.update(func() {
+			d.enqueueDownload(h, e.Name, e.Path, savePath, true)
+		})
+	}()
+}
+
+func (d *desk) openFileEditor(h HostSummary, e FileEntry) {
+	if e.IsDir {
+		return
+	}
+	w := d.ensureEditorWindow()
+	for i, ed := range w.Tabs {
+		if ed.HostID == h.ID && ed.ConnKey == d.filesKey && ed.Entry.Path == e.Path {
+			w.Open = true
+			w.Active = i
+			w.FocusPending = true
+			d.showEditorNativeWindow()
+			d.syncEditorWindowTitle()
+			return
+		}
+	}
+	ed := &remoteEditor{HostID: h.ID, ConnKey: d.filesKey, Entry: e, Loading: true}
+	w.Tabs = append(w.Tabs, ed)
+	w.Active = len(w.Tabs) - 1
+	w.Open = true
+	w.FocusPending = true
+	d.showEditorNativeWindow()
+	d.syncEditorWindowTitle()
+	d.loadEditorDocument(ed)
+}
+
+func (d *desk) ensureEditorWindow() *editorWindow {
+	if d.editor == nil {
+		d.editor = &editorWindow{}
+	}
+	return d.editor
+}
+
+func (d *desk) activeEditor() *remoteEditor {
+	w := d.editor
+	if w == nil || !w.Open || len(w.Tabs) == 0 {
+		return nil
+	}
+	if w.Active < 0 {
+		w.Active = 0
+	}
+	if w.Active >= len(w.Tabs) {
+		w.Active = len(w.Tabs) - 1
+	}
+	return w.Tabs[w.Active]
+}
+
+func (d *desk) editorTabIndex(ed *remoteEditor) int {
+	if d.editor == nil {
+		return -1
+	}
+	for i, tab := range d.editor.Tabs {
+		if tab == ed {
+			return i
+		}
+	}
+	return -1
+}
+
+func (d *desk) editorTabExists(ed *remoteEditor) bool {
+	return ed != nil && d.editorTabIndex(ed) >= 0
+}
+
+func (d *desk) removeEditorTab(ed *remoteEditor) {
+	w := d.editor
+	if w == nil {
+		return
+	}
+	i := d.editorTabIndex(ed)
+	if i < 0 {
+		return
+	}
+	w.Tabs = append(w.Tabs[:i], w.Tabs[i+1:]...)
+	if len(w.Tabs) == 0 {
+		w.Tabs = nil
+		w.Active = 0
+		w.Open = false
+		d.closeEditorNativeWindow()
+		return
+	}
+	if w.Active > i {
+		w.Active--
+	} else if w.Active >= len(w.Tabs) {
+		w.Active = len(w.Tabs) - 1
+	}
+	if w.Active >= len(w.Tabs) {
+		w.Active = len(w.Tabs) - 1
+	}
+	d.syncEditorWindowTitle()
+}
+
+func (d *desk) loadEditorDocument(ed *remoteEditor) {
+	hostID, entry := ed.HostID, ed.Entry
+	ed.Loading = true
+	ed.Err = ""
+	ed.State = nil
+	go func() {
+		defer d.recoverBackground("sftp.list")
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		doc, err := NewFilesAt(d.app, ed.ConnKey).ReadText(ctx, hostID, entry.Path)
+		d.update(func() {
+			if !d.editorTabExists(ed) {
+				return
+			}
+			ed.Loading = false
+			if err != nil {
+				ed.Err = err.Error()
+				return
+			}
+			buf := editor.NewBuffer(doc.Text)
+			buf.SetLanguage(editor.LanguageForText(entry.Name, doc.Text))
+			ed.Entry.Size = doc.Size
+			ed.Revision = doc.Revision
+			ed.Encoding = doc.Encoding
+			ed.State = &editor.State{
+				Buffer:     buf,
+				Label:      entry.Name,
+				WrapGuides: []int{80, 100},
+			}
+		})
+	}()
+}
+
+func (d *desk) saveFileEditor(ed *remoteEditor) {
+	if ed == nil || ed.State == nil || ed.Saving || !d.editorTabExists(ed) {
+		return
+	}
+	d.saveFileEditorRevision(ed, ed.Revision)
+}
+
+// saveFileEditorRevision writes the buffer. A non-empty expected revision
+// refuses the save when the remote file changed after the editor loaded it;
+// the conflict dialog calls this again with an empty revision to overwrite.
+func (d *desk) saveFileEditorRevision(ed *remoteEditor, expectedRevision string) {
+	if ed == nil || ed.State == nil || ed.Saving || !d.editorTabExists(ed) {
+		return
+	}
+	text := ed.State.Buffer.String()
+	version := ed.State.Buffer.Version()
+	ed.Saving = true
+	ed.Err = ""
+	go func() {
+		defer d.recoverBackground("sftp.list")
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		newRevision, err := NewFilesAt(d.app, ed.ConnKey).SaveTextRevisionEncoded(ctx, ed.HostID, ed.Entry.Path, text, ed.Encoding, expectedRevision)
+		d.update(func() {
+			if !d.editorTabExists(ed) {
+				return
+			}
+			ed.Saving = false
+			if errors.Is(err, errRemoteChanged) {
+				d.confirm = confirmState{
+					Open:         true,
+					Danger:       true,
+					Title:        L("远端文件已被修改"),
+					Message:      L("文件在打开后已被其他程序修改。取消后可点编辑器的重新加载，放弃当前编辑；仍然覆盖会写回当前内容。"),
+					ConfirmLabel: L("仍然覆盖"),
+					Action: func() {
+						d.saveFileEditorRevision(ed, "")
+					},
+				}
+				return
+			}
+			if err != nil {
+				ed.Err = err.Error()
+				return
+			}
+			ed.Revision = newRevision
+			if ed.State != nil && ed.State.Buffer.Version() == version {
+				ed.State.Buffer.MarkSaved()
+			}
+			d.toast(L("已保存 ") + ed.Entry.Name)
+		})
+	}()
+}
+
+func (d *desk) reloadFileEditor(ed *remoteEditor) {
+	if ed == nil || ed.Saving || ed.Loading || !d.editorTabExists(ed) {
+		return
+	}
+	if ed.State != nil && ed.State.Buffer.Modified() {
+		d.confirm = confirmState{
+			Danger:       true,
+			Open:         true,
+			Title:        L("重新加载并放弃修改？"),
+			Message:      L("远端文件会重新读取，当前未保存的编辑内容会丢失。"),
+			ConfirmLabel: L("重新加载"),
+			Action: func() {
+				d.loadEditorDocument(ed)
+			},
+		}
+		return
+	}
+	d.loadEditorDocument(ed)
+}
+
+func (d *desk) closeFileEditor(ed *remoteEditor) {
+	if ed == nil || !d.editorTabExists(ed) {
+		return
+	}
+	if ed.State != nil && ed.State.Buffer.Modified() {
+		d.confirm = confirmState{
+			Danger:       true,
+			Open:         true,
+			Title:        L("放弃未保存的修改？"),
+			Message:      L("关闭这个编辑器标签会丢失当前未保存的内容。"),
+			ConfirmLabel: L("放弃修改"),
+			Action: func() {
+				d.removeEditorTab(ed)
+			},
+		}
+		return
+	}
+	d.removeEditorTab(ed)
+}
+
+func (d *desk) closeEditorWindow() {
+	w := d.editor
+	if w == nil || !w.Open {
+		return
+	}
+	modified := 0
+	for _, ed := range w.Tabs {
+		if ed.State != nil && ed.State.Buffer.Modified() {
+			modified++
+		}
+	}
+	if modified > 0 {
+		d.confirm = confirmState{
+			Danger:       true,
+			Open:         true,
+			Title:        L("放弃未保存的修改？"),
+			Message:      fmt.Sprintf(L("有 %d 个文件未保存，关闭编辑器窗口会丢失这些修改。"), modified),
+			ConfirmLabel: L("放弃修改"),
+			Action: func() {
+				w.Tabs = nil
+				w.Active = 0
+				w.Open = false
+				d.closeEditorNativeWindow()
+			},
+		}
+		d.invalidate()
+		return
+	}
+	w.Tabs = nil
+	w.Active = 0
+	w.Open = false
+	d.closeEditorNativeWindow()
+}
+
+func editorWindowSize(viewW, viewH float32) (float32, float32) {
+	w, h := float32(920), float32(600)
+	if viewW > 0 {
+		w = viewW * 0.68
+		if w > 920 {
+			w = 920
+		}
+		maxW := viewW - 40
+		if maxW < 420 {
+			maxW = viewW - 24
+		}
+		if w > maxW {
+			w = maxW
+		}
+		if w < 300 {
+			w = 300
+		}
+	}
+	if viewH > 0 {
+		h = viewH * 0.68
+		if h > 600 {
+			h = 600
+		}
+		maxH := viewH - 40
+		if maxH < 360 {
+			maxH = viewH - 24
+		}
+		if h > maxH {
+			h = maxH
+		}
+		if h < 260 {
+			h = 260
+		}
+	}
+	return w, h
+}
+
+func (d *desk) clampEditorPos(pos ui.Point, w, h, viewW, viewH float32) ui.Point {
+	const margin float32 = 10
+	maxX := viewW - w - margin
+	if maxX < margin {
+		maxX = margin
+	}
+	maxY := viewH - h - margin
+	if maxY < margin {
+		maxY = margin
+	}
+	if pos.X < margin {
+		pos.X = margin
+	}
+	if pos.X > maxX {
+		pos.X = maxX
+	}
+	if pos.Y < margin {
+		pos.Y = margin
+	}
+	if pos.Y > maxY {
+		pos.Y = maxY
+	}
+	return pos
+}
+
+// editorTabChip is one file tab in the floating editor. The close button is
+// built inside the chip so a close does not also activate the tab.
+func (d *desk) editorTabChip(c *ui.Context, ed *remoteEditor, active bool) (ui.Element, bool) {
+	t := c.Theme()
+	chip := ui.Row(c).Height(28).Padding(0, 7).Gap(5).Radius(7).
+		Background(t.Surface).Border(1, t.Border)
+	if active {
+		chip.Background(t.Accent.Alpha(0.14)).BorderColor(t.Accent.Alpha(0.42))
+	} else {
+		chip.Background(t.Background)
+	}
+	var closeBtn ui.Element
+	chip.Children(func() {
+		ui.Icon(c, iconEdit).Size(11, 11).TextColor(ternary(active, t.Accent, t.TextMuted))
+		name := ui.Text(c, ed.Entry.Name).FontSize(11).TextColor(ternary(active, t.Text, t.TextMuted))
+		if active {
+			name.Bold()
+		}
+		name.MaxWidth(150).SingleLine()
+		if ed.State != nil && ed.State.Buffer.Modified() {
+			ui.Box(c).Size(5, 5).Radius(2.5).Background(t.Warning)
+		}
+		closeBtn = ui.Button(c, "").Label(L("关闭编辑器标签")).Size(16, 16).Padding(0).Radius(4).
+			Background(t.Background.Alpha(0)).Border(0, t.Border.Alpha(0)).TextColor(t.TextMuted)
+		closeBtn.Children(func() {
+			ui.Icon(c, iconX).Size(9, 9)
+		})
+	})
+	return chip, closeBtn.Clicked()
+}
+
+func (d *desk) fileEditorView(c *ui.Context) {
+	w := d.editor
+	if w == nil || !w.Open || len(w.Tabs) == 0 {
+		return
+	}
+	// A native editor window paints the same panel in its own content. The
+	// main window must not paint a second copy over the terminal.
+	if w.Win != nil && !w.Win.IsDestroyed() {
+		return
+	}
+	if w.Win != nil {
+		w.Win = nil
+	}
+	d.drawFileEditor(c)
+}
+
+func (d *desk) editorNativeView(c *ui.Context) {
+	applyModernTheme(c, d.settings.Theme)
+	d.drawFileEditor(c)
+	d.confirmView(c)
+}
+
+func (d *desk) drawFileEditor(c *ui.Context) {
+	w := d.editor
+	if w == nil || !w.Open || len(w.Tabs) == 0 {
+		return
+	}
+	native := w.Win != nil
+	viewW, viewH := float32(1360), float32(855)
+	if vw, vh := c.Size(); vw > 0 && vh > 0 {
+		viewW, viewH = vw, vh
+	}
+	winW, winH := editorWindowSize(viewW, viewH)
+	if native {
+		winW, winH = viewW, viewH
+		if winW <= 0 {
+			winW = 920
+		}
+		if winH <= 0 {
+			winH = 600
+		}
+		w.W, w.H = winW, winH
+		w.Pos = ui.Point{}
+	} else {
+		w.W, w.H = winW, winH
+		if !w.PosSet {
+			// Keep the left of the terminal visible: the editor starts at the
+			// right edge, and can still be dragged anywhere.
+			w.Pos = ui.Point{X: viewW - winW - 36, Y: 52}
+			w.PosSet = true
+		}
+		w.Pos = d.clampEditorPos(w.Pos, winW, winH, viewW, viewH)
+	}
+	active := d.activeEditor()
+	t := c.Theme()
+	ui.Overlay(c, func() {
+		window := ui.Column(c).Absolute().Left(w.Pos.X).Top(w.Pos.Y).Width(winW).Height(winH).
+			Background(t.Surface)
+		if !native {
+			window.Border(1, t.Border.Alpha(0.9)).Radius(14).
+				Shadow(0, 18, 48, 0, ui.RGBA(16, 12, 24, 0.22))
+		}
+		window.Children(func() {
+			var closeTab *remoteEditor
+			header := ui.Row(c).Height(42).Padding(0, 8).Gap(8).AlignItems(ui.Center).
+				Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(t.Border)
+			if native {
+				header.Cursor(ui.CursorDefault)
+			} else {
+				header.Cursor(ui.CursorMove).Tooltip(L("拖动顶部空白处移动窗口"))
+			}
+			header.Draw(func(_ *ui.Painter, r ui.Rect) { w.Header = r })
+			header.HandleInput(func(ev ui.InputEvent) bool {
+				if native {
+					return false
+				}
+				switch ev.Kind {
+				case ui.InputPointerDown:
+					if ev.Button != 0 {
+						return false
+					}
+					b := w.Header
+					if b.W <= 0 {
+						return false
+					}
+					absX, absY := b.X+ev.X, b.Y+ev.Y
+					if rectHas(w.CloseButton, absX, absY) {
+						return false
+					}
+					for _, chip := range w.ChipRects {
+						if rectHas(chip, absX, absY) {
+							return false
+						}
+					}
+					w.Drag = editorDragState{
+						armed: true, startX: b.X + ev.X, startY: b.Y + ev.Y, startPos: w.Pos,
+					}
+					// Claim the press so the window keeps getting the moves
+					// after the pointer leaves the title bar.
+					return true
+				case ui.InputPointerMove:
+					if !w.Drag.armed || ev.Button != 0 {
+						return false
+					}
+					b := w.Header
+					x, y := b.X+ev.X, b.Y+ev.Y
+					dx, dy := x-w.Drag.startX, y-w.Drag.startY
+					if !w.Drag.active && abs32(dx) < 4 && abs32(dy) < 4 {
+						return false
+					}
+					w.Drag.active = true
+					w.Pos = d.clampEditorPos(ui.Point{
+						X: w.Drag.startPos.X + dx,
+						Y: w.Drag.startPos.Y + dy,
+					}, w.W, w.H, viewW, viewH)
+					return true
+				case ui.InputPointerUp:
+					active := w.Drag.active
+					w.Drag = editorDragState{}
+					return active
+				}
+				return false
+			})
+			header.Children(func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Row(c).Size(24, 24).Radius(6).Background(t.Accent.Alpha(0.13)).
+						AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+						ui.Icon(c, iconEdit).Size(13, 13).TextColor(t.Accent)
+					})
+					ui.Text(c, L("编辑器")).FontSize(12).Bold().TextColor(t.Text)
+				})
+				strip := ui.ScrollHorizontal(c).Grow(1).Height(34)
+				strip.Draw(func(_ *ui.Painter, r ui.Rect) { w.TabStrip = r })
+				strip.Children(func() {
+					w.ChipRects = w.ChipRects[:0]
+					for i := 0; i < len(w.Tabs); i++ {
+						ed := w.Tabs[i]
+						chip, closed := d.editorTabChip(c, ed, i == w.Active)
+						chip.Draw(func(_ *ui.Painter, r ui.Rect) {
+							w.ChipRects = append(w.ChipRects, r)
+						})
+						if closed {
+							closeTab = ed
+						} else if chip.Clicked() {
+							w.Active = i
+							w.Open = true
+							d.syncEditorWindowTitle()
+						}
+					}
+				})
+				closeWindow := iconButton(c, iconX, L("关闭编辑器窗口"))
+				closeWindow.Draw(func(_ *ui.Painter, r ui.Rect) { w.CloseButton = r })
+				if closeWindow.Clicked() {
+					d.closeEditorWindow()
+				}
+			})
+			ui.Column(c).Grow(1).FillWidth().Padding(10, 12, 8, 12).Gap(8).Children(func() {
+				if active == nil {
+					return
+				}
+				ui.Row(c).Height(24).Gap(7).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, active.Entry.Name).FontSize(13).Bold().SingleLine()
+					ui.Text(c, active.Entry.Path).FontSize(10).TextColor(t.TextMuted).Font("monospace").
+						Grow(1).SingleLine()
+					if active.State != nil {
+						if lang := active.State.Buffer.Language(); lang != nil {
+							pill(c, lang.Name, t.Accent)
+						}
+						if active.State.Buffer.Modified() {
+							pill(c, L("未保存"), t.Warning)
+						}
+					}
+					if active.Saving {
+						ui.Text(c, L("保存中…")).FontSize(10).TextColor(t.TextMuted)
+					}
+				})
+				if active.Err != "" {
+					ui.Row(c).Padding(7, 9).Gap(7).AlignItems(ui.Center).Radius(7).
+						Background(t.Danger.Alpha(0.08)).Border(1, t.Danger.Alpha(0.25)).Children(func() {
+						ui.Icon(c, iconAlert).Size(13, 13).TextColor(t.Danger)
+						ui.Text(c, active.Err).FontSize(10).TextColor(t.Danger).Grow(1).MaxLines(2)
+					})
+				}
+				if active.Loading {
+					ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+						ui.Text(c, L("正在读取远端文件…")).FontSize(12).TextColor(t.TextMuted)
+					})
+				} else if active.State != nil {
+					editor.View(c, active.State).Grow(1).FillWidth()
+				} else if active.Err == "" {
+					ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+						ui.Text(c, L("文件尚未打开")).FontSize(12).TextColor(t.TextMuted)
+					})
+				}
+				ui.Row(c).Height(30).Gap(7).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, L("拖动标题栏移动窗口 · ⌘/Ctrl+S 保存 · ⌘/Ctrl+R 重新加载 · ⌘/Ctrl+F 查找 · 保存会直接覆盖远端文件。")).
+						FontSize(9).TextColor(t.TextMuted).Grow(1).SingleLine()
+					if ui.Button(c, L("重新加载")).Tooltip(L("重新加载远端文件（⌘/Ctrl+R）")).Clicked() {
+						d.reloadFileEditor(active)
+					}
+					if ui.PrimaryButton(c, L("保存")).Tooltip(L("保存到远端（⌘/Ctrl+S）")).Clicked() {
+						d.saveFileEditor(active)
+					}
+				})
+			})
+			if closeTab != nil {
+				d.closeFileEditor(closeTab)
+			}
+			window.OnShortcut(ui.Cmd, ui.KeyS, func() { d.saveFileEditor(active) })
+			window.OnShortcut(ui.Cmd, ui.KeyR, func() { d.reloadFileEditor(active) })
+			if w.FocusPending {
+				window.Focus()
+				w.FocusPending = false
+			}
+		})
+	})
+}
+
+func rectHas(r ui.Rect, x, y float32) bool {
+	return r.W > 0 && r.H > 0 && x >= r.X && x <= r.X+r.W && y >= r.Y && y <= r.Y+r.H
+}
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+func (d *desk) newFile(h HostSummary, dir string) {
+	if dir == "" {
+		dir = d.filesDir
+	}
+	d.prompt = promptState{
+		Open:  true,
+		Title: L("新建文件"),
+		Label: L("文件名"),
+		Action: func(name string) {
+			name = strings.TrimSpace(name)
+			if name == "" {
+				return
+			}
+			if strings.ContainsAny(name, "/\\") || name == "." || name == ".." {
+				d.toastErr(L("文件名不能包含路径分隔符，也不能是 . 或 .."))
+				return
+			}
+			full := path.Join(dir, name)
+			go func() {
+				defer d.recoverBackground("sftp.create-file")
+				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				err := NewFilesAt(d.app, d.filesKey).CreateFile(ctx, h.ID, full)
+				d.update(func() {
+					if err != nil {
+						d.toastErr(err.Error())
+						return
+					}
+					d.toast(L("文件已创建"))
+					d.invalidateDirectoryCache(h.ID)
+					if path.Clean(dir) == path.Clean(d.filesDir) {
+						d.loadFiles(h.ID, d.filesDir)
+					}
+				})
+			}()
+		},
+	}
+}
+
+func (d *desk) newFolder(h HostSummary) {
+	d.prompt = promptState{
+		Open:  true,
+		Title: L("新建文件夹"),
+		Label: L("文件夹名称"),
+		Action: func(name string) {
+			name = strings.TrimSpace(name)
+			if name == "" {
+				return
+			}
+			full := path.Join(d.filesDir, name)
+			go func() {
+				defer d.recoverBackground("sftp.mkdir")
+				err := NewFilesAt(d.app, d.filesKey).Mkdir(context.Background(), h.ID, full)
+				d.update(func() {
+					if err != nil {
+						d.toastErr(err.Error())
+						return
+					}
+					d.toast(L("文件夹已创建"))
+					d.invalidateDirectoryCache(h.ID)
+					d.loadFiles(h.ID, d.filesDir)
+				})
+			}()
+		},
+	}
+}
+
+func (d *desk) renameFile(h HostSummary, e FileEntry) {
+	d.prompt = promptState{
+		Open:  true,
+		Title: L("重命名"),
+		Label: L("新名称"),
+		Value: e.Name,
+		Action: func(name string) {
+			name = strings.TrimSpace(name)
+			if name == "" || name == e.Name {
+				return
+			}
+			full := path.Join(path.Dir(e.Path), name)
+			go func() {
+				defer d.recoverBackground("sftp.rename")
+				err := NewFilesAt(d.app, d.filesKey).Rename(context.Background(), h.ID, e.Path, full)
+				d.update(func() {
+					if err != nil {
+						d.toastErr(err.Error())
+						return
+					}
+					d.toast(L("已重命名"))
+					d.invalidateDirectoryCache(h.ID)
+					d.loadFiles(h.ID, d.filesDir)
+				})
+			}()
+		},
+	}
+}
+
+func (d *desk) deleteFile(h HostSummary, e FileEntry) {
+	d.confirm = confirmState{
+		Danger:  true,
+		Open:    true,
+		Title:   L("删除 “") + e.Name + "”？",
+		Message: ternary(e.IsDir, L("文件夹及其全部内容会被递归删除，此操作无法撤销。"), L("这个文件会被永久删除，此操作无法撤销。")),
+		Action: func() {
+			go func() {
+				defer d.recoverBackground("sftp.remove")
+				err := NewFilesAt(d.app, d.filesKey).Remove(context.Background(), h.ID, e.Path, e.IsDir)
+				d.update(func() {
+					if err != nil {
+						d.toastErr(err.Error())
+						return
+					}
+					d.toast(L("已删除"))
+					d.invalidateDirectoryCache(h.ID)
+					d.loadFiles(h.ID, d.filesDir)
+				})
+			}()
+		},
+	}
+}
+
+func (d *desk) promptView(c *ui.Context) {
+	if !d.prompt.Open {
+		return
+	}
+	modalCard(c, modalOptions{Open: &d.prompt.Open, Width: 440, Title: d.prompt.Title}, func() {
+		ui.Field(c, d.prompt.Label, func() {
+			input := ui.TextInput(c, &d.prompt.Value).Height(34).AutoFocus().Label(d.prompt.Label).Placeholder(d.prompt.Label)
+			if input.Submitted() {
+				d.runPrompt()
+			}
+		})
+	}, func() {
+		modalSpacer(c)
+		modalCancelButton(c, func() {
+			d.prompt.Open = false
+			d.prompt.Action = nil
+		})
+		if ui.PrimaryButton(c, L("确定")).Clicked() {
+			d.runPrompt()
+		}
+	})
+}
+
+func (d *desk) runPrompt() {
+	action := d.prompt.Action
+	value := d.prompt.Value
+	d.prompt.Open = false
+	d.prompt.Action = nil
+	if action != nil {
+		action(value)
+	}
+}
+
+func (d *desk) confirmView(c *ui.Context) {
+	if !d.confirm.Open {
+		return
+	}
+	label := d.confirm.ConfirmLabel
+	if label == "" {
+		label = L("删除")
+	}
+	t := c.Theme()
+	badge := t.Warning
+	if d.confirm.Danger {
+		badge = t.Danger
+	}
+	opts := alertOptions{
+		Open:         &d.confirm.Open,
+		Width:        480,
+		Title:        d.confirm.Title,
+		Message:      d.confirm.Message,
+		BadgeColor:   badge,
+		Danger:       d.confirm.Danger,
+		CancelLabel:  L("取消"),
+		ConfirmLabel: label,
+	}
+	if d.confirm.CheckboxLabel != "" {
+		opts.CheckboxLabel = d.confirm.CheckboxLabel
+		opts.Checkbox = &d.confirm.Checkbox
+	}
+	confirmed := alertCard(c, opts)
+	if d.confirm.Open {
+		return
+	}
+	if !confirmed {
+		d.confirm.Action = nil
+		d.confirm.CheckboxFunc = nil
+		return
+	}
+	checkbox, checked := d.confirm.CheckboxFunc, d.confirm.Checkbox
+	action := d.confirm.Action
+	d.confirm.Action = nil
+	d.confirm.CheckboxFunc = nil
+	if checkbox != nil {
+		checkbox(checked)
+	}
+	if action != nil {
+		action()
+	}
+}
