@@ -71,6 +71,7 @@ func (d *desk) saveCredential() {
 		ClearPassphrase:   f.ClearPassphrase,
 	}
 	go func() {
+		defer d.recoverBackground("ui_credentials")
 		_, err := NewCredentials(d.app).Save(in)
 		d.update(func() {
 			if err != nil {
@@ -86,6 +87,7 @@ func (d *desk) saveCredential() {
 
 func (d *desk) setDefaultCredential(id string) {
 	go func() {
+		defer d.recoverBackground("ui_credentials")
 		err := NewCredentials(d.app).SetDefault(id)
 		d.update(func() {
 			if err != nil {
@@ -108,6 +110,7 @@ func (d *desk) askDeleteCredential(cv CredentialView) {
 		Message: L("使用它的主机会解除关联并回退到主机自己的用户名/密钥/密码；此操作不可撤销。"),
 		Action: func() {
 			go func() {
+				defer d.recoverBackground("ui_credentials")
 				err := NewCredentials(d.app).Remove(cv.ID)
 				d.update(func() {
 					if err != nil {

@@ -295,6 +295,7 @@ func (d *desk) flowIOCard(c *ui.Context) {
 
 func (d *desk) pickFlowInputFiles(folder bool) {
 	go func() {
+		defer d.recoverBackground("ui_flows")
 		opts := mygo.OpenDialogOptions{Parent: d.win, Title: L("选择输入文件"), Multiple: true}
 		if folder {
 			opts = mygo.OpenDialogOptions{Parent: d.win, Title: L("选择输入文件夹"), Directory: true}

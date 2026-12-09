@@ -463,6 +463,7 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 		d.openHost(h.ID)
 		return
 	}
+	host, _ := d.host(hostID)
 	d.ensureHostTab(hostID)
 	if tab := d.hostTabForSession(session); tab == nil {
 		session = d.sessionForHost(hostID)
@@ -493,8 +494,17 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 	attempt := ts.startAttempt(cancel)
 	ts.attemptSettled.Store(false)
 	go func() {
+		defer d.recoverBackground("ui_host")
 		defer cancel()
-		sh, err := d.openTerminalSession(ctx, hostID, ts.connKey)
+		// A panic must not leave the tab in "connecting" forever, which would
+		// also block every later reconnect for this session.
+		defer func() {
+			if ts.currentAttempt(attempt) {
+				ts.connecting.Store(false)
+				ts.attemptSettled.Store(true)
+			}
+		}()
+		sh, err := d.openTerminalSession(ctx, hostID, ts.connKey, host)
 		if err != nil {
 			d.update(func() {
 				defer ts.attemptSettled.Store(true)
@@ -614,9 +624,11 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 	}()
 }
 
-func (d *desk) openTerminalSession(ctx context.Context, hostID, connKey string) (TerminalSession, error) {
-	h, ok := d.host(hostID)
-	if !ok {
+// openTerminalSession runs on a background goroutine. The caller resolves the
+// host on the UI thread and passes agentHost here, because d.hosts is replaced
+// by reloadHosts on the UI thread and must not be read concurrently.
+func (d *desk) openTerminalSession(ctx context.Context, hostID, connKey string, h HostSummary) (TerminalSession, error) {
+	if h.ID == "" {
 		return nil, errors.New(L("主机不存在"))
 	}
 	if hostproto.IsAgent(h.Protocol) {
@@ -1147,6 +1159,7 @@ func (d *desk) saveHost() {
 			return
 		}
 		go func() {
+			defer d.recoverBackground("ui_host")
 			err := d.app.Agents.UpdateAgentMeta(f.ID, name, strings.TrimSpace(f.Group))
 			d.update(func() {
 				if err != nil {
@@ -1302,6 +1315,7 @@ func (d *desk) saveHost() {
 		in.KeyPassphraseChanged = true
 	}
 	go func() {
+		defer d.recoverBackground("ui_host")
 		out, err := NewHosts(d.app).Save(in)
 		d.update(func() {
 			if err != nil {
@@ -1324,6 +1338,7 @@ func (d *desk) saveHost() {
 
 func (d *desk) pickCertificate(target *string) {
 	go func() {
+		defer d.recoverBackground("ui_host")
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 			Parent: d.win,
 			Title:  L("选择 SSH 证书"),
@@ -1341,6 +1356,7 @@ func (d *desk) pickCertificate(target *string) {
 
 func (d *desk) pickKey(target *string) {
 	go func() {
+		defer d.recoverBackground("ui_host")
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 			Parent: d.win,
 			Title:  L("选择私钥文件"),
@@ -1382,6 +1398,7 @@ func (d *desk) confirmDeleteHosts(ids []string) {
 				ConfirmLabel: L("隐藏"),
 				Action: func() {
 					go func() {
+						defer d.recoverBackground("ui_host")
 						d.update(func() {
 							if err := d.deleteHostsNow(ids); err != nil {
 								d.toastErr(err.Error())
@@ -1409,6 +1426,7 @@ func (d *desk) confirmDeleteHosts(ids []string) {
 			ConfirmLabel: L("隐藏"),
 			Action: func() {
 				go func() {
+					defer d.recoverBackground("ui_host")
 					d.update(func() {
 						if err := d.deleteHostsNow(ids); err != nil {
 							d.toastErr(err.Error())
@@ -1438,6 +1456,7 @@ func (d *desk) confirmDeleteHosts(ids []string) {
 		Message: message,
 		Action: func() {
 			go func() {
+				defer d.recoverBackground("ui_host")
 				d.update(func() {
 					err := d.deleteHostsNow(ids)
 					if err != nil {

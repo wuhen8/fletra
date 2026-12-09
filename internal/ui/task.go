@@ -353,6 +353,7 @@ func (d *desk) beginTaskRun(task TaskConfig, flow OrchestrationConfig, hosts []H
 	}
 
 	go func() {
+		defer d.recoverBackground("task")
 		sem := make(chan struct{}, taskConcurrency(task.Concurrency))
 		var wg sync.WaitGroup
 		var mu sync.Mutex
@@ -362,6 +363,7 @@ func (d *desk) beginTaskRun(task TaskConfig, flow OrchestrationConfig, hosts []H
 			run := run
 			wg.Add(1)
 			go func() {
+				defer d.recoverBackground("task")
 				defer wg.Done()
 				select {
 				case sem <- struct{}{}:

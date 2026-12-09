@@ -402,6 +402,8 @@ func (d *desk) startLocalSession(ls *localSession) {
 		ls.ControlErr = controlErr.Error()
 	}
 	go func() {
+		defer d.recoverBackground("ui_local")
+		defer ls.startSettled.Store(true)
 		var extra []string
 		if control != nil {
 			extra = control.Env()

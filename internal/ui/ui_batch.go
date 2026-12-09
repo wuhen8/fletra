@@ -594,6 +594,7 @@ func (d *desk) startBatchLogin() {
 	ctx, cancel := context.WithCancel(context.Background())
 	d.batchCancel = cancel
 	go func() {
+		defer d.recoverBackground("ui_batch")
 		err := NewBatch(d.app).ConnectAll(ctx, ids, override, func(r ConnectResult) error {
 			d.update(func() { d.applyConnect(r) })
 			return nil
@@ -616,6 +617,7 @@ func (d *desk) startBatchLoginOne(id string) {
 	bs.HostKeyChanged = false
 	bs.Status = "connecting"
 	go func() {
+		defer d.recoverBackground("ui_batch")
 		r := d.app.Hub.Connect(context.Background(), id)
 		d.update(func() { d.applyConnect(r) })
 	}()
@@ -645,6 +647,7 @@ func (d *desk) startBatchExec() {
 	d.batchCancel = cancel
 	d.batchRunAs = as
 	go func() {
+		defer d.recoverBackground("ui_batch")
 		err := NewBatch(d.app).ExecAllAs(ctx, ids, cmd, as, func(ev ExecEvent) error {
 			d.update(func() {
 				bs := d.batch[ev.HostID]
@@ -699,6 +702,7 @@ func (d *desk) startBatchUpload() {
 	ctx, cancel := context.WithCancel(context.Background())
 	d.batchCancel = cancel
 	go func() {
+		defer d.recoverBackground("ui_batch")
 		err := NewBatch(d.app).UploadAllWithOverwrite(ctx, ids, dir, paths, overwrite, func(ev UploadEvent) error {
 			d.update(func() {
 				bs := d.batch[ev.HostID]
@@ -813,6 +817,7 @@ func appendLimited(dst, add string, limit int) string {
 
 func (d *desk) pickBatchUploadPaths(folder bool) {
 	go func() {
+		defer d.recoverBackground("ui_batch")
 		opts := mygo.OpenDialogOptions{Parent: d.win, Title: L("选择要上传的文件"), Multiple: true}
 		if folder {
 			opts = mygo.OpenDialogOptions{Parent: d.win, Title: L("选择要上传的文件夹"), Directory: true}

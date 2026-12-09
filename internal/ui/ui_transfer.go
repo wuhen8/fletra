@@ -200,6 +200,7 @@ func (d *desk) runTransfer(t *transferTask) {
 	watchdogDone := make(chan struct{})
 	if transferCanPause(t) {
 		go func() {
+			defer d.recoverBackground("ui_transfer")
 			defer close(watchdogDone)
 			ticker := time.NewTicker(15 * time.Second)
 			defer ticker.Stop()

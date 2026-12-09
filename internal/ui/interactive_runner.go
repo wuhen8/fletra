@@ -110,6 +110,8 @@ func (d *desk) startInteractiveBlock(actions []blockAction, activeID string, cle
 	}
 	d.toast(L("含动作代码块执行中…"))
 	go func() {
+		defer d.recoverBackground("interactive_runner")
+		defer d.blockRunBusy.Store(false)
 		err := d.executeInteractiveBlock(ts, sh, actions)
 		d.update(func() {
 			d.blockRunBusy.Store(false)

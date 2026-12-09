@@ -441,6 +441,7 @@ func (d *desk) exportFlowByID(id string) {
 		return
 	}
 	go func() {
+		defer d.recoverBackground("flow_transfer")
 		out, err := mygoDialogSaveFlow(mygo.SaveDialogOptions{
 			Parent:      d.win,
 			Title:       L("导出编排包"),
@@ -468,6 +469,7 @@ func (d *desk) exportFlowByID(id string) {
 
 func (d *desk) importFlowPackage() {
 	go func() {
+		defer d.recoverBackground("flow_transfer")
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 			Parent: d.win,
 			Title:  L("导入编排包"),

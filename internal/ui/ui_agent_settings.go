@@ -153,6 +153,7 @@ func (d *desk) settingsAgentPanel(c *ui.Context) {
 						ConfirmLabel: L("重新生成"),
 						Action: func() {
 							go func() {
+								defer d.recoverBackground("ui_agent_settings")
 								newKey, err := d.app.Agents.RegenerateMasterKey()
 								d.update(func() {
 									if err != nil {

@@ -147,6 +147,7 @@ func (d *desk) startHostExec(h HostSummary) {
 	runID := "single-" + nextExecLogID()
 
 	go func() {
+		defer d.recoverBackground("ui_exec")
 		var mu sync.Mutex
 		var out, errOut string
 		appendChunk := func(kind string, data []byte) {

@@ -105,6 +105,7 @@ func (d *desk) csvHostExists(h hostimport.ImportedHost) bool {
 
 func (d *desk) pickCSV() {
 	go func() {
+		defer d.recoverBackground("ui_import_csv")
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 			Parent: d.win,
 			Title:  L("选择 CSV / TSV 主机清单"),

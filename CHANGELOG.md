@@ -2,6 +2,8 @@
 
 按版本倒序排列。
 
+0.2.2 做了一轮稳定性审查并修两类问题。其一，上传续传可能把新旧内容拼成一个文件：队列上传暂停或断线后会在远端留下 `.part`，重试时按它的大小续写；如果用户在两次尝试之间改过本地文件，旧版本的前半段会留在远端，再接上新内容。现在重试前比较本地文件的大小和修改时间，来源变了就丢弃旧 `.part` 从头传（新增 `TestQueuedUploadDiscardsStalePartial`）。其二，后台协程缺少崩溃保护：所有 `go func()` 现在都带 `recoverBackground`，不再因为一次空指针让整个进程直接退出且不留崩溃日志；终端连接、本地终端启动和代码块执行的“进行中”标记改为退出时必定复位，异常后标签不会永远停在「连接中」而无法重连；终端连接协程不再在后台线程读取会被界面刷新替换的主机列表。`go test ./...`、`go vet ./...` 通过。
+
 0.2.1 修复 Linux/Windows 首次升级时的数据迁移顺序：MyGo 的 crash 日志位于应用数据目录内，之前先创建 `PathLogs` 会让新 `Fletra` 目录看起来非空，从而跳过旧 `MySSH` 配置迁移。现在先迁移配置、vault 和窗口状态，再创建日志；如果新目录里只有上次失败启动留下的 `logs/`，会按“只补缺失文件、不覆盖”的方式合并旧数据。新增 `TestMigrateLegacyUserDataPreservesExistingLogs` 覆盖该场景；`go test ./...`、`go test -race ./...`、`go vet ./...` 通过后构建。
 
 0.2.0 完成品牌与仓库改名：产品名从 MySSH 改为 Fletra，Go module 改为 `github.com/wuhen8/fletra`，macOS bundle identifier 改为 `io.github.wuhen8.fletra`，应用数据目录、日志、二进制、Windows 安装器、MQTT Client ID、终端 `TERM_PROGRAM`、SSH 客户端标识和编排临时目录统一改为 Fletra。首次启动自动从旧 `MySSH` 数据目录迁移配置、vault 和窗口状态；旧 `.mysshflow` 包和 `MYSSH_*` 脚本环境变量保留兼容。新增 tag 触发的 GitHub Actions Release 工作流，三平台构建完成后自动创建 Release 并上传 macOS zip、Linux tar.gz、Windows 安装器和便携版 exe，同时生成 SHA256SUMS。`go test ./...`、`go test -race ./...`、`go vet ./...` 通过后构建。

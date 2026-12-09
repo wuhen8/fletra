@@ -302,6 +302,7 @@ func (d *desk) watchLocalControl(ls *localSession, hostID string) {
 	}
 	ctrl := ls.Control
 	go func() {
+		defer d.recoverBackground("ui_local_ssh")
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
 		socket, err := ctrl.WaitSocket(ctx)

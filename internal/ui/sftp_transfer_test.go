@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func transferTestSetup(t *testing.T) (*App, string, *testSSH) {
@@ -300,5 +301,55 @@ func TestBatchUploadStopsOnExistingTargetWithoutOverwrite(t *testing.T) {
 	}
 	if got, err := os.ReadFile(remote); err != nil || string(got) != "new" {
 		t.Fatalf("remote not overwritten: %q, %v", got, err)
+	}
+}
+
+// A paused upload leaves a remote partial. If the source file changes before
+// the retry, the partial belongs to the old content and must not be extended.
+func TestQueuedUploadDiscardsStalePartial(t *testing.T) {
+	app, hostID, srv := transferTestSetup(t)
+	local := filepath.Join(t.TempDir(), "changed.bin")
+	payload := bytes.Repeat([]byte("old-content-"), 128*1024)
+	if err := os.WriteFile(local, payload, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files := NewFiles(app)
+	state := newTransferState()
+	paused := false
+	cb := transferCallbacks{
+		Progress: func(done, total int64, current string) {
+			if done > 256*1024 {
+				paused = true
+			}
+		},
+		Check: func() error {
+			if paused {
+				return errTransferPaused
+			}
+			return nil
+		},
+	}
+	if _, err := files.UploadPathsManaged(context.Background(), hostID, "stale", []string{local}, 11, state, cb); !isTransferError(err, errTransferPaused) {
+		t.Fatalf("first upload err = %v", err)
+	}
+	// Same size, different bytes, newer mtime.
+	changed := bytes.Repeat([]byte("new-content!"), 128*1024)
+	if err := os.WriteFile(local, changed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(local, future, future); err != nil {
+		t.Fatal(err)
+	}
+	report, err := files.UploadPathsManaged(context.Background(), hostID, "stale", []string{local}, 11, state, transferCallbacks{})
+	if err != nil {
+		t.Fatalf("retry upload: %v (%+v)", err, report)
+	}
+	got, err := os.ReadFile(filepath.Join(srv.root, "stale", "changed.bin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, changed) {
+		t.Fatalf("stale partial was resumed: uploaded content mixes old and new bytes")
 	}
 }

@@ -69,6 +69,7 @@ func shortcutRow(c *ui.Context, label, keys, note string) {
 
 func (d *desk) pickDirectory(target *string) {
 	go func() {
+		defer d.recoverBackground("ui_settings")
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 			Parent:            d.win,
 			Title:             L("选择日志目录"),
@@ -84,6 +85,7 @@ func (d *desk) pickDirectory(target *string) {
 
 func (d *desk) pickFile(target *string, title string) {
 	go func() {
+		defer d.recoverBackground("ui_settings")
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 			Parent:          d.win,
 			Title:           title,
@@ -233,6 +235,7 @@ func (d *desk) syncSSHNow() {
 	d.syncBusy = true
 	d.settingsMsg = ""
 	go func() {
+		defer d.recoverBackground("ui_settings")
 		res, err := NewHosts(d.app).SyncSSHConfig(path, group)
 		d.update(func() {
 			d.syncBusy = false

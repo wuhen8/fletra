@@ -84,6 +84,7 @@ func (d *desk) submitAuthPassword() {
 	d.authBusy = true
 	d.authErr = ""
 	go func() {
+		defer d.recoverBackground("ui_auth")
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		res := d.app.Hub.ConnectWith(ctx, hostID, &auth.Override{Mode: AuthAuto, Password: password})

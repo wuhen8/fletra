@@ -126,6 +126,7 @@ func (d *desk) exportTaskResultsCSV() {
 	}
 	name := taskCSVFileName(task.Name, d.taskRunID)
 	go func() {
+		defer d.recoverBackground("task_export")
 		savePath, err := mygoDialogSaveTaskCSV(mygo.SaveDialogOptions{
 			Parent:      d.win,
 			Title:       L("导出执行结果"),

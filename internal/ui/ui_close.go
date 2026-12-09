@@ -134,6 +134,7 @@ func (d *desk) promptQuitFor(work activeWork, then func()) bool {
 	if d.quitConfirm != nil {
 		// Tests inject the answer so no window or event loop is needed.
 		go func() {
+			defer d.recoverBackground("ui_close")
 			ok := d.quitConfirm(title, message, detail)
 			d.closePrompting.Store(false)
 			if ok && then != nil {

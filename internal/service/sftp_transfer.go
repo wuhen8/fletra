@@ -182,8 +182,12 @@ func (f *Files) UploadPathsManaged(ctx context.Context, hostID, remoteDir string
 			continue
 		}
 		sig := uploadFileSignature(info)
+		resume := true
 		if old, ok := state.UploadSigs[item.Local]; ok && old != sig {
 			state.Completed[item.Remote] = false
+			// The remote partial holds bytes of the previous version; resuming
+			// from its size would splice old and new content into one file.
+			resume = false
 		}
 		state.UploadSigs[item.Local] = sig
 		if state.Completed[item.Remote] {
@@ -191,7 +195,7 @@ func (f *Files) UploadPathsManaged(ctx context.Context, hostID, remoteDir string
 			cb.progress(done, total, item.Remote)
 			continue
 		}
-		sent, copyErr := f.copyLocalToRemoteManaged(ctx, client, item, taskID, state.CurrentGeneration(), state, cb, done, total)
+		sent, copyErr := f.copyLocalToRemoteManaged(ctx, client, item, taskID, state.CurrentGeneration(), resume, state, cb, done, total)
 		if copyErr != nil {
 			done += sent
 			if errors.Is(copyErr, errTransferPaused) || errors.Is(copyErr, errTransferCancelled) {
@@ -212,7 +216,7 @@ func (f *Files) UploadPathsManaged(ctx context.Context, hostID, remoteDir string
 	return report, nil
 }
 
-func (f *Files) copyLocalToRemoteManaged(ctx context.Context, client *sftp.Client, item UploadItem, taskID, generation int, state *TransferState, cb TransferCallbacks, doneBase, total int64) (int64, error) {
+func (f *Files) copyLocalToRemoteManaged(ctx context.Context, client *sftp.Client, item UploadItem, taskID, generation int, resume bool, state *TransferState, cb TransferCallbacks, doneBase, total int64) (int64, error) {
 	info, err := os.Stat(item.Local)
 	if err != nil {
 		return 0, fmt.Errorf(L("读取 %s 失败：%w"), item.Local, err)
@@ -226,8 +230,10 @@ func (f *Files) copyLocalToRemoteManaged(ctx context.Context, client *sftp.Clien
 	}
 	tmp := remoteTransferPart(target, taskID, generation)
 	offset := int64(0)
-	if part, statErr := client.Stat(tmp); statErr == nil && !part.IsDir() && part.Size() <= info.Size() {
-		offset = part.Size()
+	if resume {
+		if part, statErr := client.Stat(tmp); statErr == nil && !part.IsDir() && part.Size() <= info.Size() {
+			offset = part.Size()
+		}
 	}
 	if offset == 0 {
 		_ = client.Remove(tmp)

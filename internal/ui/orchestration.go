@@ -990,6 +990,7 @@ func (d *desk) saveTaskResultAs() {
 		return
 	}
 	go func() {
+		defer d.recoverBackground("orchestration")
 		name := filepath.Base(d.taskResult)
 		out, err := mygoDialogSaveCopy(d.taskResult, name)
 		if err != nil {

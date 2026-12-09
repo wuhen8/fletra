@@ -34,6 +34,8 @@ func (d *desk) runLoginBlock(hostID string, ts *termState, sh termWriter) {
 	}
 	d.blockRunBusy.Store(true)
 	go func() {
+		defer d.recoverBackground("login_block")
+		defer d.blockRunBusy.Store(false)
 		err := d.executeCodeBlockOnTerminal(ts, sh, command)
 		d.update(func() {
 			d.blockRunBusy.Store(false)
