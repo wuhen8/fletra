@@ -27,9 +27,9 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 	d.filesDir = "/"
 	d.filesHome = "/"
 	d.files = []FileEntry{
-		{Name: "notes.txt", Path: "/notes.txt"},
+		{Name: "notes.txt", Path: "/notes.txt", Size: 2048},
 		{Name: "logs", Path: "/logs", IsDir: true},
-		{Name: "deploy.log", Path: "/deploy.log"},
+		{Name: "deploy.log", Path: "/deploy.log", Size: 512},
 	}
 	d.fileAt = -1
 	d.filesLoading = true // 防止双击真的去连接测试主机
@@ -39,6 +39,28 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 	before, ok := tt.Find("notes.txt")
 	if !ok {
 		t.Fatal("notes.txt not shown")
+	}
+	// 名称列必须从同一左边开始：短名字不能因为整行居中而向右缩。
+	nameX := before.X
+	for _, name := range []string{"logs", "deploy.log"} {
+		r, ok := tt.Find(name)
+		if !ok {
+			t.Fatalf("%s not shown", name)
+		}
+		if math.Abs(float64(r.X-nameX)) > 0.5 {
+			t.Fatalf("name column is not left aligned: notes.txt at %.1f, %s at %.1f", nameX, name, r.X)
+		}
+	}
+	small, ok := tt.Find("512 B")
+	if !ok {
+		t.Fatal("512 B not shown")
+	}
+	large, ok := tt.Find("2.0 KB")
+	if !ok {
+		t.Fatal("2.0 KB not shown")
+	}
+	if math.Abs(float64((small.X+small.W)-(large.X+large.W))) > 1 {
+		t.Fatalf("size column is not right aligned: 512 B ends at %.1f, 2.0 KB ends at %.1f", small.X+small.W, large.X+large.W)
 	}
 	if err := clickT(d, tt, "logs"); err != nil {
 		t.Fatal(err)
@@ -479,4 +501,44 @@ func TestDroppedDownloadQueuesFilesAndFolders(t *testing.T) {
 	if got := d.transfers[1].LocalPath; got != filepath.Join("/tmp/drop-dest", "logs.zip") {
 		t.Fatalf("folder local path = %q", got)
 	}
+}
+
+// TestSFTPDoubleClickActivatesDir guards the double-click path after the
+// MyGo 1.0 migration: the view is built again after the first click, so the
+// platform's click count restarts and the old ev.Clicks >= 2 check never ran.
+func TestSFTPDoubleClickActivatesDir(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "sftp-activate", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.screen = screenHost
+	d.current = h.ID
+	d.sidePanel = sidePanelFiles
+	d.filesHost = h.ID
+	d.filesSession = h.ID
+	d.filesLoaded = true
+	d.filesLoading = false
+	d.filesDir = "/"
+	d.filesHome = "/"
+	d.files = []FileEntry{{Name: "logs", Path: "/logs", IsDir: true}}
+	d.fileAt = -1
+
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	if err := clickT(d, tt, "logs"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	if d.fileAt != 0 {
+		t.Fatalf("first click selected row %d, want 0", d.fileAt)
+	}
+	if err := clickT(d, tt, "logs"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	waitFor(t, func() bool {
+		d.uiMu.Lock()
+		defer d.uiMu.Unlock()
+		return d.filesErr != ""
+	})
 }

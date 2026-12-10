@@ -323,6 +323,17 @@ func (d *desk) filesTab(h HostSummary) {
 					d.newFile(h, path.Dir(entry.Path))
 				})
 			}
+			d.fileTable.OnActivate = func(row int) {
+				if row < 0 || row >= len(d.files) {
+					return
+				}
+				e := d.files[row]
+				if e.IsDir {
+					d.loadFiles(h.ID, e.Path)
+				} else {
+					d.openFileEditor(h, e)
+				}
+			}
 			cols := []ui.TableColumn{
 				{Title: L("名称")},
 				{Title: L("大小"), Width: 64, Align: s.End},
@@ -338,7 +349,7 @@ func (d *desk) filesTab(h HostSummary) {
 				}
 				switch col {
 				case 0:
-					ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(4, 5)).Children(func() {
+					ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Justify(s.Start), s.Width(s.Fill), s.Padding(4, 0)).Children(func() {
 						iconColor := mutedColor
 						if e.IsDir {
 							iconColor = s.Palette.Accent
@@ -373,17 +384,6 @@ func (d *desk) filesTab(h HostSummary) {
 					ui.Text(formatWhen(e.ModTime)).Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
 				}
 			}).Style(s.Grow(1))
-			d.fileTable.OnActivate = func(row int) {
-				if row < 0 || row >= len(d.files) {
-					return
-				}
-				e := d.files[row]
-				if e.IsDir {
-					d.loadFiles(h.ID, e.Path)
-				} else {
-					d.openFileEditor(h, e)
-				}
-			}
 			_ = table
 		})
 		d.remoteDownloadDrop(h)

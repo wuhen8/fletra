@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"fmt"
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -69,6 +72,10 @@ type listState struct {
 	// OnActivate runs on a double click or Enter, as the collection's
 	// OnActivate did.
 	OnActivate func(row int)
+	// DoublePressed tells whether this press is the second of a double click.
+	// It is set by listView and tableView: the view is built again after each
+	// input, so the platform's click count restarts and cannot be relied on.
+	DoublePressed func(row int) bool
 }
 
 // CellSelected reports whether the cell at row is in the chosen row: MyGo 1.0
@@ -102,7 +109,14 @@ func (st *listState) height() float32 {
 func listRowHandlers(el ui.Element, st *listState, i int) ui.Element {
 	el = el.OnClick(func() { st.choose(i) }).
 		OnPointer(func(ev ui.PointerEvent) {
-			if ev.Kind == ui.PointerPress && ev.Clicks >= 2 {
+			if ev.Kind != ui.PointerPress {
+				return
+			}
+			second := ev.Clicks >= 2
+			if !second && st.DoublePressed != nil {
+				second = st.DoublePressed(i)
+			}
+			if second {
 				st.activate(i)
 			}
 		})
@@ -121,6 +135,9 @@ func listRowHandlers(el ui.Element, st *listState, i int) ui.Element {
 // listView builds a scrolling list of n rows, each made by row. It replaces
 // ui.List bound to a *ListState before MyGo 1.0.
 func listView(d *desk, key string, st *listState, n int, row func(i int)) ui.Element {
+	st.DoublePressed = func(i int) bool {
+		return d.doublePressed(fmt.Sprintf("%s#%d", key, i), time.Now())
+	}
 	sv := ui.ScrollView().TrackScroll(d.scrollState(key)).Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
 			for i := 0; i < n; i++ {
@@ -137,6 +154,9 @@ func listView(d *desk, key string, st *listState, n int, row func(i int)) ui.Ele
 // cells per item, made by cell(row, col). It replaces ui.Table bound to a
 // *ListState before MyGo 1.0.
 func tableView(d *desk, key string, st *listState, cols []ui.TableColumn, n int, cell func(row, col int)) ui.Element {
+	st.DoublePressed = func(i int) bool {
+		return d.doublePressed(fmt.Sprintf("%s#%d", key, i), time.Now())
+	}
 	rowH := st.height()
 	cellStyle := func(col int) []s.Attr {
 		c := cols[col]
@@ -150,16 +170,18 @@ func tableView(d *desk, key string, st *listState, cols []ui.TableColumn, n int,
 	}
 	return ui.Column().Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
 		// Header.
-		ui.Row().Style(s.Width(s.Fill), s.Height(30), s.Padding(0, 8), s.Gap(0), s.Align(s.Center)).
+		ui.Row().Style(s.Width(s.Fill), s.Height(30), s.Gap(0), s.Align(s.Center)).
 			Children(func() {
 				for _, c := range cols {
-					attrs := []s.Attr{s.FontSize(11), s.TextColor(s.Palette.TextMuted)}
+					attrs := []s.Attr{s.Height(30), s.Padding(0, 8), s.Align(s.Center), s.Justify(c.Align)}
 					if c.Width > 0 {
 						attrs = append(attrs, s.Width(c.Width))
 					} else {
 						attrs = append(attrs, s.Grow(1))
 					}
-					ui.Text(c.Title).Style(attrs...)
+					ui.Row().Style(attrs...).Children(func() {
+						ui.Text(c.Title).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+					})
 				}
 			})
 		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border))
@@ -176,7 +198,9 @@ func tableView(d *desk, key string, st *listState, cols []ui.TableColumn, n int,
 						for ci := range cols {
 							ci := ci
 							c := ui.Box().Style(cellStyle(ci)...).Children(func() {
-								cell(r, ci)
+								ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(cols[ci].Align)).Children(func() {
+									cell(r, ci)
+								})
 							})
 							if st.CellMenu != nil {
 								c = c.ContextMenu(func(m *ui.Menu) { st.CellMenu(m, r, ci) })

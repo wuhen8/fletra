@@ -2358,6 +2358,11 @@ func (d *desk) overviewHostsTable() {
 		}
 	}
 	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+	d.hostTable.OnActivate = func(row int) {
+		if row >= 0 && row < len(hosts) {
+			d.openHostDoubleClick(hosts[row])
+		}
+	}
 	table := tableView(d, "hosts", &d.hostTable, cols, len(hosts), func(row, col int) {
 		h := hosts[row]
 		st := d.status[h.ID]
@@ -2424,11 +2429,6 @@ func (d *desk) overviewHostsTable() {
 			}
 		})
 	})
-	d.hostTable.OnActivate = func(row int) {
-		if row >= 0 && row < len(hosts) {
-			d.openHostDoubleClick(hosts[row])
-		}
-	}
 	tableHeight := float32(36 + d.hostTable.RowHeight*float32(len(hosts)))
 	if tableHeight < 150 {
 		tableHeight = 150
