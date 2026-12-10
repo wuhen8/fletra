@@ -71,7 +71,7 @@ func (d *desk) createDetachedTabWindow(tab workTab, x, y float32) *detachedTabWi
 		X:         px,
 		Y:         py,
 		Opacity:   0.01,
-		Content:   ui.View(func() { d.detachedTabView(tab.ID) }),
+		Content:   ui.View(func() { d.watchView(func() { d.detachedTabView(tab.ID) }) }),
 	})
 	dw.Win = win
 	d.detachedTabs[tab.ID] = dw

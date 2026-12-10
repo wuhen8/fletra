@@ -2490,3 +2490,19 @@ func (d *desk) emptyHosts() {
 		})
 	})
 }
+
+// watchView ties an auxiliary window's tree to the same version signal the
+// main window rebuilds on. MyGo 1.0 runs a view once, so a native window that
+// built its content without reading the signal would keep showing the state
+// captured when it opened (for example, the editor's loading placeholder
+// forever). d.invalidate and every d.update bump the signal, which rebuilds
+// the tree in place for that window.
+func (d *desk) watchView(build func()) {
+	if d.ver == nil {
+		d.ver = ui.NewSignal(0)
+	}
+	ui.Dynamic(func() {
+		d.ver.Get()
+		build()
+	})
+}

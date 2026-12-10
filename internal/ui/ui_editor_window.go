@@ -55,7 +55,7 @@ func (d *desk) showEditorNativeWindow() {
 		MinWidth:  520,
 		MinHeight: 340,
 		StateKey:  "editor",
-		Content:   ui.View(d.editorNativeView),
+		Content:   ui.View(func() { d.watchView(d.editorNativeView) }),
 	})
 	w.Win = win
 	w.Closing = false
