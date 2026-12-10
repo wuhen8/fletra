@@ -16,7 +16,7 @@ func TestNewLocalTerminalTakesFocus(t *testing.T) {
 	d.focusLocalSession(ls.ID)
 
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	if !d.localSessionRunning(ls) {
 		t.Fatalf("local shell did not start: %q", tt.Texts())
 	}

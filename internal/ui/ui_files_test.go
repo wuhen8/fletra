@@ -35,7 +35,7 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 	d.filesLoading = true // 防止双击真的去连接测试主机
 
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	before, ok := tt.Find("notes.txt")
 	if !ok {
 		t.Fatal("notes.txt not shown")
@@ -43,7 +43,7 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 	if err := clickT(d, tt, "logs"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	after, ok := tt.Find("notes.txt")
 	if !ok {
 		t.Fatal("notes.txt disappeared after selection")
@@ -57,7 +57,7 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 	if err := clickT(d, tt, "logs"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.fileAt != 1 {
 		t.Fatalf("double click selected row %d, want logs row 1", d.fileAt)
 	}
@@ -67,26 +67,26 @@ func TestGlobalShortcuts(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyN)
-	tt.Frame()
+	frameT(d, tt)
 	if d.screen != screenFlow {
 		t.Fatalf("Cmd+Shift+N screen = %v, want flow", d.screen)
 	}
 
 	tt.Key(ui.Cmd, ui.KeyN)
-	tt.Frame()
+	frameT(d, tt)
 	if !d.hostModal {
 		t.Fatal("Cmd+N did not open the new host dialog")
 	}
 	d.hostModal = false
 
 	d.openSettings()
-	tt.Frame()
+	frameT(d, tt)
 	d.settings.LogFileName = "shortcut.log"
 	tt.Key(ui.Cmd, ui.KeyS)
-	tt.Frame()
+	frameT(d, tt)
 	if d.settingsErr != "" {
 		t.Fatalf("Cmd+S settings error: %s", d.settingsErr)
 	}
@@ -146,9 +146,9 @@ func TestEditorSaveShortcut(t *testing.T) {
 		State:  &editor.State{Buffer: editor.NewBuffer("new from shortcut\n"), Label: "edit.txt"},
 	})
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	tt.Key(ui.Cmd, ui.KeyS)
-	tt.Frame()
+	frameT(d, tt)
 
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
@@ -201,20 +201,20 @@ func TestEditorWindowDragsFromTitleBar(t *testing.T) {
 		State: &editor.State{Buffer: buf, Label: "drag.go"},
 	})
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if w.Header.W <= 0 {
 		t.Fatal("editor title bar was not measured")
 	}
 	start := w.Pos
 	x, y := w.Header.X+55, w.Header.Y+w.Header.H/2
 	tt.Press(ui.Point{X: x, Y: y}, 0)
-	tt.Frame()
+	frameT(d, tt)
 	tt.MoveTo(ui.Point{X: x + 70, Y: y + 45})
-	tt.Frame()
+	frameT(d, tt)
 	tt.MoveTo(ui.Point{X: x + 90, Y: y + 60})
-	tt.Frame()
+	frameT(d, tt)
 	tt.Release(ui.Point{X: x + 90, Y: y + 60})
-	tt.Frame()
+	frameT(d, tt)
 	if w.Pos.X == start.X && w.Pos.Y == start.Y {
 		t.Fatal("dragging the title bar did not move the editor")
 	}
@@ -230,7 +230,7 @@ func TestEditorWindowDragsFromBlankTabStrip(t *testing.T) {
 	b := &remoteEditor{Entry: FileEntry{Name: "b.txt", Path: "/b.txt"}, State: &editor.State{Buffer: editor.NewBuffer("b\n"), Label: "b.txt"}}
 	w := showEditorWindowForTest(d, a, b)
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if len(w.ChipRects) != 2 {
 		t.Fatalf("tab chips were not measured: %+v", w.ChipRects)
 	}
@@ -241,11 +241,11 @@ func TestEditorWindowDragsFromBlankTabStrip(t *testing.T) {
 	}
 	start := w.Pos
 	tt.Press(ui.Point{X: x, Y: y}, 0)
-	tt.Frame()
+	frameT(d, tt)
 	tt.MoveTo(ui.Point{X: x + 40, Y: y + 35})
-	tt.Frame()
+	frameT(d, tt)
 	tt.Release(ui.Point{X: x + 40, Y: y + 35})
-	tt.Frame()
+	frameT(d, tt)
 	if w.Pos == start {
 		t.Fatalf("blank tab strip did not drag the window: pos=%v start=%v chips=%+v", w.Pos, start, w.ChipRects)
 	}
@@ -260,11 +260,11 @@ func TestEditorWindowDoesNotBlockTheRestOfTheApp(t *testing.T) {
 		State: &editor.State{Buffer: buf, Label: "notes.txt"},
 	})
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "设置"); err != nil {
 		t.Fatalf("clicking outside the editor was blocked: %v", err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.screen != screenSettings {
 		t.Fatalf("click outside the editor did not reach the app: screen=%v", d.screen)
 	}
@@ -280,11 +280,11 @@ func TestEditorTabsSwitchAndCloseIndependently(t *testing.T) {
 	b := &remoteEditor{Entry: FileEntry{Name: "b.txt", Path: "/b.txt"}, State: &editor.State{Buffer: editor.NewBuffer("b\n"), Label: "b.txt"}}
 	w := showEditorWindowForTest(d, a, b)
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "b.txt"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if w.Active != 1 {
 		t.Fatalf("clicking b.txt did not activate its tab: active=%d", w.Active)
 	}
@@ -307,11 +307,11 @@ func TestEditorWindowCloseButtonClosesWithoutDrag(t *testing.T) {
 	a := &remoteEditor{Entry: FileEntry{Name: "a.txt", Path: "/a.txt"}, State: &editor.State{Buffer: editor.NewBuffer("a\n"), Label: "a.txt"}}
 	w := showEditorWindowForTest(d, a)
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "关闭编辑器窗口"); err != nil {
 		t.Fatalf("close button was covered by the title drag area: %v", err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if w.Open || len(w.Tabs) != 0 {
 		t.Fatalf("clicking close kept the editor: open=%v tabs=%d", w.Open, len(w.Tabs))
 	}

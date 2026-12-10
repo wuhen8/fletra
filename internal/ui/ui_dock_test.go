@@ -20,12 +20,12 @@ func TestBottomDockResizeAppliesToCommandAndBlockPanels(t *testing.T) {
 		{ID: "cmd_mem", Name: "内存", Command: "free -h"},
 	}
 	tt := ui.NewTester(d.rootView, 1200, 820)
-	tt.Frame()
+	frameT(d, tt)
 
 	if err := clickT(d, tt, "展开命令输入"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	panel, ok := tt.Find("底栏面板")
 	if !ok {
 		t.Fatal("command dock panel not found")
@@ -37,11 +37,11 @@ func TestBottomDockResizeAppliesToCommandAndBlockPanels(t *testing.T) {
 	before := d.dockHeight
 	cx, cy := handle.X+handle.W/2, handle.Y+handle.H/2
 	tt.Press(ui.Point{X: cx, Y: cy}, 0)
-	tt.Frame()
+	frameT(d, tt)
 	tt.MoveTo(ui.Point{X: cx, Y: cy - 40})
-	tt.Frame()
+	frameT(d, tt)
 	tt.Release(ui.Point{X: cx, Y: cy - 40})
-	tt.Frame()
+	frameT(d, tt)
 	if d.dockHeight <= before {
 		t.Fatalf("dock height did not grow: before=%.1f after=%.1f", before, d.dockHeight)
 	}
@@ -53,7 +53,7 @@ func TestBottomDockResizeAppliesToCommandAndBlockPanels(t *testing.T) {
 	if err := clickT(d, tt, "展开代码块"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	blocks, ok := tt.Find("底栏面板")
 	if !ok {
 		t.Fatal("code block dock panel not found")
@@ -68,11 +68,11 @@ func TestBottomDockResizeAppliesToCommandAndBlockPanels(t *testing.T) {
 	before = d.dockHeight
 	cx, cy = handle.X+handle.W/2, handle.Y+handle.H/2
 	tt.Press(ui.Point{X: cx, Y: cy}, 0)
-	tt.Frame()
+	frameT(d, tt)
 	tt.MoveTo(ui.Point{X: cx, Y: cy - 30})
-	tt.Frame()
+	frameT(d, tt)
 	tt.Release(ui.Point{X: cx, Y: cy - 30})
-	tt.Frame()
+	frameT(d, tt)
 	if d.dockHeight <= before {
 		t.Fatalf("code block dock did not resize: before=%.1f after=%.1f", before, d.dockHeight)
 	}
@@ -106,7 +106,7 @@ func TestTerminalCardClipsRoundedCorners(t *testing.T) {
 	d.status[h.ID] = "connected"
 	d.termFor(h.ID).shell = &recordingTermWriter{}
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	card, ok := tt.Find("终端区域")
 	if !ok {
 		t.Fatal("terminal card not found")

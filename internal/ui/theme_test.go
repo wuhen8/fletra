@@ -67,7 +67,7 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 	d.openSettings()
 	d.settingsTab = "appearance"
 	tt := ui.NewTesterWith(d.rootView, 1200, 820, ui.TesterOptions{Dark: false})
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("外观") || !tt.HasText("应用主题") {
 		t.Fatalf("appearance settings did not render: %v", tt.Texts())
 	}
@@ -77,7 +77,7 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 	if err := clickT(d, tt, "深色"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.settings.Theme != theme.Dark {
 		t.Fatalf("settings theme = %q, want dark", d.settings.Theme)
 	}
@@ -89,7 +89,7 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 	if err := clickT(d, tt, "浅色"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.settings.Theme != theme.Light {
 		t.Fatalf("settings theme = %q, want light", d.settings.Theme)
 	}
@@ -98,15 +98,15 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 	if err := clickT(d, tt, "跟随系统"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.settings.Theme != theme.System {
 		t.Fatalf("settings theme = %q, want system", d.settings.Theme)
 	}
 	assertDarkFrame(t, tt.Image(), false)
 	tt.SetDark(true)
-	tt.Frame()
+	frameT(d, tt)
 	// The view follows the new appearance as it is built again.
-	tt.Frame()
+	frameT(d, tt)
 	assertDarkFrame(t, tt.Image(), true)
 }
 

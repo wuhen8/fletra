@@ -32,14 +32,14 @@ func TestLeftSidebarCollapseAndExpand(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("Fletra") || !tt.HasText("编排 · 终端 · 文件") {
 		t.Fatalf("sidebar did not render: %v", tt.Texts())
 	}
 	if err := clickT(d, tt, "收起左侧列表"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if !d.leftCollapsed {
 		t.Fatal("sidebar did not collapse")
 	}
@@ -51,7 +51,7 @@ func TestLeftSidebarCollapseAndExpand(t *testing.T) {
 		t.Fatalf("host nav not found in rail: %+v, %v", hosts, ok)
 	}
 	tt.ClickAt(ui.Point{X: hosts.X + hosts.W/2, Y: hosts.Y + hosts.H/2})
-	tt.Frame()
+	frameT(d, tt)
 	if d.leftCollapsed || !tt.HasText("Fletra") {
 		t.Fatalf("active nav did not expand sidebar: collapsed=%v texts=%v", d.leftCollapsed, tt.Texts())
 	}
@@ -128,7 +128,7 @@ func TestNativeFlowAndDefaults(t *testing.T) {
 	d := newTestDesk(t)
 	tt := ui.NewTester(d.rootView, 1200, 800)
 	d.openFlows()
-	tt.Frame()
+	frameT(d, tt)
 	if d.screen != screenFlow || !tt.HasText("编排设置") || !tt.HasText("输入文件") || !tt.HasText("编排资源包") {
 		t.Fatalf("flow editor missing: screen=%s texts=%q", d.screen, tt.Texts())
 	}
@@ -138,21 +138,21 @@ func TestNativeFlowAndDefaults(t *testing.T) {
 	if err := clickT(d, tt, "设置"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.screen != screenSettings || !tt.HasText("复制、右键与命令发送") || !tt.HasText("选中文本后自动复制到剪贴板") || !tt.HasText("启用终端执行日志") {
 		t.Fatalf("settings terminal page missing: screen=%s texts=%q", d.screen, tt.Texts())
 	}
 	if err := clickT(d, tt, "SSH 与连接"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("启动时自动只读导入到指定分组（默认 ssh_config）") {
 		t.Fatalf("settings SSH page missing: %q", tt.Texts())
 	}
 	if err := clickT(d, tt, "任务日志"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("启用任务日志") || !tt.HasText("成功日志目录") || tt.HasText("启用终端执行日志") {
 		t.Fatalf("settings orchestration log page missing or mixed: %q", tt.Texts())
 	}
@@ -181,7 +181,7 @@ func TestTerminalGridScrollbackAndSelection(t *testing.T) {
 	}
 	d.screen, d.current = screenHost, h.ID
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	if ts.geom.cols < 80 || ts.geom.rows < 10 {
 		t.Fatalf("terminal grid did not fit the window: %+v", ts.geom)
 	}
@@ -189,7 +189,7 @@ func TestTerminalGridScrollbackAndSelection(t *testing.T) {
 		t.Fatal("expected scrollback after 45 lines")
 	}
 	ts.scroll = 4
-	tt.Frame()
+	frameT(d, tt)
 	if ts.geom.scroll != 4 {
 		t.Fatalf("scrollback offset not rendered: %+v", ts.geom)
 	}
@@ -211,7 +211,7 @@ func TestHostKeyPromptModal(t *testing.T) {
 	}
 	d.hostKeyModal = true
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	for _, want := range []string{"首次连接，确认主机指纹", "SHA256 指纹", "保存并连接", "单次登录", "取消", "127.0.0.1:2222"} {
 		if !tt.HasText(want) {
 			t.Fatalf("host key prompt missing %q: %q", want, tt.Texts())
@@ -220,7 +220,7 @@ func TestHostKeyPromptModal(t *testing.T) {
 	if err := clickT(d, tt, "取消"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.hostKeyModal || d.hostKeyCurrent != nil {
 		t.Fatal("cancel did not close host key prompt")
 	}
@@ -269,7 +269,7 @@ func TestTerminalDragSelectsText(t *testing.T) {
 	ts.emu.WriteString("alpha beta gamma\r\nsecond line\r\n")
 	d.screen, d.current = screenHost, h.ID
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	if found, ok := tt.Find("主机终端 Drag"); !ok || found.W < 100 {
 		t.Fatalf("terminal canvas not found: %+v %v", found, ok)
 	}
@@ -311,7 +311,7 @@ func TestTerminalReleasePositionCompletesSelection(t *testing.T) {
 	ts.emu.WriteString("alpha beta gamma\r\nsecond line\r\n")
 	d.screen, d.current = screenHost, h.ID
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	startX := ts.geom.offX + ts.geom.cellW*0.5
 	startY := ts.geom.offY + ts.geom.cellH*0.5
 	endX := ts.geom.offX + ts.geom.cellW*8.5
@@ -434,14 +434,14 @@ func TestNativeGroupAndCSVImportUI(t *testing.T) {
 	}
 	d.reloadHosts()
 	tt := ui.NewTester(d.rootView, 1200, 820)
-	tt.Frame()
+	frameT(d, tt)
 	if tt.HasText("管理分组") {
 		t.Fatalf("old group manager entry still visible: %q", tt.Texts())
 	}
 	if err := tt.RightClick("生产"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	menu := tt.Menu()
 	for _, want := range []string{"新建连接", "新建分组", "重命名分组", "删除分组"} {
 		found := false
@@ -464,14 +464,14 @@ func TestNativeGroupAndCSVImportUI(t *testing.T) {
 
 	d.hostModal = false
 	d.csvModal = true
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("批量导入主机") || !tt.HasText("下载模板") || !tt.HasText("root 执行密码") {
 		t.Fatalf("csv modal missing: %q", tt.Texts())
 	}
 
 	d.csvModal = false
 	d.openNewHost()
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("登录用户") || !tt.HasText("root 执行密码（编排 su 用）") {
 		t.Fatalf("host root fields missing: %q", tt.Texts())
 	}
@@ -552,11 +552,11 @@ func TestSettingsTabPlusOpensLocalTerminal(t *testing.T) {
 	d := newTestDesk(t)
 	d.openSettings()
 	tt := ui.NewTester(d.rootView, 1200, 820)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "新建本地终端"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.screen != screenLocal || len(d.tabs) != 2 || d.tabs[0].ID != "settings" || d.tabs[1].ID != "local:1" {
 		t.Fatalf("plus did not open local terminal: screen=%s tabs=%+v", d.screen, d.tabs)
 	}
@@ -569,7 +569,7 @@ func TestHostTerminalUsesCompactChromeAndResizableDock(t *testing.T) {
 	d.reloadHosts()
 	d.openHost(h.ID)
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	canvas, ok := tt.Find("终端区域")
 	if !ok {
 		t.Fatal("terminal area label not found")
@@ -586,7 +586,7 @@ func TestHostTerminalUsesCompactChromeAndResizableDock(t *testing.T) {
 	if err := clickT(d, tt, "展开命令输入"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	input, ok := tt.Find("命令输入框")
 	if !ok {
 		t.Fatal("command input not found after expanding")
@@ -605,7 +605,7 @@ func TestHostTerminalUsesCompactChromeAndResizableDock(t *testing.T) {
 	if err := clickT(d, tt, "收起命令输入"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if tt.HasText("命令输入框") {
 		t.Fatal("command sender did not collapse")
 	}
@@ -618,15 +618,15 @@ func TestHostCommandDockTooltipShows(t *testing.T) {
 	d.reloadHosts()
 	d.openHost(h.ID)
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	rect, ok := tt.Find("展开命令输入")
 	if !ok {
 		t.Fatal("command dock button not found")
 	}
 	tt.MoveTo(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
-	tt.Frame()
+	frameT(d, tt)
 	tt.Advance(700 * time.Millisecond)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("展开命令输入框") {
 		t.Fatalf("dock tooltip did not show: %q", tt.Texts())
 	}
@@ -669,9 +669,9 @@ func TestMixedTabCloseClosesDisconnectedFirst(t *testing.T) {
 	}
 	d.current = hosts[0].ID
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	d.requestCloseTabs(append([]workTab(nil), d.tabs...))
-	tt.Frame()
+	frameT(d, tt)
 	if len(d.tabs) != 2 || d.status[hosts[1].ID] != "" {
 		t.Fatalf("disconnected tab should close before prompt: tabs=%d status=%q", len(d.tabs), d.status[hosts[1].ID])
 	}
@@ -681,7 +681,7 @@ func TestMixedTabCloseClosesDisconnectedFirst(t *testing.T) {
 	if err := clickT(d, tt, "关闭终端"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if len(d.tabs) != 0 || d.screen != screenOverview {
 		t.Fatalf("confirm should close live tabs: tabs=%d screen=%s", len(d.tabs), d.screen)
 	}
@@ -698,9 +698,9 @@ func TestTabContextMenuCloseItems(t *testing.T) {
 		ts.connecting.Store(false)
 	}
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	tt.RightClickAt(ui.Point{X: 410, Y: 15})
-	tt.Frame()
+	frameT(d, tt)
 	menu := tt.Menu()
 	for _, label := range []string{"重连", "关闭左边标签", "关闭右边标签", "关闭全部标签", "断开连接的标签", "强制关闭所有标签"} {
 		if !menuHas(menu, label) {
@@ -710,7 +710,7 @@ func TestTabContextMenuCloseItems(t *testing.T) {
 	if err := tt.ChooseMenuItem("断开连接的标签"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if len(d.tabs) != 0 {
 		t.Fatalf("disconnected-only close should remove tab: %d", len(d.tabs))
 	}
@@ -725,11 +725,11 @@ func TestHostTabCloseAsksThenCloses(t *testing.T) {
 	d.termFor(h.ID).shell = shotTermWriter{}
 	d.status[h.ID] = "connected"
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "关闭标签"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if !d.confirm.Open || !tt.HasText("关闭 SSH 会话") || !tt.HasText("下次不再询问") {
 		t.Fatalf("close confirm missing: open=%v texts=%q", d.confirm.Open, tt.Texts())
 	}
@@ -739,21 +739,21 @@ func TestHostTabCloseAsksThenCloses(t *testing.T) {
 	if err := clickT(d, tt, "取消"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.confirm.Open || len(d.hostTabs()) != 1 || d.status[h.ID] != "connected" {
 		t.Fatalf("cancel should keep live tab: open=%v tabs=%d status=%q", d.confirm.Open, len(d.hostTabs()), d.status[h.ID])
 	}
 	if err := clickT(d, tt, "关闭标签"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if !d.confirm.Open {
 		t.Fatal("second close did not ask again")
 	}
 	if err := clickT(d, tt, "关闭终端"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if len(d.hostTabs()) != 0 || d.status[h.ID] != "" || d.screen != screenOverview {
 		t.Fatalf("confirmed close should remove tab: tabs=%d status=%q screen=%s", len(d.hostTabs()), d.status[h.ID], d.screen)
 	}
@@ -768,19 +768,19 @@ func TestSkipCloseConfirmRemembersChoice(t *testing.T) {
 	d.termFor(h.ID).shell = shotTermWriter{}
 	d.status[h.ID] = "connecting"
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "关闭标签"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "下次不再询问"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "关闭终端"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if !d.settings.SkipCloseConfirm {
 		t.Fatal("checkbox did not persist skip choice")
 	}
@@ -792,11 +792,11 @@ func TestSkipCloseConfirmRemembersChoice(t *testing.T) {
 	d.openHost(h2.ID)
 	d.termFor(h2.ID).shell = shotTermWriter{}
 	d.status[h2.ID] = "connected"
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "关闭标签"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.confirm.Open || len(d.hostTabs()) != 0 {
 		t.Fatalf("skip choice should close without prompt: open=%v tabs=%d", d.confirm.Open, len(d.hostTabs()))
 	}
@@ -809,9 +809,9 @@ func TestSidebarLogoReturnsOverview(t *testing.T) {
 	d.reloadHosts()
 	d.openHost(h.ID)
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	tt.ClickAt(ui.Point{X: 26, Y: 26})
-	tt.Frame()
+	frameT(d, tt)
 	if d.screen != screenOverview {
 		t.Fatalf("logo did not return overview: %s", d.screen)
 	}
@@ -839,7 +839,7 @@ func TestNativeTaskEditorSeparatesHostsFromFlow(t *testing.T) {
 		t.Fatal(d.settingsErr)
 	}
 	tt := ui.NewTester(d.rootView, 1358, 900)
-	tt.Frame()
+	frameT(d, tt)
 	if d.screen != screenTask || !tt.HasText("任务设置") || !tt.HasText("编排资源包") || !tt.HasText("主机选择") || !tt.HasText("运行结果") {
 		t.Fatalf("task editor missing: screen=%s texts=%q", d.screen, tt.Texts())
 	}
@@ -863,7 +863,7 @@ func TestTerminalDockUsesCompactToolbar(t *testing.T) {
 	d.reloadHosts()
 	d.openHost(h.ID)
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	bar, ok := tt.Find("终端工具栏")
 	if !ok {
 		t.Fatal("terminal toolbar not found")

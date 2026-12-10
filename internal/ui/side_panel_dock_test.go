@@ -28,13 +28,13 @@ func TestSidePanelDocksAndKeepsTerminalLeftEdge(t *testing.T) {
 	d.files = []FileEntry{{Name: "a.txt", Path: "/root/a.txt"}}
 
 	tt := ui.NewTester(d.rootView, 1400, 860)
-	tt.Frame()
+	frameT(d, tt)
 	before := ts.geom
 
 	if err := clickT(d, tt, "SFTP 文件"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.sidePanel != sidePanelFiles {
 		t.Fatalf("SFTP panel did not open: %q", d.sidePanel)
 	}
@@ -56,11 +56,11 @@ func TestSidePanelDocksAndKeepsTerminalLeftEdge(t *testing.T) {
 	openCols := ts.geom.cols
 	cx, cy := split.Bounds.X+split.Bounds.W/2, split.Bounds.Y+split.Bounds.H/2
 	tt.Press(ui.Point{X: cx, Y: cy}, 0)
-	tt.Frame()
+	frameT(d, tt)
 	tt.MoveTo(ui.Point{X: cx - 60, Y: cy})
-	tt.Frame()
+	frameT(d, tt)
 	tt.Release(ui.Point{X: cx - 60, Y: cy})
-	tt.Frame()
+	frameT(d, tt)
 	if d.sidePanelWidth <= openWidth {
 		t.Fatalf("dragging splitter left did not widen panel: %.1f -> %.1f", openWidth, d.sidePanelWidth)
 	}
@@ -74,7 +74,7 @@ func TestSidePanelDocksAndKeepsTerminalLeftEdge(t *testing.T) {
 	if err := clickT(d, tt, "收起侧栏"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.sidePanel != "" {
 		t.Fatalf("SFTP panel did not close: %q", d.sidePanel)
 	}

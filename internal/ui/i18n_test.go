@@ -114,7 +114,7 @@ func TestEnglishUIHasNoChineseText(t *testing.T) {
 	}
 
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	assertNoHan(t, "overview", tt.Texts())
 	if tt.HasText("Overview") || !tt.HasText("Packages define content; tasks choose hosts") || !tt.HasText("No hosts yet") {
 		t.Fatalf("English overview missing its content or still has a header: %q", tt.Texts())
@@ -122,7 +122,7 @@ func TestEnglishUIHasNoChineseText(t *testing.T) {
 	if err := clickT(d, tt, "New host"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	assertNoHan(t, "host dialog", tt.Texts())
 	if !tt.HasText("New host") || !tt.HasText("Login credential") {
 		t.Fatalf("English host dialog missing: %q", tt.Texts())
@@ -130,16 +130,16 @@ func TestEnglishUIHasNoChineseText(t *testing.T) {
 	d.hostModal = false
 
 	d.openFlows()
-	tt.Frame()
+	frameT(d, tt)
 	assertNoHan(t, "orchestration", tt.Texts())
 	d.openTasks()
-	tt.Frame()
+	frameT(d, tt)
 	assertNoHan(t, "tasks", tt.Texts())
 
 	for _, tab := range []string{"language", "terminal", "ssh", "credentials", "secrets", "logs", "shortcuts"} {
 		d.settingsTab = tab
 		d.openSettings()
-		tt.Frame()
+		frameT(d, tt)
 		assertNoHan(t, "settings "+tab, tt.Texts())
 	}
 }

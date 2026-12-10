@@ -57,9 +57,9 @@ func TestHomeButtonClickRestoresTab(t *testing.T) {
 	d.openHost(h.ID)
 	d.goOverview()
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	tt.ClickAt(ui.Point{X: 18, Y: 18})
-	tt.Frame()
+	frameT(d, tt)
 	if d.screen != screenHost || d.current != h.ID {
 		t.Fatalf("logo click did not restore tab: screen=%s current=%s", d.screen, d.current)
 	}
@@ -73,9 +73,9 @@ func TestHostNavFromOverviewRestoresTab(t *testing.T) {
 	d.openHost(h.ID)
 	d.goOverview()
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	tt.ClickAt(ui.Point{X: 20, Y: 58})
-	tt.Frame()
+	frameT(d, tt)
 	if d.screen != screenHost || d.current != h.ID {
 		t.Fatalf("host nav did not restore tab: screen=%s current=%s", d.screen, d.current)
 	}

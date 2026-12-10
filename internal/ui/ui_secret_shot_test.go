@@ -81,14 +81,14 @@ func TestUISecretRevealNeedsPassword(t *testing.T) {
 	d.settingsTab = "secrets"
 	d.openSettings()
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if tt.HasText("dpl_9f3c2a7b") {
 		t.Fatal("secret plaintext is visible before unlocking")
 	}
 	if err := clickT(d, tt, "查看"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if tt.HasText("dpl_9f3c2a7b") {
 		t.Fatal("secret plaintext is visible in the password prompt")
 	}
@@ -96,18 +96,18 @@ func TestUISecretRevealNeedsPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Type("localpw")
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "查看明文"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("dpl_9f3c2a7b") {
 		t.Fatalf("plaintext missing after unlock: %q", tt.Texts())
 	}
 	if err := clickT(d, tt, "取消"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if tt.HasText("dpl_9f3c2a7b") {
 		t.Fatal("plaintext remained after closing the reveal dialog")
 	}

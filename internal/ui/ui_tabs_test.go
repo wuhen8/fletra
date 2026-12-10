@@ -239,14 +239,14 @@ func TestTileButtonUsesTiledViewMode(t *testing.T) {
 	d.openHost(a.ID)
 
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "分屏"); err != nil {
 		t.Fatalf("tile button missing: %v", err)
 	}
 	if d.termViewMode != "tiles" || d.app.Store.Settings().TerminalView != "tiles" || d.screen != screenTerms {
 		t.Fatalf("tile button did not enter the tiled view: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	tt.RightClickAt(ui.Point{X: 700, Y: 450})
 	if !menuHas(tt.Menu(), "同步输入") {
 		t.Fatalf("sync option missing after tile button: %v", tt.Menu())
@@ -346,7 +346,7 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	d.termFor(h.ID).emu.Write([]byte("ready\n"))
 	d.openHost(h.ID)
 	tt := ui.NewTester(d.rootView, 1200, 820)
-	tt.Frame()
+	frameT(d, tt)
 	tt.RightClickAt(ui.Point{X: 700, Y: 450})
 	if len(tt.Menu()) == 0 {
 		t.Fatalf("terminal context menu missing: %v", tt.Texts())
@@ -366,7 +366,7 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 		t.Fatalf("command-bar options leaked into terminal menu: %v", tt.Menu())
 	}
 	d.ensureHostTab("b")
-	tt.Frame()
+	frameT(d, tt)
 	tt.RightClickAt(ui.Point{X: 700, Y: 450})
 	if err := tt.ChooseMenuItem("平铺视图"); err != nil {
 		t.Fatal(err)
@@ -374,7 +374,7 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	if d.termViewMode != "tiles" || d.app.Store.Settings().TerminalView != "tiles" || d.screen != screenTerms {
 		t.Fatalf("view not applied: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	tt.RightClickAt(ui.Point{X: 700, Y: 450})
 	if len(tt.Menu()) == 0 {
 		t.Fatal("terminal context menu did not reopen")
@@ -391,7 +391,7 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	if err := clickT(d, tt, "展开命令输入"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	rect, ok := tt.Find("命令输入框")
 	if !ok {
 		t.Fatalf("command input not found: %q", tt.Texts())
@@ -444,7 +444,7 @@ func TestSFTPContextMenus(t *testing.T) {
 	}
 	d.fileAt = -1
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if tt.HasText("双击文件编辑 · 右键更多 · ⌘/Ctrl+R 刷新") {
 		t.Fatalf("file action bar should not be rendered: %q", tt.Texts())
 	}
@@ -484,7 +484,7 @@ func TestSFTPNewFileMenuAndEmptyAreaMenu(t *testing.T) {
 	d.files = []FileEntry{{Name: "logs", Path: "/logs", IsDir: true}}
 	d.fileAt = -1
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 
 	tt.RightClick("logs")
 	menu := tt.Menu()
@@ -494,17 +494,17 @@ func TestSFTPNewFileMenuAndEmptyAreaMenu(t *testing.T) {
 	// Table cell menus are native pop-up menus; open the prompt directly to
 	// verify the dialog the menu item invokes.
 	d.newFile(h, "/logs")
-	tt.Frame()
+	frameT(d, tt)
 	if !d.prompt.Open || d.prompt.Title != "新建文件" || d.prompt.Label != "文件名" {
 		t.Fatalf("new file prompt = %+v", d.prompt)
 	}
 	d.prompt.Open = false
 	d.prompt.Action = nil
-	tt.Frame()
+	frameT(d, tt)
 
 	d.files = nil
 	d.fileAt = -1
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("这个目录是空的") {
 		t.Fatalf("empty state missing: %v", tt.Texts())
 	}
@@ -527,7 +527,7 @@ func TestRemoteEditorRendersWithSyntaxLanguage(t *testing.T) {
 		State: &editor.State{Buffer: buf, Label: "main.go"},
 	})
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("main.go") || !tt.HasText("保存") || !tt.HasText("Go") {
 		t.Fatalf("editor texts = %q", tt.Texts())
 	}
@@ -538,11 +538,11 @@ func TestLocalCommandMenuUsesGenericTargets(t *testing.T) {
 	ls := seedLocalSession(t, d)
 	ls.Term.shell = &recordingTermWriter{}
 	tt := ui.NewTester(d.rootView, 1200, 820)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "展开命令输入"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	rect, ok := tt.Find("命令输入框")
 	if !ok {
 		t.Fatal("command input not found")
@@ -607,7 +607,7 @@ func TestCommandBlocksPanelIsSeparateFromInput(t *testing.T) {
 	d.termFor(h.ID).shell = &recordingTermWriter{}
 	d.settings.CommandBlocks = []CommandBlock{{ID: "cmd_disk", Name: "磁盘", Command: "df -h"}}
 	tt := ui.NewTester(d.rootView, 1200, 820)
-	tt.Frame()
+	frameT(d, tt)
 	if _, ok := tt.Find("命令输入框"); ok {
 		t.Fatal("command input should start collapsed")
 	}
@@ -615,7 +615,7 @@ func TestCommandBlocksPanelIsSeparateFromInput(t *testing.T) {
 	if err := clickT(d, tt, "展开代码块"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("代码块") || !tt.HasText("磁盘") || !tt.HasText("df -h") {
 		t.Fatalf("code block panel missing: %q", tt.Texts())
 	}
@@ -638,7 +638,7 @@ func TestCommandBlocksPanelIsSeparateFromInput(t *testing.T) {
 	if err := clickT(d, tt, "展开命令输入"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if _, ok := tt.Find("命令输入框"); !ok {
 		t.Fatal("command input missing after opening input panel")
 	}
@@ -655,7 +655,7 @@ func TestSettingsOpensAsClosableTab(t *testing.T) {
 		t.Fatalf("settings not opened as a tab: screen=%s tab=%d active=%s", d.screen, d.tabIndex("settings"), d.activeTabID())
 	}
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("关闭标签") || !tt.HasText("复制、右键与命令发送") {
 		t.Fatalf("settings tab or content missing: %v", tt.Texts())
 	}
@@ -684,7 +684,7 @@ func TestTabDragReordersTabs(t *testing.T) {
 	d.currentLocal = lsA.ID
 
 	tt := ui.NewTester(d.rootView, 1200, 820)
-	tt.Frame()
+	frameT(d, tt)
 	a, okA := tt.Find("Alpha")
 	b, okB := tt.Find("Beta")
 	g, okG := tt.Find("Gamma")

@@ -26,18 +26,18 @@ func TestTerminalFocusRequestAfterConnect(t *testing.T) {
 	ts.shell = stubTermWriter{}
 
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	// Move focus away, as clicking the host list after connecting would.
 	if err := clickT(d, tt, "搜索主机"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if tt.Focused("主机终端 " + h.Name) {
 		t.Fatal("terminal still had focus before the request")
 	}
 
 	ts.wantFocus = true
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.Focused("主机终端 " + h.Name) {
 		t.Fatalf("terminal did not take focus after connect: %q", tt.Texts())
 	}
@@ -61,25 +61,25 @@ func TestTerminalFocusFollowsTabSwitch(t *testing.T) {
 	d.termFor(h2.ID).shell = stubTermWriter{}
 
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	// Clicking the sidebar search takes focus away from the terminal. The
 	// tab switch should hand it back without a second click on the canvas.
 	if err := clickT(d, tt, "搜索主机"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if tt.Focused("主机终端 " + h2.Name) {
 		t.Fatal("terminal kept focus after clicking search")
 	}
 
 	d.activateTab(workTab{ID: "host:" + h1.ID, Kind: "host", HostID: h1.ID})
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.Focused("主机终端 " + h1.Name) {
 		t.Fatalf("tab switch did not focus first terminal: %q", tt.Texts())
 	}
 
 	d.activateTab(workTab{ID: "host:" + h2.ID, Kind: "host", HostID: h2.ID})
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.Focused("主机终端 " + h2.Name) {
 		t.Fatalf("tab switch did not focus second terminal: %q", tt.Texts())
 	}
@@ -104,14 +104,14 @@ func TestTerminalFocusFollowsSplitTabSwitch(t *testing.T) {
 	d.openTermsView()
 
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "搜索主机"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 
 	d.activateTab(workTab{ID: "host:" + h1.ID, Kind: "host", HostID: h1.ID})
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.Focused("主机终端 " + h1.Name) {
 		t.Fatalf("split tab did not focus first terminal: %q", tt.Texts())
 	}
@@ -166,9 +166,9 @@ func TestTerminalFocusRequestIsNotLostAfterShellStarts(t *testing.T) {
 	ts := d.termFor(h.ID)
 	ts.wantFocus = true
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	ts.shell = stubTermWriter{}
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.Focused("主机终端 " + h.Name) {
 		t.Fatalf("pending focus was lost when the shell became ready: %q", tt.Texts())
 	}

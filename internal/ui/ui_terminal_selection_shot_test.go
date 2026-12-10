@@ -21,7 +21,7 @@ func TestUITerminalSelectionShot(t *testing.T) {
 	d.status[h.ID] = "connected"
 	d.settings.AutoCopySelection = false
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if ts.geom.cellW <= 0 || ts.geom.cellH <= 0 {
 		t.Fatal("terminal grid not laid out")
 	}

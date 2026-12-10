@@ -14,10 +14,10 @@ func TestUIHostMenuShot(t *testing.T) {
 	}
 	d.reloadHosts()
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if err := tt.RightClick("prod-web-1"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-host-menu-edit.png", tt)
 }

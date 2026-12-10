@@ -12,6 +12,6 @@ func TestUIHostFormBottomShot(t *testing.T) {
 	d.openNewHost()
 	d.hostForm.Username = "deploy"
 	tt := ui.NewTester(d.rootView, 1358, 1200)
-	tt.Frame()
+	frameT(d, tt)
 	writeShotTester(t, "/tmp/ui-host-form-bottom.png", tt)
 }

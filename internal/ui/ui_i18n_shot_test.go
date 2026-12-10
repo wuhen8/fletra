@@ -104,7 +104,7 @@ func TestUIEnglishShots(t *testing.T) {
 	ts.emu.Write([]byte("deploy@prod-web-1:~$ "))
 	d.status[d.hosts[0].ID] = "connected"
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-en-host.png", tt)
 	assertNoHan(t, "English screenshots", tt.Texts())
 }
@@ -132,7 +132,7 @@ func TestUIEnglishFTPHostShot(t *testing.T) {
 	}
 	d.fileAt = 2
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-en-ftp-host.png", tt)
 	assertNoHan(t, "English FTP screenshot", tt.Texts())
 }

@@ -29,16 +29,16 @@ func TestSFTPPanelCollapseStress(t *testing.T) {
 	d.screen, d.current = screenHost, h.ID
 	d.sidePanel = sidePanelFiles
 	tt := ui.NewTester(d.rootView, 948, 440)
-	tt.Frame()
+	frameT(d, tt)
 	for i := 0; i < 120; i++ {
 		if err := clickT(d, tt, "收起侧栏"); err != nil {
 			t.Fatalf("iteration %d: %v", i, err)
 		}
-		tt.Frame()
+		frameT(d, tt)
 		if d.sidePanel != "" {
 			t.Fatalf("iteration %d: panel %q", i, d.sidePanel)
 		}
 		d.sidePanel = sidePanelFiles
-		tt.Frame()
+		frameT(d, tt)
 	}
 }

@@ -24,7 +24,7 @@ func TestUITransferQueueShot(t *testing.T) {
 			d.transferQueueView(hostSummaryOr(d, h.ID), false)
 		})
 	}, 390, 560)
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-transfer-queue.png", tt)
 }
 
@@ -65,7 +65,7 @@ func TestUIPastePromptShot(t *testing.T) {
 		TrailingLine: false,
 	}
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-paste-prompt.png", tt)
 	if len(tt.Texts()) == 0 {
 		t.Fatal("no text rendered")

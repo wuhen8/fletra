@@ -53,35 +53,35 @@ func TestUICommandBlockInsertMenu(t *testing.T) {
 	}
 	d.openCommands()
 	tt := ui.NewTester(d.rootView, 1358, 760)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "插入操作"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-command-insert-menu.png", tt)
 	clickMenuLabel(t, tt, "回车")
-	tt.Frame()
+	frameT(d, tt)
 	if d.commandForm.Command != "{{@enter}}" {
 		t.Fatalf("after Enter = %q", d.commandForm.Command)
 	}
 	if err := clickT(d, tt, "插入操作"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	clickMenuLabel(t, tt, "等待 2s")
-	tt.Frame()
+	frameT(d, tt)
 	if d.commandForm.Command != "{{@enter}}\n{{@wait 2s}}" {
 		t.Fatalf("after Wait = %q", d.commandForm.Command)
 	}
 	if err := clickT(d, tt, "插入操作"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	clickMenuLabel(t, tt, "加密变量…")
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-command-secret-picker.png", tt)
 	clickMenuLabel(t, tt, "ROOT_PASSWORD")
-	tt.Frame()
+	frameT(d, tt)
 	if d.commandForm.Command != "{{@enter}}\n{{@wait 2s}}\n{{secret.ROOT_PASSWORD}}" {
 		t.Fatalf("after secret = %q", d.commandForm.Command)
 	}
@@ -106,17 +106,17 @@ func TestUIEnglishCommandBlocksModal(t *testing.T) {
 	}}
 	d.openCommandEdit("block-jump")
 	tt := ui.NewTester(d.rootView, 1358, 760)
-	tt.Frame()
+	frameT(d, tt)
 	assertNoHan(t, "English command block modal", tt.Texts())
 	writeTesterShot(t, "/tmp/ui-en-command-blocks.png", tt)
 	if err := clickT(d, tt, "Insert action"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	assertNoHan(t, "English command insert menu", tt.Texts())
 	writeTesterShot(t, "/tmp/ui-en-command-insert-menu.png", tt)
 	clickMenuLabel(t, tt, "Encrypted variable…")
-	tt.Frame()
+	frameT(d, tt)
 	assertNoHan(t, "English encrypted variable picker", tt.Texts())
 	writeTesterShot(t, "/tmp/ui-en-secret-picker.png", tt)
 }
@@ -135,15 +135,15 @@ func TestUISecretInsertAvoidsActionLine(t *testing.T) {
 	d.commandResetCaret = true
 	d.commandSelStart, d.commandSelEnd = 0, 0
 	tt := ui.NewTester(d.rootView, 1358, 760)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "插入操作"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	clickMenuLabel(t, tt, "加密变量…")
-	tt.Frame()
+	frameT(d, tt)
 	clickMenuLabel(t, tt, "ROOT_PASSWORD")
-	tt.Frame()
+	frameT(d, tt)
 	if d.commandForm.Command != "{{secret.ROOT_PASSWORD}}\n{{@enter}}" {
 		t.Fatalf("secret insertion = %q", d.commandForm.Command)
 	}
@@ -168,7 +168,7 @@ func TestUICommandBlockFormatError(t *testing.T) {
 		t.Fatal("invalid block reported no format error")
 	}
 	tt := ui.NewTester(d.rootView, 1358, 760)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("格式错误：") {
 		t.Fatalf("format error not shown: %v", tt.Texts())
 	}
@@ -189,19 +189,19 @@ func TestUIBlockSecretPickerManyVariables(t *testing.T) {
 	}
 	d.openCommands()
 	tt := ui.NewTester(d.rootView, 1200, 700)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "插入操作"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	clickMenuLabel(t, tt, "加密变量…")
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-command-secret-picker-many.png", tt)
 	if !tt.HasText("TOKEN_00") {
 		t.Fatalf("first variable missing: %v", tt.Texts())
 	}
 	d.blockSecretQuery = "TOKEN_29"
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("TOKEN_29") || tt.HasText("TOKEN_00") {
 		t.Fatalf("search did not filter: %v", tt.Texts())
 	}
@@ -220,29 +220,29 @@ func TestUICommandBlockPanelPlusAndContextMenu(t *testing.T) {
 	d.settings.CommandBlocks = []CommandBlock{{ID: "cmd_disk", Name: "查看磁盘", Command: "df -h"}}
 	d.bottomPanel = bottomPanelBlocks
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("添加代码块") {
 		t.Fatalf("plus button missing: %v", tt.Texts())
 	}
 	if err := clickT(d, tt, "添加代码块"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if !d.commandsModal || d.commandForm.ID != "" {
 		t.Fatalf("plus did not open blank editor: modal=%v form=%+v", d.commandsModal, d.commandForm)
 	}
 	d.commandsModal = false
-	tt.Frame()
+	frameT(d, tt)
 	if err := tt.RightClick("查看磁盘"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if !menuHas(tt.Menu(), "编辑代码块") || !menuHas(tt.Menu(), "删除代码块") {
 		t.Fatalf("row context menu missing: %v", tt.Menu())
 	}
 	writeTesterShot(t, "/tmp/ui-block-context-menu.png", tt)
 	clickMenuLabel(t, tt, "编辑代码块")
-	tt.Frame()
+	frameT(d, tt)
 	if !d.commandsModal || d.commandForm.ID != "cmd_disk" || d.commandForm.Command != "df -h" {
 		t.Fatalf("edit did not load block: modal=%v form=%+v", d.commandsModal, d.commandForm)
 	}
@@ -270,7 +270,7 @@ func TestUICommandBlockErrorKeepsModalHeight(t *testing.T) {
 	d.openCommands()
 	d.commandForm.Command = "df -h"
 	tt := ui.NewTester(d.rootView, 1358, 760)
-	tt.Frame()
+	frameT(d, tt)
 	before, ok := tt.Find("添加代码块")
 	if !ok {
 		t.Fatal("modal title not found")
@@ -279,7 +279,7 @@ func TestUICommandBlockErrorKeepsModalHeight(t *testing.T) {
 		t.Fatalf("valid status missing: %v", tt.Texts())
 	}
 	d.commandForm.Command = "{{@wait nope}}"
-	tt.Frame()
+	frameT(d, tt)
 	if tt.HasText("格式正常") || !tt.HasText("格式错误") {
 		t.Fatalf("error status missing: %v", tt.Texts())
 	}

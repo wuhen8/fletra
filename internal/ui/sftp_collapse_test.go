@@ -37,7 +37,7 @@ func TestSFTPPanelXCollapseStates(t *testing.T) {
 			tc.prep(d, h)
 			d.sidePanel = sidePanelFiles
 			tt := ui.NewTester(d.rootView, float32(tc.w), float32(tc.h))
-			tt.Frame()
+			frameT(d, tt)
 			// At the 608px window minimum the panel's X sits outside the
 			// viewport, which is not a reachable user state. Exercise the same
 			// close path directly there; use the real button everywhere else.
@@ -46,7 +46,7 @@ func TestSFTPPanelXCollapseStates(t *testing.T) {
 			} else if err := clickT(d, tt, "收起侧栏"); err != nil {
 				t.Fatal(err)
 			}
-			tt.Frame()
+			frameT(d, tt)
 			if d.sidePanel != "" {
 				t.Fatalf("panel=%q", d.sidePanel)
 			}

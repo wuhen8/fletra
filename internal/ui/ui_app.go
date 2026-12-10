@@ -1117,6 +1117,22 @@ func (d *desk) afterInput(ev ui.InputEvent) {
 		return
 	case ui.InputPointerUp:
 		d.pointerHeld = false
+		// Let the element that owns a drag see the release first: rebuilding
+		// here would take it away and leave the drag active forever.
+		if d.tabDrag.active || d.hostDrag.active {
+			d.scheduleView()
+			return
+		}
+		d.scheduleView()
+		// Rebuild after the event is dispatched, not during it: the element
+		// that took the press still has to see the release and make its
+		// click, and building the view again would take it away first.
+		if c := ui.Current(); c != nil {
+			c.Post(func() { d.bumpView() })
+		} else {
+			d.bumpView()
+		}
+		return
 	case inputPointerMove:
 		if d.pointerHeld {
 			if d.hostDrag.active || d.tabDrag.active {

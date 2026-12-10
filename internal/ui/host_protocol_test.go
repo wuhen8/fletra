@@ -227,7 +227,7 @@ func TestHostEditorSwitchesProtocolFields(t *testing.T) {
 	d.hostForm.Port = "21"
 	d.hostForm.Username = "deploy"
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("FTP 为明文协议，使用被动模式，仅提供文件管理。") || !tt.HasText("用户名") || !tt.HasText("端口") {
 		t.Fatalf("FTP fields missing from host editor: %v", tt.Texts())
 	}
@@ -244,7 +244,7 @@ func TestHostEditorSwitchesProtocolFields(t *testing.T) {
 	d.hostForm.SerialParity = SerialParityNone
 	d.hostForm.SerialFlow = SerialFlowNone
 	tt = ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("串口设备") || !tt.HasText("波特率") || !tt.HasText("流控") {
 		t.Fatalf("serial fields missing from host editor: %v", tt.Texts())
 	}
@@ -273,7 +273,7 @@ func TestFTPHostUsesFileWorkspace(t *testing.T) {
 	}
 	d.fileAt = -1
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("远程目录") || !tt.HasText("上传文件夹") {
 		t.Fatalf("FTP file workspace missing: %v", tt.Texts())
 	}

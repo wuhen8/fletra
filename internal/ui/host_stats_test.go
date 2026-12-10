@@ -57,28 +57,28 @@ func TestHostSideRailPanels(t *testing.T) {
 		Processes: 123, Users: 2, TCPConns: 45,
 	}}
 	tt := ui.NewTester(d.rootView, 1200, 820)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("SFTP 文件") || !tt.HasText("主机概况") {
 		t.Fatalf("host rail missing: %q", tt.Texts())
 	}
 	if err := clickT(d, tt, "SFTP 文件"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.sidePanel != sidePanelFiles || !tt.HasText("远程目录") {
 		t.Fatalf("SFTP panel missing: panel=%q texts=%q", d.sidePanel, tt.Texts())
 	}
 	if err := clickT(d, tt, "SFTP 文件"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.sidePanel != "" {
 		t.Fatalf("SFTP panel did not collapse: %q", d.sidePanel)
 	}
 	if err := clickT(d, tt, "主机概况"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.sidePanel != sidePanelStats {
 		t.Fatalf("stats panel missing: %q", d.sidePanel)
 	}
@@ -90,7 +90,7 @@ func TestHostSideRailPanels(t *testing.T) {
 	if err := clickT(d, tt, "收起侧栏"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if d.sidePanel != "" {
 		t.Fatalf("stats panel did not collapse: %q", d.sidePanel)
 	}

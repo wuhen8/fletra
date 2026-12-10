@@ -41,6 +41,7 @@ type tabDragState struct {
 	rect     ui.Rect
 	active   bool
 	outside  bool
+	closeArm bool
 }
 
 // tabSpring gives reordered chips a short, slightly soft glide instead of
@@ -1078,10 +1079,15 @@ func (d *desk) tabChipPointer(tab workTab, ev ui.PointerEvent, viewW, viewH floa
 			return
 		}
 		b := d.tabChipRect(tab.ID)
+		// The close button is a child of the chip and the chip itself takes
+		// pointer presses for dragging. Depending on where the press lands,
+		// the child may never see it, so the chip keeps a close zone of its
+		// own: a press there that does not turn into a drag closes the tab.
+		inClose := ev.X >= b.W-30 && ev.X <= b.W-4
 		d.tabDrag = tabDragState{
 			id: tab.ID, startX: b.X + ev.X, startY: b.Y + ev.Y,
 			grabX: ev.X, grabY: ev.Y, pointerX: b.X + ev.X, pointerY: b.Y + ev.Y,
-			rect: b,
+			rect: b, closeArm: inClose,
 		}
 	case ui.PointerMove:
 		if d.tabDrag.id != tab.ID {
@@ -1108,9 +1114,17 @@ func (d *desk) tabChipPointer(tab workTab, ev ui.PointerEvent, viewW, viewH floa
 		}
 		active := d.tabDrag.active
 		outside := d.tabDrag.outside
+		closeArm := d.tabDrag.closeArm
 		px, py := d.tabDrag.pointerX, d.tabDrag.pointerY
 		d.tabDrag = tabDragState{}
-		if !active || ev.Kind == ui.PointerCancel {
+		if !active {
+			if closeArm && ev.Kind == ui.PointerRelease {
+				d.requestCloseTabs([]workTab{tab})
+				d.scheduleView()
+			}
+			return
+		}
+		if ev.Kind == ui.PointerCancel {
 			return
 		}
 		if outside {

@@ -28,23 +28,23 @@ func TestUIGroupMenuShot(t *testing.T) {
 	saveHost(t, d.app, HostInput{Name: "prod-db-1", Address: "10.0.0.21", Port: 22, Username: "root", AuthMode: AuthPassword, Password: "x", PasswordChanged: true, Group: "db"})
 	d.reloadHosts()
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if err := tt.RightClick("web"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-group-menu-new.png", tt)
 	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickWith(d, tt, ui.Cmd, "web"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-group-selected-new.png", tt)
 	if err := tt.RightClick("web"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-group-menu-selected-new.png", tt)
 }
 
@@ -59,6 +59,6 @@ func TestUIDarkSelectionShot(t *testing.T) {
 	d.selection.Add(b.ID)
 	d.goOverview()
 	tt := ui.NewTesterWith(d.rootView, 1358, 855, ui.TesterOptions{Dark: true})
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-selection-dark.png", tt)
 }

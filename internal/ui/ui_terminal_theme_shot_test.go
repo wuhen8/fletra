@@ -23,6 +23,6 @@ func TestUITerminalThemeShot(t *testing.T) {
 	ts.emu.Write([]byte("\x1b[32mdeploy@theme-test\x1b[0m:\x1b[34m~\x1b[0m$ printf '中文宽字符对齐 abc 123'\r\n中文宽字符对齐 abc 123\r\ndeploy@theme-test:~$ "))
 	d.status[h.ID] = "connected"
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	writeShot(t, "/tmp/ui-terminal-light.png", d.view, 1200, 760)
 }

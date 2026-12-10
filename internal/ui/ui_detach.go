@@ -48,6 +48,11 @@ func (d *desk) detachTabAt(tabID string, x, y float32) bool {
 	if wasActive {
 		d.activateMainNeighbor(tabID)
 	}
+	// The press that started the drag may be released outside this window,
+	// so the main window can miss the pointer-up and keep every rebuild
+	// deferred. The drag is over here: force this rebuild through.
+	d.pointerHeld = false
+	d.bumpPending = false
 	d.invalidate()
 	return true
 }

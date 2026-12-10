@@ -171,14 +171,14 @@ func TestLocalSSHViewAndKeyboard(t *testing.T) {
 	w := &fakeTermWriter{}
 	ls.Term.shell = w
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	tt.MoveTo(ui.Point{X: 700, Y: 350})
 	if tt.Cursor() != s.CursorText {
 		t.Fatalf("terminal cursor = %v, want text cursor", tt.Cursor())
 	}
 	tt.Type("ssh -p 2200 deploy@db.example.com")
 	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	frameT(d, tt)
 	if ls.HostID == "" {
 		t.Fatalf("typing ssh did not create target; terminal got %q", w.String())
 	}
@@ -210,7 +210,7 @@ func TestUILocalSSHFilesShot(t *testing.T) {
 	}
 	d.sidePanel = sidePanelFiles
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-local-ssh-files.png", tt)
 }
 
@@ -222,7 +222,7 @@ func TestUILocalSSHAuthPromptShot(t *testing.T) {
 	ls.Term.emu.WriteString("$ ssh root@10.0.0.5\r\nroot@10.0.0.5's password: \r\n")
 	d.applyLocalSSHCommand(ls, "ssh root@10.0.0.5")
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-local-temp-target.png", tt)
 }
 
@@ -234,7 +234,7 @@ func TestUIEnglishLocalSSH(t *testing.T) {
 	ls.Term.emu.WriteString("$ ssh root@10.0.0.5\r\nroot@10.0.0.5's password: \r\n")
 	d.applyLocalSSHCommand(ls, "ssh root@10.0.0.5")
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-en-local-ssh.png", tt)
 	assertNoHan(t, "English local SSH", tt.Texts())
 }

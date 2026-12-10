@@ -69,6 +69,7 @@ func modalCard(o modalOptions, body func(), footer func()) {
 					// TODO(mygo 1.0): this handler changes *o.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					iconButton(iconX, L("关闭")).OnClick(func() {
 						*o.Open = false
+						open.Set(false)
 					})
 				})
 				ui.Column().Style(s.Width(s.Fill), s.Padding(22, 22, 18, 22), s.Gap(12)).Children(body)
@@ -185,6 +186,7 @@ func alertCard(o alertOptions) bool {
 					// TODO(mygo 1.0): this handler changes *o.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					cancel.OnClick(func() {
 						*o.Open = false
+						open.Set(false)
 						if o.OnCancel != nil {
 							o.OnCancel()
 						}
@@ -201,6 +203,7 @@ func alertCard(o alertOptions) bool {
 					confirm.OnClick(func() {
 						confirmed = true
 						*o.Open = false
+						open.Set(false)
 						if o.OnConfirm != nil {
 							o.OnConfirm()
 						}

@@ -77,7 +77,7 @@ func TestUITaskShot(t *testing.T) {
 	writeShot(t, "/tmp/ui-task-running.png", d.view, 1358, 855)
 
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if tt.HasText("packed release-v1.4.2") {
 		t.Fatal("host output should stay collapsed before the log is opened")
 	}
@@ -85,7 +85,7 @@ func TestUITaskShot(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("packed release-v1.4.2") {
 		t.Fatal("clicking the log should reveal host output")
 	}
@@ -97,7 +97,7 @@ func TestUITaskShot(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
-	tt.Frame()
+	frameT(d, tt)
 	if tt.HasText("packed release-v1.4.2") {
 		t.Fatal("clicking the open log should collapse it again")
 	}
@@ -118,7 +118,7 @@ func TestUITaskShot(t *testing.T) {
 	d.taskHosts[hosts[2].ID].Status = "done"
 	d.taskHosts[hosts[2].ID].ExitCode = 0
 	d.taskHosts[hosts[2].ID].Phase = L("完成")
-	tt.Frame()
+	frameT(d, tt)
 	if got := taskHostDisplayPhase(d.taskHosts[hosts[0].ID]); got != L("失败") {
 		t.Fatalf("failed host phase = %q", got)
 	}

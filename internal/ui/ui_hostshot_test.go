@@ -36,15 +36,15 @@ func TestUIHostDockTooltipShot(t *testing.T) {
 	ts.emu.Write([]byte("deploy@prod-web-1:~$ "))
 	d.status[h.ID] = "connected"
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	r, ok := tt.Find("展开命令输入")
 	if !ok {
 		t.Fatal("command dock button not found")
 	}
 	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
-	tt.Frame()
+	frameT(d, tt)
 	tt.Advance(700 * time.Millisecond)
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-host-dock-tooltip.png", tt)
 }
 
@@ -114,9 +114,9 @@ func TestUIHostTerminalMenuShot(t *testing.T) {
 	ts.emu.Write([]byte("deploy@prod-web-1:~$ "))
 	d.status[h.ID] = "connected"
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	tt.RightClickAt(ui.Point{X: 700, Y: 300})
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-host-terminal-menu.png", tt)
 }
 
@@ -131,11 +131,11 @@ func TestUITabCloseConfirmShot(t *testing.T) {
 	ts.emu.Write([]byte("deploy@prod-web-1:~$ "))
 	d.status[h.ID] = "connected"
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "关闭标签"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-tab-close-confirm.png", tt)
 }
 
@@ -150,11 +150,11 @@ func TestUITabCloseConfirmDarkShot(t *testing.T) {
 	ts.emu.Write([]byte("deploy@prod-web-1:~$ "))
 	d.status[h.ID] = "connected"
 	tt := ui.NewTesterWith(d.rootView, 1358, 855, ui.TesterOptions{Dark: true})
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "关闭标签"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-tab-close-confirm-dark.png", tt)
 }
 
@@ -177,9 +177,9 @@ func TestUITabContextMenuShot(t *testing.T) {
 		}
 	}
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	tt.RightClickAt(ui.Point{X: 500, Y: 12})
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-tab-context-menu.png", tt)
 }
 

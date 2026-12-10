@@ -94,7 +94,7 @@ func TestNativeLocalTerminalView(t *testing.T) {
 	ls.Term.shell = &fakeTermWriter{}
 
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	if !tt.HasText("终端区域") || !tt.HasText("本地终端") {
 		t.Fatalf("local terminal view missing: %q", tt.Texts())
 	}
@@ -111,9 +111,9 @@ func TestNativeLocalTerminalView(t *testing.T) {
 		t.Fatal("no local terminal frame")
 	}
 	tt.Press(ui.Point{X: 600, Y: 300}, 0)
-	tt.Frame()
+	frameT(d, tt)
 	tt.Release(ui.Point{X: 600, Y: 300})
-	tt.Frame()
+	frameT(d, tt)
 	d.closeLocalTerminal()
 }
 
@@ -124,7 +124,7 @@ func TestTerminalTakesText(t *testing.T) {
 	ls.Term.shell = w
 
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	active, _ := tt.TextInputActive()
 	if !active {
 		t.Fatal("terminal did not enable text input")
@@ -320,7 +320,7 @@ func TestTerminalSendsArrowKeys(t *testing.T) {
 	w := &fakeTermWriter{}
 	ls.Term.shell = w
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	tt.Key(0, ui.KeyDown)
 	if got := w.String(); got != "\x1b[B" && got != "\x1bOB" {
 		t.Fatalf("down arrow sent %q", got)

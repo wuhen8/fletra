@@ -25,7 +25,7 @@ func TestTerminalReflowOnWidthChange(t *testing.T) {
 	d.status[h.ID] = "connected"
 
 	tt := ui.NewTester(d.rootView, 720, 560)
-	tt.Frame()
+	frameT(d, tt)
 	narrow := ts.geom.cols
 	if narrow >= len(long) {
 		t.Fatalf("terminal too wide for the test: %d cols", narrow)
@@ -35,7 +35,7 @@ func TestTerminalReflowOnWidthChange(t *testing.T) {
 	}
 
 	tt.Resize(1180, 700)
-	tt.Frame()
+	frameT(d, tt)
 	if ts.geom.cols <= narrow {
 		t.Fatalf("terminal did not widen: %d -> %d", narrow, ts.geom.cols)
 	}

@@ -14,11 +14,11 @@ func TestUIGroupShot(t *testing.T) {
 	}
 	d.reloadHosts()
 	tt := ui.NewTester(d.rootView, 1358, 855)
-	tt.Frame()
+	frameT(d, tt)
 	if err := tt.RightClick("web"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-groups-new.png", tt)
 }
 
@@ -29,7 +29,7 @@ func TestUIGroupPromptShot(t *testing.T) {
 	d.reloadHosts()
 	d.promptNewGroup(nil)
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-group-prompt.png", tt)
 }
 
@@ -41,10 +41,10 @@ func TestUIGroupDarkShot(t *testing.T) {
 	}
 	d.reloadHosts()
 	tt := ui.NewTesterWith(d.rootView, 1358, 855, ui.TesterOptions{Dark: true})
-	tt.Frame()
+	frameT(d, tt)
 	if err := tt.RightClick("web"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-groups-dark.png", tt)
 }

@@ -109,10 +109,10 @@ func TestCtrlRReconnectsDisconnectedHost(t *testing.T) {
 	d.status[h.ID] = "error"
 
 	tt := ui.NewTester(d.rootView, 1200, 760)
-	tt.Frame()
+	frameT(d, tt)
 	before := ts.attempt.Load()
 	tt.Key(ui.Cmd, ui.KeyR)
-	tt.Frame()
+	frameT(d, tt)
 	srv.waitAccepted(t)
 	if ts.attempt.Load() <= before {
 		t.Fatal("Ctrl+R did not start a new connection attempt")

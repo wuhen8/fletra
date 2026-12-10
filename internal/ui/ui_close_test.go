@@ -192,13 +192,13 @@ func TestQuitModalUsesSharedDialog(t *testing.T) {
 		Detail:  "1 个连接正在使用\n\n未保存的工作可能会丢失。",
 	}
 	tt := ui.NewTester(d.rootView, 1200, 800)
-	tt.Frame()
+	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-modal-quit.png", tt)
 	if err := clickT(d, tt, "取消"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	tt.Frame()
+	frameT(d, tt)
+	frameT(d, tt)
 	if d.quitModal.Open || d.closePrompting.Load() {
 		t.Fatalf("cancel left quit prompt open: open=%v prompting=%v", d.quitModal.Open, d.closePrompting.Load())
 	}
@@ -212,11 +212,11 @@ func TestQuitModalUsesSharedDialog(t *testing.T) {
 		Detail:  "1 个连接正在使用\n\n未保存的工作可能会丢失。",
 		Then:    func() { ran++ },
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if err := clickT(d, tt, "退出"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
+	frameT(d, tt)
 	if ran != 1 || d.quitModal.Open || d.closePrompting.Load() {
 		t.Fatalf("quit ran=%d open=%v prompting=%v", ran, d.quitModal.Open, d.closePrompting.Load())
 	}
