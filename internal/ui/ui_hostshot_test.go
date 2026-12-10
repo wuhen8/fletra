@@ -132,7 +132,7 @@ func TestUITabCloseConfirmShot(t *testing.T) {
 	d.status[h.ID] = "connected"
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
-	if err := tt.Click("关闭标签"); err != nil {
+	if err := clickT(d, tt, "关闭标签"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -151,7 +151,7 @@ func TestUITabCloseConfirmDarkShot(t *testing.T) {
 	d.status[h.ID] = "connected"
 	tt := ui.NewTesterWith(d.rootView, 1358, 855, ui.TesterOptions{Dark: true})
 	tt.Frame()
-	if err := tt.Click("关闭标签"); err != nil {
+	if err := clickT(d, tt, "关闭标签"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

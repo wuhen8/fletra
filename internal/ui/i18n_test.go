@@ -119,7 +119,7 @@ func TestEnglishUIHasNoChineseText(t *testing.T) {
 	if tt.HasText("Overview") || !tt.HasText("Packages define content; tasks choose hosts") || !tt.HasText("No hosts yet") {
 		t.Fatalf("English overview missing its content or still has a header: %q", tt.Texts())
 	}
-	if err := tt.Click("New host"); err != nil {
+	if err := clickT(d, tt, "New host"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

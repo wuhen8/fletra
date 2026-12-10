@@ -31,7 +31,7 @@ func TestSidePanelDocksAndKeepsTerminalLeftEdge(t *testing.T) {
 	tt.Frame()
 	before := ts.geom
 
-	if err := tt.Click("SFTP 文件"); err != nil {
+	if err := clickT(d, tt, "SFTP 文件"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -71,7 +71,7 @@ func TestSidePanelDocksAndKeepsTerminalLeftEdge(t *testing.T) {
 		t.Fatalf("terminal left origin moved while resizing dock: (%.1f,%.1f) -> (%.1f,%.1f)", before.offX, before.offY, ts.geom.offX, ts.geom.offY)
 	}
 
-	if err := tt.Click("收起侧栏"); err != nil {
+	if err := clickT(d, tt, "收起侧栏"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

@@ -153,7 +153,7 @@ func (d *desk) statsPanel(h HostSummary) {
 	if st.FetchedAt.IsZero() || time.Since(st.FetchedAt) >= hostStatsRefresh {
 		d.loadHostStats(h, false)
 	}
-	ui.ScrollView().Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
+	d.scrollPane("host_stats.go:1").Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
 		ui.Column().Style(s.Gap(9)).Children(func() {
 			d.hostConnectionCard(h)
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic

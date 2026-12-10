@@ -22,7 +22,7 @@ func TestBottomDockResizeAppliesToCommandAndBlockPanels(t *testing.T) {
 	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 
-	if err := tt.Click("展开命令输入"); err != nil {
+	if err := clickT(d, tt, "展开命令输入"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -50,7 +50,7 @@ func TestBottomDockResizeAppliesToCommandAndBlockPanels(t *testing.T) {
 		t.Fatalf("command panel did not follow dock: before=%.1f after=%.1f", panel.H, resized.H)
 	}
 
-	if err := tt.Click("展开代码块"); err != nil {
+	if err := clickT(d, tt, "展开代码块"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

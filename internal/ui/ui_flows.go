@@ -86,7 +86,7 @@ func (d *desk) flowSidebar() {
 			d.flowList.Key = func(i int) any { return saved[i].ID }
 			d.flowList.Label = func(i int) string { return saved[i].Name }
 			// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-			listView(&d.flowList, len(saved), func(i int) {
+			listView(d, "flows", &d.flowList, len(saved), func(i int) {
 				d.flowSidebarRow(saved[i])
 			}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
 		}
@@ -148,7 +148,7 @@ func (d *desk) flowSidebarRow(o OrchestrationConfig) {
 
 func (d *desk) flowView() {
 	ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip), s.Padding(16, 20, 18, 20), s.Gap(12)).Children(func() {
-		ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
+		d.scrollPane("ui_flows.go:1").Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 			ui.Column().Style(s.Gap(12)).Children(func() {
 				d.flowSettingsCard()
 				d.flowScriptCard()
@@ -156,7 +156,7 @@ func (d *desk) flowView() {
 			})
 		})
 		ui.Column().Style(s.Width(352), s.Height(s.Fill)).Children(func() {
-			ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
+			d.scrollPane("ui_flows.go:2").Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 				ui.Column().Style(s.Gap(12)).Children(func() {
 					d.flowResourceCard()
 					d.flowUsedByCard()
@@ -271,7 +271,7 @@ func (d *desk) flowIOCard() {
 		if len(d.flowDraft.InputFiles) == 0 {
 			ui.Text(L("尚未选择输入文件，脚本仍可直接运行。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		} else {
-			ui.ScrollView().Style(s.MaxHeight(104)).Children(func() {
+			d.scrollPane("ui_flows.go:3").Style(s.MaxHeight(104)).Children(func() {
 				ui.Column().Style(s.Gap(4)).Children(func() {
 					for i, p := range d.flowDraft.InputFiles {
 						idx := i

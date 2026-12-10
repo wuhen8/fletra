@@ -37,7 +37,7 @@ func (d *desk) agentStatsPanel(h HostSummary) {
 	broker := d.app.Agents.BrokerState()
 	status := d.status[h.ID]
 
-	ui.ScrollView().Style(s.Grow(1)).Children(func() {
+	d.scrollPane("ui_agent.go:1").Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.Gap(10)).Children(func() {
 			ui.Column().Style(s.Padding(12), s.Gap(8), s.Radius(12), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
 				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {

@@ -120,8 +120,8 @@ func listRowHandlers(el ui.Element, st *listState, i int) ui.Element {
 
 // listView builds a scrolling list of n rows, each made by row. It replaces
 // ui.List bound to a *ListState before MyGo 1.0.
-func listView(st *listState, n int, row func(i int)) ui.Element {
-	sv := ui.ScrollView().Style(s.Grow(1)).Children(func() {
+func listView(d *desk, key string, st *listState, n int, row func(i int)) ui.Element {
+	sv := ui.ScrollView().TrackScroll(d.scrollState(key)).Style(s.Grow(1)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
 			for i := 0; i < n; i++ {
 				i := i
@@ -136,7 +136,7 @@ func listView(st *listState, n int, row func(i int)) ui.Element {
 // tableView builds a table of n rows over cols: a header line and one row of
 // cells per item, made by cell(row, col). It replaces ui.Table bound to a
 // *ListState before MyGo 1.0.
-func tableView(st *listState, cols []ui.TableColumn, n int, cell func(row, col int)) ui.Element {
+func tableView(d *desk, key string, st *listState, cols []ui.TableColumn, n int, cell func(row, col int)) ui.Element {
 	rowH := st.height()
 	cellStyle := func(col int) []s.Attr {
 		c := cols[col]
@@ -163,7 +163,7 @@ func tableView(st *listState, cols []ui.TableColumn, n int, cell func(row, col i
 				}
 			})
 		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border))
-		ui.ScrollView().Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
+		ui.ScrollView().TrackScroll(d.scrollState(key)).Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
 				for r := 0; r < n; r++ {
 					r := r

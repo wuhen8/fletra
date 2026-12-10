@@ -36,7 +36,7 @@ func TestUIGroupMenuShot(t *testing.T) {
 	writeTesterShot(t, "/tmp/ui-group-menu-new.png", tt)
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if err := clickWith(tt, ui.Cmd, "web"); err != nil {
+	if err := clickWith(d, tt, ui.Cmd, "web"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

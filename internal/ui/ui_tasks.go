@@ -69,7 +69,7 @@ func (d *desk) taskSidebar() {
 			d.taskList.Key = func(i int) any { return saved[i].ID }
 			d.taskList.Label = func(i int) string { return saved[i].Name }
 			// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-			listView(&d.taskList, len(saved), func(i int) {
+			listView(d, "tasks", &d.taskList, len(saved), func(i int) {
 				d.taskSidebarRow(saved[i])
 			}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
 		}
@@ -185,14 +185,14 @@ func (d *desk) taskView() {
 		return
 	}
 	ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip), s.Padding(16, 20, 18, 20), s.Gap(12)).Children(func() {
-		ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
+		d.scrollPane("ui_tasks.go:1").Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 			ui.Column().Style(s.Gap(12)).Children(func() {
 				d.taskSettingsCard()
 				d.taskFlowCard()
 			})
 		})
 		ui.Column().Style(s.Width(352), s.Height(s.Fill)).Children(func() {
-			ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
+			d.scrollPane("ui_tasks.go:2").Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 				ui.Column().Style(s.Gap(12)).Children(func() {
 					d.taskTargetsCard()
 					d.taskResultCard()
@@ -413,7 +413,7 @@ func (d *desk) taskTargetsCard() {
 		if len(d.hosts) == 0 {
 			ui.Text(L("还没有主机，请先在「主机」中添加。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		} else {
-			ui.ScrollView().Style(s.MaxHeight(230)).Children(func() {
+			d.scrollPane("ui_tasks.go:3").Style(s.MaxHeight(230)).Children(func() {
 				ui.Column().Style(s.Gap(2)).Children(func() {
 					for _, h := range d.hosts {
 						h := h
@@ -690,13 +690,13 @@ func (d *desk) taskRunHostRow(h HostSummary, bs *taskHostState) {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if hasLog && bs.LogOpen {
 			if bs.Output != "" {
-				ui.ScrollView().Style(s.Height(88), s.Padding(6), s.Radius(6), s.Background(s.Palette.Background)).Children(func() {
+				d.scrollPane("ui_tasks.go:4").Style(s.Height(88), s.Padding(6), s.Radius(6), s.Background(s.Palette.Background)).Children(func() {
 					ui.Text(bs.Output).Style(s.Font("monospace"), s.FontSize(9), s.LineHeight(1.45)).Selectable()
 				})
 			}
 			if bs.StdErr != "" {
 				// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.05)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.ScrollView().Style(s.Height(48), s.Padding(6), s.Radius(6), s.Background(s.Palette.Danger.Alpha(0.05))).Children(func() {
+				d.scrollPane("ui_tasks.go:5").Style(s.Height(48), s.Padding(6), s.Radius(6), s.Background(s.Palette.Danger.Alpha(0.05))).Children(func() {
 					ui.Text(bs.StdErr).Style(s.Font("monospace"), s.FontSize(9), s.TextColor(s.Palette.Danger), s.LineHeight(1.4)).Selectable()
 				})
 			}

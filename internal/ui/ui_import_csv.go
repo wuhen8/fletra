@@ -171,7 +171,7 @@ func (d *desk) csvImportView() {
 
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(d.csvData.Hosts) > 0 {
-			ui.ScrollView().Style(s.Height(400)).Children(func() {
+			d.scrollPane("ui_import_csv.go:1").Style(s.Height(400)).Children(func() {
 				ui.Column().Style(s.Gap(6)).Children(func() {
 					shown := len(d.csvData.Hosts)
 					if shown > 400 {

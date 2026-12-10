@@ -451,6 +451,7 @@ func (d *desk) requestCloseTabs(tabs []workTab) {
 		},
 		Action: func() { d.closeTabsNow(live) },
 	}
+	d.scheduleView()
 }
 
 func (d *desk) existingTabs(in []workTab) []workTab {
@@ -691,16 +692,13 @@ func (d *desk) tabBar() {
 		Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(tabs) > 0 {
-			ui.ScrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Grow(1)).Children(func() {
+			d.scrollPane("ui_tabs.go:1").Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Grow(1)).Children(func() {
 				ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
 					mergeAt := d.detachedMergeInsertIndex(tabs)
-					for i, tab := range tabs {
-						if i == mergeAt {
-							d.tabMergePreview(d.detachedMergeTab)
-						}
-						d.tabChip(tab)
-					}
-					if mergeAt == len(tabs) {
+					ui.For(tabs, func(t workTab) string { return t.ID }, func(t workTab) {
+						d.tabChip(t)
+					})
+					if mergeAt >= 0 {
 						d.tabMergePreview(d.detachedMergeTab)
 					}
 				})

@@ -535,7 +535,7 @@ func (d *desk) hostModalView() {
 			scrollH = 560
 		}
 		// TODO(mygo 1.0): .Height(scrollH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.ScrollView().Style(s.Height(scrollH)).Children(func() {
+		d.scrollPane("ui_host.go:1").Style(s.Height(scrollH)).Children(func() {
 			ui.Column().Style(s.Gap(12)).Children(func() {
 				ui.Row().Style(s.Gap(10)).Children(func() {
 					ui.Field(L("名称"), func() {

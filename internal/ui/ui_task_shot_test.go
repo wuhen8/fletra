@@ -81,7 +81,7 @@ func TestUITaskShot(t *testing.T) {
 	if tt.HasText("packed release-v1.4.2") {
 		t.Fatal("host output should stay collapsed before the log is opened")
 	}
-	if err := tt.Click("完成"); err != nil {
+	if err := clickT(d, tt, "完成"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)
@@ -93,7 +93,7 @@ func TestUITaskShot(t *testing.T) {
 		t.Fatal("clicking the host did not expand its log")
 	}
 	writeShotTester(t, "/tmp/ui-task-log-open.png", tt)
-	if err := tt.Click("完成"); err != nil {
+	if err := clickT(d, tt, "完成"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(250 * time.Millisecond)

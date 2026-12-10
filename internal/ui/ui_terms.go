@@ -459,7 +459,7 @@ func (d *desk) commandBlocksPanel(activeID string) {
 
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(blocks) > 0 {
-			ui.ScrollView().Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
+			d.scrollPane("ui_terms.go:1").Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
 				ui.Column().Style(s.Gap(4)).Children(func() {
 					for i := range blocks {
 						b := blocks[i]

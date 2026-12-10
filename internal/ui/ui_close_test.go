@@ -194,7 +194,7 @@ func TestQuitModalUsesSharedDialog(t *testing.T) {
 	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	writeTesterShot(t, "/tmp/ui-modal-quit.png", tt)
-	if err := tt.Click("取消"); err != nil {
+	if err := clickT(d, tt, "取消"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -213,7 +213,7 @@ func TestQuitModalUsesSharedDialog(t *testing.T) {
 		Then:    func() { ran++ },
 	}
 	tt.Frame()
-	if err := tt.Click("退出"); err != nil {
+	if err := clickT(d, tt, "退出"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

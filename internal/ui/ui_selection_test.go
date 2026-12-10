@@ -50,7 +50,7 @@ func TestSidebarModifierSelection(t *testing.T) {
 		t.Fatalf("checkbox should stay hidden before multi-select: %q", tt.Texts())
 	}
 
-	if err := clickWith(tt, ui.Cmd, "prod-a"); err != nil {
+	if err := clickWith(d, tt, ui.Cmd, "prod-a"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -60,21 +60,21 @@ func TestSidebarModifierSelection(t *testing.T) {
 	if _, ok := tt.Find("选择 prod-a"); !ok {
 		t.Fatalf("checkbox not shown after starting selection: %q", tt.Texts())
 	}
-	if err := clickWith(tt, ui.Cmd, "prod-b"); err != nil {
+	if err := clickWith(d, tt, ui.Cmd, "prod-b"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if !d.selection.Has(b.ID) || d.selection.Len() != 2 {
 		t.Fatalf("cmd-click add: selected=%v", d.selectedIDs())
 	}
-	if err := tt.Click("选择 prod-a"); err != nil {
+	if err := clickT(d, tt, "选择 prod-a"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if d.selection.Has(a.ID) || d.selection.Len() != 1 {
 		t.Fatalf("checkbox toggle off: selected=%v", d.selectedIDs())
 	}
-	if err := clickWith(tt, ui.Cmd, "prod-a"); err != nil {
+	if err := clickWith(d, tt, ui.Cmd, "prod-a"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -84,7 +84,7 @@ func TestSidebarModifierSelection(t *testing.T) {
 
 	// A plain row click only selects and must not open a session.
 	tt.Advance(time.Second)
-	if err := tt.Click("prod-b"); err != nil {
+	if err := clickT(d, tt, "prod-b"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -146,7 +146,7 @@ func TestGroupCheckboxSelection(t *testing.T) {
 		t.Fatalf("group checkbox should stay hidden before multi-select: %q", tt.Texts())
 	}
 
-	if err := clickWith(tt, ui.Cmd, "生产"); err != nil {
+	if err := clickWith(d, tt, ui.Cmd, "生产"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -160,7 +160,7 @@ func TestGroupCheckboxSelection(t *testing.T) {
 		t.Fatalf("group checkbox not shown after starting selection: %q", tt.Texts())
 	}
 
-	if err := tt.Click("选择 prod-a"); err != nil {
+	if err := clickT(d, tt, "选择 prod-a"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -172,14 +172,14 @@ func TestGroupCheckboxSelection(t *testing.T) {
 	}
 
 	// Mixed group: clicking the group box selects the rest of the group.
-	if err := tt.Click("选择本组 生产"); err != nil {
+	if err := clickT(d, tt, "选择本组 生产"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if d.selection.Len() != 2 || !d.selection.Has(a.ID) {
 		t.Fatalf("mixed group select all: %v", d.selectedIDs())
 	}
-	if err := tt.Click("选择本组 生产"); err != nil {
+	if err := clickT(d, tt, "选择本组 生产"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -311,18 +311,18 @@ func TestBatchEntryFromSelection(t *testing.T) {
 	d.reloadHosts()
 	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
-	if err := clickWith(tt, ui.Cmd, "prod-a"); err != nil {
+	if err := clickWith(d, tt, ui.Cmd, "prod-a"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := clickWith(tt, ui.Cmd, "prod-b"); err != nil {
+	if err := clickWith(d, tt, ui.Cmd, "prod-b"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if d.selection.Len() != 2 {
 		t.Fatalf("selected ids: %v", d.selectedIDs())
 	}
-	if err := tt.Click("批量操作"); err != nil {
+	if err := clickT(d, tt, "批量操作"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

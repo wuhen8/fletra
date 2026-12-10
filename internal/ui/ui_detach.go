@@ -102,20 +102,6 @@ func (d *desk) createDetachedTabWindow(tab workTab, x, y float32) *detachedTabWi
 	win.Show()
 	win.Focus()
 	d.animateDetachedWindowIn(dw)
-	// The user can move the window over the strip during the intro, before
-	// ReadyAt: re-check once the intro is over instead of waiting for a move
-	// that may never come.
-	time.AfterFunc(time.Until(dw.ReadyAt)+20*time.Millisecond, func() {
-		mygo.RunOnMain(func() {
-			if d.shuttingDown || dw.Closing || d.detachedTabs[tab.ID] != dw {
-				return
-			}
-			d.updateDetachedMergePreview(dw)
-			if d.detachedOverMainTabs(dw) {
-				d.scheduleDetachedMerge(dw)
-			}
-		})
-	})
 	return dw
 }
 

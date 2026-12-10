@@ -257,6 +257,7 @@ type desk struct {
 	rootEl            ui.Element
 	pointerHeld       bool
 	dirty             bool
+	scrollStates      map[string]*ui.ScrollState
 	tipHold           bool
 	bumpPending       bool
 	lastPressID       string
@@ -1132,9 +1133,6 @@ func (d *desk) afterInput(ev ui.InputEvent) {
 // scheduleView builds the view again after the event being handled.
 func (d *desk) scheduleView() {
 	d.dirty = true
-	if c := ui.Current(); c != nil {
-		c.Post(func() { d.bumpView() })
-	}
 }
 
 // doublePressed reports whether the press on id is the second of a double
@@ -1192,7 +1190,12 @@ func (d *desk) viewContent() {
 		if d.tipHold {
 			return true
 		}
-		d.bumpView()
+		if d.dirty {
+			d.dirty = false
+			d.bumpView()
+		} else {
+			d.rootEl.Repaint()
+		}
 		return true
 	})
 	d.hostModalView()
@@ -1364,7 +1367,7 @@ func (d *desk) hostSidebar() {
 			return rows[i].label
 		}
 		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-		list := listView(&d.sidebarList, len(rows), func(i int) {
+		list := listView(d, "sidebar", &d.sidebarList, len(rows), func(i int) {
 			d.sideRowView(rows[i])
 		}).Style(s.Grow(1), s.Padding(0, 5, 0, 0))
 		// Right-clicking the empty part of the list is a top-level action:
@@ -2170,7 +2173,7 @@ func (d *desk) openHost(id string) {
 }
 
 func (d *desk) overviewView() {
-	ui.ScrollView().Style(s.Grow(1), s.Padding(22), s.Gap(16)).Children(func() {
+	d.scrollPane("ui_app.go:1").Style(s.Grow(1), s.Padding(22), s.Gap(16)).Children(func() {
 		// Hero
 		// TODO(mygo 1.0): .LinearGradient(ui.LinearGradient{Angle: 125, From: s.Palette.Accent.Alpha(0.14), To: s.Palette.Surface}) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, ui.GradientFill(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Border(s.Palette.Accent.Alpha(0.22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -2339,7 +2342,7 @@ func (d *desk) overviewHostsTable() {
 		}
 	}
 	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-	table := tableView(&d.hostTable, cols, len(hosts), func(row, col int) {
+	table := tableView(d, "hosts", &d.hostTable, cols, len(hosts), func(row, col int) {
 		h := hosts[row]
 		st := d.status[h.ID]
 		chosen := d.hostTable.CellSelected(row, col)

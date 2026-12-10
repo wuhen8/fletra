@@ -57,7 +57,7 @@ func TestGroupRowClickCollapsesGroup(t *testing.T) {
 	}
 	d.reloadHosts()
 	tt := ui.NewTester(d.rootView, 1200, 820)
-	if err := tt.Click("生产"); err != nil {
+	if err := clickT(d, tt, "生产"); err != nil {
 		t.Fatal(err)
 	}
 	if d.groupExpanded("生产") {
@@ -240,7 +240,7 @@ func TestTileButtonUsesTiledViewMode(t *testing.T) {
 
 	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
-	if err := tt.Click("分屏"); err != nil {
+	if err := clickT(d, tt, "分屏"); err != nil {
 		t.Fatalf("tile button missing: %v", err)
 	}
 	if d.termViewMode != "tiles" || d.app.Store.Settings().TerminalView != "tiles" || d.screen != screenTerms {
@@ -261,7 +261,7 @@ func TestTileButtonUsesTiledViewMode(t *testing.T) {
 	if w1.text() != "ls\r" || w2.text() != "ls\r" {
 		t.Fatalf("tile button input did not sync: a=%q b=%q", w1.text(), w2.text())
 	}
-	if err := tt.Click("退出分屏"); err != nil {
+	if err := clickT(d, tt, "退出分屏"); err != nil {
 		t.Fatal(err)
 	}
 	if d.termViewMode != "tabs" || d.app.Store.Settings().TerminalView != "tabs" || d.screen != screenHost {
@@ -388,7 +388,7 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	if !d.settings.SyncTerminalInput || !d.app.Store.Settings().SyncTerminalInput {
 		t.Fatal("sync input not enabled from menu")
 	}
-	if err := tt.Click("展开命令输入"); err != nil {
+	if err := clickT(d, tt, "展开命令输入"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -539,7 +539,7 @@ func TestLocalCommandMenuUsesGenericTargets(t *testing.T) {
 	ls.Term.shell = &recordingTermWriter{}
 	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
-	if err := tt.Click("展开命令输入"); err != nil {
+	if err := clickT(d, tt, "展开命令输入"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -612,7 +612,7 @@ func TestCommandBlocksPanelIsSeparateFromInput(t *testing.T) {
 		t.Fatal("command input should start collapsed")
 	}
 
-	if err := tt.Click("展开代码块"); err != nil {
+	if err := clickT(d, tt, "展开代码块"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -622,20 +622,20 @@ func TestCommandBlocksPanelIsSeparateFromInput(t *testing.T) {
 	if _, ok := tt.Find("命令输入框"); ok {
 		t.Fatal("command input opened together with code blocks")
 	}
-	if err := tt.Click("全部窗口"); err != nil {
+	if err := clickT(d, tt, "全部窗口"); err != nil {
 		t.Fatal(err)
 	}
 	if d.commandTarget != "all" {
 		t.Fatalf("target = %q, want all", d.commandTarget)
 	}
-	if err := tt.Click("磁盘"); err != nil {
+	if err := clickT(d, tt, "磁盘"); err != nil {
 		t.Fatal(err)
 	}
 	if got := d.termFor(h.ID).shell.(*recordingTermWriter).text(); got != "df -h\r" {
 		t.Fatalf("block command sent = %q", got)
 	}
 
-	if err := tt.Click("展开命令输入"); err != nil {
+	if err := clickT(d, tt, "展开命令输入"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -725,7 +725,7 @@ func TestTabDragReordersTabs(t *testing.T) {
 	}
 
 	// A plain click must still activate the tab after the drag handler ran.
-	tt.Click("Beta")
+	clickT(d, tt, "Beta")
 	tt.Advance(400 * time.Millisecond)
 	if d.currentLocal != lsB.ID {
 		t.Fatalf("click after drag selected %q, want %q", d.currentLocal, lsB.ID)

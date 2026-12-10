@@ -150,7 +150,7 @@ func (d *desk) blockSecretPickerView() {
 		if len(filtered) == 0 {
 			ui.Text(ternary(len(names) == 0, L("还没有加密变量"), L("没有匹配的加密变量"))).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		} else {
-			ui.ScrollView().Style(s.Height(260)).Children(func() {
+			d.scrollPane("ui_commands.go:1").Style(s.Height(260)).Children(func() {
 				ui.Column().Style(s.Gap(4)).Children(func() {
 					for _, name := range filtered {
 						row := ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Padding(7, 9, 7, 9), s.Background(s.Palette.

@@ -329,7 +329,7 @@ func (d *desk) filesTab(h HostSummary) {
 				{Title: L("修改"), Width: 96},
 			}
 			// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-			table := tableView(&d.fileTable, cols, len(d.files), func(row, col int) {
+			table := tableView(d, "files", &d.fileTable, cols, len(d.files), func(row, col int) {
 				e := d.files[row]
 				chosen := d.fileTable.CellSelected(row, col)
 				textColor, mutedColor := s.Palette.Text, s.Palette.TextMuted
@@ -1157,7 +1157,7 @@ func (d *desk) drawFileEditor() {
 					})
 					ui.Text(L("编辑器")).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
 				})
-				strip := ui.ScrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Grow(1), s.Height(34))
+				strip := d.scrollPane("ui_files.go:1").Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Grow(1), s.Height(34))
 				strip.Draw(func(_ *ui.Painter, r ui.Rect) { w.TabStrip = r })
 				strip.Children(func() {
 					w.ChipRects = w.ChipRects[:0]
@@ -1463,6 +1463,7 @@ func (d *desk) confirmView() {
 		OnCancel: func() {
 			d.confirm.Action = nil
 			d.confirm.CheckboxFunc = nil
+			d.scheduleView()
 		},
 		OnConfirm: func() {
 			checkbox, checked := d.confirm.CheckboxFunc, d.confirm.Checkbox
@@ -1475,6 +1476,7 @@ func (d *desk) confirmView() {
 			if action != nil {
 				action()
 			}
+			d.scheduleView()
 		},
 	}
 	if d.confirm.CheckboxLabel != "" {

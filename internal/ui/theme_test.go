@@ -74,7 +74,7 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 	if !tt.HasText("跟随系统") || !tt.HasText("浅色") || !tt.HasText("深色") {
 		t.Fatalf("theme choices missing: %v", tt.Texts())
 	}
-	if err := tt.Click("深色"); err != nil {
+	if err := clickT(d, tt, "深色"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -86,7 +86,7 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 	}
 	assertDarkFrame(t, tt.Image(), true)
 
-	if err := tt.Click("浅色"); err != nil {
+	if err := clickT(d, tt, "浅色"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -95,7 +95,7 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 	}
 	assertDarkFrame(t, tt.Image(), false)
 
-	if err := tt.Click("跟随系统"); err != nil {
+	if err := clickT(d, tt, "跟随系统"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

@@ -618,7 +618,7 @@ func (d *desk) transferQueueView(h HostSummary, pinned bool) {
 			})
 		})
 		// TODO(mygo 1.0): .Height(transferQueueScrollHeight(len(d.transfers))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.ScrollView().Style(s.Height(transferQueueScrollHeight(len(d.transfers)))).Children(func() {
+		d.scrollPane("ui_transfer.go:1").Style(s.Height(transferQueueScrollHeight(len(d.transfers)))).Children(func() {
 			for _, task := range d.transfers {
 				d.transferQueueRow(task, h)
 			}

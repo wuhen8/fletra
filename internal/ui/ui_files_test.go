@@ -40,7 +40,7 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 	if !ok {
 		t.Fatal("notes.txt not shown")
 	}
-	if err := tt.Click("logs"); err != nil {
+	if err := clickT(d, tt, "logs"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -54,7 +54,7 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 
 	// 双击的第二下必须还落在同一行；旧实现因为第一下选中后出现操作栏，
 	// 表格上移，第二下会命中上一行（notes.txt），导致永远进不了文件夹。
-	if err := tt.Click("logs"); err != nil {
+	if err := clickT(d, tt, "logs"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -261,7 +261,7 @@ func TestEditorWindowDoesNotBlockTheRestOfTheApp(t *testing.T) {
 	})
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
-	if err := tt.Click("设置"); err != nil {
+	if err := clickT(d, tt, "设置"); err != nil {
 		t.Fatalf("clicking outside the editor was blocked: %v", err)
 	}
 	tt.Frame()
@@ -281,7 +281,7 @@ func TestEditorTabsSwitchAndCloseIndependently(t *testing.T) {
 	w := showEditorWindowForTest(d, a, b)
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
-	if err := tt.Click("b.txt"); err != nil {
+	if err := clickT(d, tt, "b.txt"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -308,7 +308,7 @@ func TestEditorWindowCloseButtonClosesWithoutDrag(t *testing.T) {
 	w := showEditorWindowForTest(d, a)
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
-	if err := tt.Click("关闭编辑器窗口"); err != nil {
+	if err := clickT(d, tt, "关闭编辑器窗口"); err != nil {
 		t.Fatalf("close button was covered by the title drag area: %v", err)
 	}
 	tt.Frame()

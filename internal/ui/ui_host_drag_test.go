@@ -56,7 +56,7 @@ func TestHostSidebarBlankMenuCreatesGroup(t *testing.T) {
 		t.Fatalf("new group prompt = %+v", d.prompt)
 	}
 	tt.Type("新建组")
-	tt.Click("确定")
+	clickT(d, tt, "确定")
 	tt.Frame()
 	if !slices.Contains(d.hostGroups(), "新建组") {
 		t.Fatalf("group was not created: %v", d.hostGroups())
@@ -98,9 +98,9 @@ func TestHostDragSingleAndSelectionToGroup(t *testing.T) {
 
 	// Select a host in each of two groups, then drag one selected row to an
 	// empty group: both selected hosts must move in one drop.
-	tt.Click("prod-web-b")
+	clickT(d, tt, "prod-web-b")
 	tt.Frame()
-	clickWith(tt, ui.Cmd, "prod-db-a")
+	clickWith(d, tt, ui.Cmd, "prod-db-a")
 	tt.Frame()
 	if !d.multiSelecting || d.selection.Len() != 2 || !d.selection.Has(b.ID) || !d.selection.Has(c.ID) {
 		t.Fatalf("selection was not built: multi=%v n=%d", d.multiSelecting, d.selection.Len())

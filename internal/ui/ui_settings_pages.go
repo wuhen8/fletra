@@ -54,7 +54,7 @@ func (d *desk) settingsView() {
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16, 20, 16, 20), s.Gap(16)).Children(func() {
 		d.settingsNav()
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Grow(1)).Children(func() {
-			ui.ScrollView().Style(s.Grow(1)).Children(func() {
+			d.scrollPane("ui_settings_pages.go:1").Style(s.Grow(1)).Children(func() {
 				ui.Column().Style(s.Gap(14), s.Padding(0, 0, 8, 0)).Children(func() {
 					title, subtitle := settingsTabMeta(d.settingsTab)
 					ui.Column().Style(s.Gap(3)).Children(func() {

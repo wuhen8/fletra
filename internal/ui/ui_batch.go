@@ -104,7 +104,7 @@ func (d *desk) batchView() {
 			d.batchList.Label = func(i int) string { return hostSummaryOr(d, d.batchOrder[i]).Name }
 			d.batchList.FollowEnd = true
 			// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-			listView(&d.batchList, len(d.batchOrder), func(i int) {
+			listView(d, "batch", &d.batchList, len(d.batchOrder), func(i int) {
 				d.batchRow(d.batchOrder[i])
 			}).Style(style.Grow(1), style.Gap(8), style.Padding(2))
 		}).Style(style.Grow(1))
@@ -381,7 +381,7 @@ func (d *desk) batchUploadForm() {
 		if len(d.uploadPaths) == 0 {
 			ui.Text(L("尚未选择本地文件。")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 		} else {
-			ui.ScrollView().Style(style.MaxHeight(96)).Children(func() {
+			d.scrollPane("ui_batch.go:1").Style(style.MaxHeight(96)).Children(func() {
 				ui.Column().Style(style.Gap(4)).Children(func() {
 					for i, p := range d.uploadPaths {
 						idx := i
@@ -484,12 +484,12 @@ func (d *desk) batchRow(id string) {
 			}
 		case "exec":
 			if bs.Output != "" {
-				ui.ScrollView().Style(style.Height(150), style.Padding(8), style.Radius(6), style.Background(style.Palette.Background)).Children(func() {
+				d.scrollPane("ui_batch.go:2").Style(style.Height(150), style.Padding(8), style.Radius(6), style.Background(style.Palette.Background)).Children(func() {
 					ui.Text(bs.Output).Style(style.Font("monospace"), style.FontSize(11), style.LineHeight(1.5)).Selectable()
 				})
 			} else if bs.StdErr != "" {
 				// TODO(mygo 1.0): .Background(style.Palette.Danger.Alpha(0.06)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.ScrollView().Style(style.Height(76), style.Padding(8), style.Radius(6), style.Background(style.Palette.Danger.Alpha(0.06))).Children(func() {
+				d.scrollPane("ui_batch.go:3").Style(style.Height(76), style.Padding(8), style.Radius(6), style.Background(style.Palette.Danger.Alpha(0.06))).Children(func() {
 					ui.Text(bs.StdErr).Style(style.Font("monospace"), style.FontSize(11), style.TextColor(style.Palette.Danger)).Selectable()
 				})
 			} else if bs.Status == "running" || bs.Status == "queued" {

@@ -31,7 +31,7 @@ func TestSFTPPanelCollapseStress(t *testing.T) {
 	tt := ui.NewTester(d.rootView, 948, 440)
 	tt.Frame()
 	for i := 0; i < 120; i++ {
-		if err := tt.Click("收起侧栏"); err != nil {
+		if err := clickT(d, tt, "收起侧栏"); err != nil {
 			t.Fatalf("iteration %d: %v", i, err)
 		}
 		tt.Frame()

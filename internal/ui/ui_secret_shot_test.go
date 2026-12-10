@@ -85,26 +85,26 @@ func TestUISecretRevealNeedsPassword(t *testing.T) {
 	if tt.HasText("dpl_9f3c2a7b") {
 		t.Fatal("secret plaintext is visible before unlocking")
 	}
-	if err := tt.Click("查看"); err != nil {
+	if err := clickT(d, tt, "查看"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if tt.HasText("dpl_9f3c2a7b") {
 		t.Fatal("secret plaintext is visible in the password prompt")
 	}
-	if err := tt.Click("保护密码"); err != nil {
+	if err := clickT(d, tt, "保护密码"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("localpw")
 	tt.Frame()
-	if err := tt.Click("查看明文"); err != nil {
+	if err := clickT(d, tt, "查看明文"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if !tt.HasText("dpl_9f3c2a7b") {
 		t.Fatalf("plaintext missing after unlock: %q", tt.Texts())
 	}
-	if err := tt.Click("取消"); err != nil {
+	if err := clickT(d, tt, "取消"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

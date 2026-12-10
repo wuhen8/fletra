@@ -43,7 +43,7 @@ func TestSFTPPanelXCollapseStates(t *testing.T) {
 			// close path directly there; use the real button everywhere else.
 			if tc.w < 948 {
 				d.closeSidePanel()
-			} else if err := tt.Click("收起侧栏"); err != nil {
+			} else if err := clickT(d, tt, "收起侧栏"); err != nil {
 				t.Fatal(err)
 			}
 			tt.Frame()

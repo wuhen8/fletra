@@ -54,7 +54,7 @@ func TestUICommandBlockInsertMenu(t *testing.T) {
 	d.openCommands()
 	tt := ui.NewTester(d.rootView, 1358, 760)
 	tt.Frame()
-	if err := tt.Click("插入操作"); err != nil {
+	if err := clickT(d, tt, "插入操作"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -64,7 +64,7 @@ func TestUICommandBlockInsertMenu(t *testing.T) {
 	if d.commandForm.Command != "{{@enter}}" {
 		t.Fatalf("after Enter = %q", d.commandForm.Command)
 	}
-	if err := tt.Click("插入操作"); err != nil {
+	if err := clickT(d, tt, "插入操作"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -73,7 +73,7 @@ func TestUICommandBlockInsertMenu(t *testing.T) {
 	if d.commandForm.Command != "{{@enter}}\n{{@wait 2s}}" {
 		t.Fatalf("after Wait = %q", d.commandForm.Command)
 	}
-	if err := tt.Click("插入操作"); err != nil {
+	if err := clickT(d, tt, "插入操作"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -109,7 +109,7 @@ func TestUIEnglishCommandBlocksModal(t *testing.T) {
 	tt.Frame()
 	assertNoHan(t, "English command block modal", tt.Texts())
 	writeTesterShot(t, "/tmp/ui-en-command-blocks.png", tt)
-	if err := tt.Click("Insert action"); err != nil {
+	if err := clickT(d, tt, "Insert action"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -136,7 +136,7 @@ func TestUISecretInsertAvoidsActionLine(t *testing.T) {
 	d.commandSelStart, d.commandSelEnd = 0, 0
 	tt := ui.NewTester(d.rootView, 1358, 760)
 	tt.Frame()
-	if err := tt.Click("插入操作"); err != nil {
+	if err := clickT(d, tt, "插入操作"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -190,7 +190,7 @@ func TestUIBlockSecretPickerManyVariables(t *testing.T) {
 	d.openCommands()
 	tt := ui.NewTester(d.rootView, 1200, 700)
 	tt.Frame()
-	if err := tt.Click("插入操作"); err != nil {
+	if err := clickT(d, tt, "插入操作"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -224,7 +224,7 @@ func TestUICommandBlockPanelPlusAndContextMenu(t *testing.T) {
 	if !tt.HasText("添加代码块") {
 		t.Fatalf("plus button missing: %v", tt.Texts())
 	}
-	if err := tt.Click("添加代码块"); err != nil {
+	if err := clickT(d, tt, "添加代码块"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
