@@ -34,7 +34,7 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 	d.fileAt = -1
 	d.filesLoading = true // 防止双击真的去连接测试主机
 
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	before, ok := tt.Find("notes.txt")
 	if !ok {
@@ -66,7 +66,7 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 func TestGlobalShortcuts(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyN)
@@ -145,7 +145,7 @@ func TestEditorSaveShortcut(t *testing.T) {
 		Entry:  FileEntry{Name: "edit.txt", Path: "edit.txt"},
 		State:  &editor.State{Buffer: editor.NewBuffer("new from shortcut\n"), Label: "edit.txt"},
 	})
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyS)
 	tt.Frame()
@@ -200,20 +200,20 @@ func TestEditorWindowDragsFromTitleBar(t *testing.T) {
 		Entry: FileEntry{Name: "drag.go", Path: "/srv/drag.go"},
 		State: &editor.State{Buffer: buf, Label: "drag.go"},
 	})
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if w.Header.W <= 0 {
 		t.Fatal("editor title bar was not measured")
 	}
 	start := w.Pos
 	x, y := w.Header.X+55, w.Header.Y+w.Header.H/2
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	tt.Frame()
-	tt.Move(x+70, y+45)
+	tt.MoveTo(ui.Point{X: x + 70, Y: y + 45})
 	tt.Frame()
-	tt.Move(x+90, y+60)
+	tt.MoveTo(ui.Point{X: x + 90, Y: y + 60})
 	tt.Frame()
-	tt.Release(x+90, y+60)
+	tt.Release(ui.Point{X: x + 90, Y: y + 60})
 	tt.Frame()
 	if w.Pos.X == start.X && w.Pos.Y == start.Y {
 		t.Fatal("dragging the title bar did not move the editor")
@@ -229,7 +229,7 @@ func TestEditorWindowDragsFromBlankTabStrip(t *testing.T) {
 	a := &remoteEditor{Entry: FileEntry{Name: "a.txt", Path: "/a.txt"}, State: &editor.State{Buffer: editor.NewBuffer("a\n"), Label: "a.txt"}}
 	b := &remoteEditor{Entry: FileEntry{Name: "b.txt", Path: "/b.txt"}, State: &editor.State{Buffer: editor.NewBuffer("b\n"), Label: "b.txt"}}
 	w := showEditorWindowForTest(d, a, b)
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if len(w.ChipRects) != 2 {
 		t.Fatalf("tab chips were not measured: %+v", w.ChipRects)
@@ -240,11 +240,11 @@ func TestEditorWindowDragsFromBlankTabStrip(t *testing.T) {
 		x = (last.X + last.W + w.CloseButton.X) / 2
 	}
 	start := w.Pos
-	tt.Press(x, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
 	tt.Frame()
-	tt.Move(x+40, y+35)
+	tt.MoveTo(ui.Point{X: x + 40, Y: y + 35})
 	tt.Frame()
-	tt.Release(x+40, y+35)
+	tt.Release(ui.Point{X: x + 40, Y: y + 35})
 	tt.Frame()
 	if w.Pos == start {
 		t.Fatalf("blank tab strip did not drag the window: pos=%v start=%v chips=%+v", w.Pos, start, w.ChipRects)
@@ -259,7 +259,7 @@ func TestEditorWindowDoesNotBlockTheRestOfTheApp(t *testing.T) {
 		Entry: FileEntry{Name: "notes.txt", Path: "/notes.txt"},
 		State: &editor.State{Buffer: buf, Label: "notes.txt"},
 	})
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if err := tt.Click("设置"); err != nil {
 		t.Fatalf("clicking outside the editor was blocked: %v", err)
@@ -279,7 +279,7 @@ func TestEditorTabsSwitchAndCloseIndependently(t *testing.T) {
 	a := &remoteEditor{Entry: FileEntry{Name: "a.txt", Path: "/a.txt"}, State: &editor.State{Buffer: editor.NewBuffer("a\n"), Label: "a.txt"}}
 	b := &remoteEditor{Entry: FileEntry{Name: "b.txt", Path: "/b.txt"}, State: &editor.State{Buffer: editor.NewBuffer("b\n"), Label: "b.txt"}}
 	w := showEditorWindowForTest(d, a, b)
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if err := tt.Click("b.txt"); err != nil {
 		t.Fatal(err)
@@ -306,7 +306,7 @@ func TestEditorWindowCloseButtonClosesWithoutDrag(t *testing.T) {
 	defer d.app.Close()
 	a := &remoteEditor{Entry: FileEntry{Name: "a.txt", Path: "/a.txt"}, State: &editor.State{Buffer: editor.NewBuffer("a\n"), Label: "a.txt"}}
 	w := showEditorWindowForTest(d, a)
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if err := tt.Click("关闭编辑器窗口"); err != nil {
 		t.Fatalf("close button was covered by the title drag area: %v", err)

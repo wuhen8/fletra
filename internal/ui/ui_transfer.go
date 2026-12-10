@@ -600,14 +600,11 @@ func (d *desk) transferQueueView(h HostSummary, pinned bool) {
 			active++
 		}
 	}
-	card := ui.Column().Style(s.Gap(0), s.Radius(12), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
+	cardAttrs := []s.Attr{s.Gap(0), s.Radius(12), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)}
 	if pinned {
-		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
-		card.Absolute().Left(0).Right(0).Bottom(8)
+		cardAttrs = append(cardAttrs, s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(8))
 	}
+	card := ui.Column().Style(cardAttrs...)
 	card.Children(func() {
 		ui.Row().Style(s.Padding(7, 9), s.Gap(6), s.Align(s.Center), s.Background(s.Palette.SurfaceHover), s.Radius(11, 11, 0, 0)).Children(func() {
 			ui.Icon(iconTransfer).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent))
@@ -650,9 +647,10 @@ func (d *desk) transferQueueRow(task *transferTask, current HostSummary) {
 			ui.Text(transferStatusText(task)).Style(s.FontSize(9), s.TextColor(transferStatusColor(task.Status)))
 			switch task.Status {
 			case transferRunning:
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if transferCanPause(task) && iconButtonSmall(iconPause, L("暂停")).Clicked() {
-					d.pauseTransfer(task)
+				if transferCanPause(task) {
+					iconButtonSmall(iconPause, L("暂停")).OnClick(func() {
+						d.pauseTransfer(task)
+					})
 				}
 				iconButtonSmall(iconStop, L("取消")).OnClick(func() {
 					d.cancelTransfer(task)
@@ -703,9 +701,10 @@ func (d *desk) transferQueueRow(task *transferTask, current HostSummary) {
 	col.ContextMenu(func(m *ui.Menu) {
 		switch task.Status {
 		case transferRunning:
-			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
-			if transferCanPause(task) && m.Item(L("暂停")).Chosen() {
-				d.pauseTransfer(task)
+			if transferCanPause(task) {
+				m.Item(L("暂停")).OnClick(func() {
+					d.pauseTransfer(task)
+				})
 			}
 			m.Item(L("取消传输")).OnClick(func() {
 				d.cancelTransfer(task)

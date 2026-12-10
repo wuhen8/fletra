@@ -48,17 +48,14 @@ type tabDragState struct {
 // lifts and settles with the same motion.
 var tabSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 220 * time.Millisecond, Bounce: 0.06}}
 
-// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-var tabTransition = ui.ElementTransition{
-	Animation: &tabSpring, Position: true, Colors: true, Shadows: true,
-	// A tab entering the strip drops in with a soft fade; one leaving,
-	// as it is torn into a native window, lifts away in place. Reordering
-	// still uses the spring above, so the strip glides instead of snapping.
-	Enter:        &ui.Motion{Y: 5, Scale: 0.97},
-	Exit:         &ui.Motion{Y: -4, Scale: 0.97},
-	ExitDuration: 150 * time.Millisecond,
-}
+// tabTransition glides reordered chips instead of snapping them, with the
+// colors and shadow sharing the move.
+var tabTransition = ui.Transition{Animation: tabSpring, Position: true, Colors: true, Shadow: true}
+
+// tabEnter and tabExit drop a chip in and lift it away: the strip animates
+// the chip entering, and one torn into a native window leaves in place.
+func tabEnter() s.Attr { return s.Of(s.Y(5), s.Scale(0.97), s.Opacity(0)) }
+func tabExit() s.Attr  { return s.Of(s.Y(-4), s.Scale(0.97), s.Opacity(0)) }
 
 // tabChipRect returns the last painted rectangle of a chip. Paint runs after
 // layout, so the pointer handlers see positions already updated by a live
@@ -864,8 +861,8 @@ func (d *desk) tabDragGhost() {
 		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		ghost := ui.Row().Key("tab-drag-ghost").Style(s.Position(s.Absolute), s.Left(left), s.Top(top), s.Width(b.W), s.Height(b.H), s.Padding(3, 9), s.Gap(5), s.Align(s.Center), s.Radius(9), s.Background(s.Palette.
 			Accent.Alpha(0.26)), s.BorderWidth(1), s.BorderColor(s.Palette.
-			Accent.Alpha(0.60)), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 22, Spread: 0, Color: s.RGBA(20, 17, 26, 0.18)})).
-			AnimatePose(pose, ui.Snappy).IgnoreInput(true)
+			Accent.Alpha(0.60)), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 22, Spread: 0, Color: s.RGBA(20, 17, 26, 0.18)}),
+			s.Pose(pose), ui.Animate(&ui.Transition{Animation: ui.Snappy, Pose: true})).IgnoreInput(true)
 		ghost.Children(func() {
 			d.tabChipBody(tab, s.Palette.Accent, t, false)
 		})
@@ -971,8 +968,8 @@ func (d *desk) tabMergePreview(tabID string) {
 func (d *desk) tabChip(tab workTab) {
 	c := ui.Current()
 	t := c.Theme()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	viewW, viewH := c.Size()
+	view := c.Size().Get()
+	viewW, viewH := view.Width, view.Height
 	active := d.activeTabID() == tab.ID
 	bg := s.Transparent
 	edge := s.Transparent
@@ -993,30 +990,22 @@ func (d *desk) tabChip(tab workTab) {
 	if d.tabRects == nil {
 		d.tabRects = map[string]ui.Rect{}
 	}
-	row := ui.Row().Key(tab.ID).Style(s.Padding(3, 9), s.Gap(5), s.Align(s.Center), s.Radius(9), s.Cursor(cursor))
+	rowAttrs := []s.Attr{s.Padding(3, 9), s.Gap(5), s.Align(s.Center), s.Radius(9), s.Cursor(cursor)}
 	if dragging {
 		// The strip keeps a blank slot of the chip's size while the floating
 		// preview follows the pointer. The slot jumps between positions with
 		// no glide, so the preview never lags behind the finger.
-		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-		row.Width(d.tabDrag.rect.W).Height(d.tabDrag.rect.H).
-			Background(s.Transparent).Border(0, s.Transparent).
-			Transition(ui.ElementTransition{Duration: -1})
+		rowAttrs = append(rowAttrs, s.Width(d.tabDrag.rect.W), s.Height(d.tabDrag.rect.H), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent))
 	} else {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(bg).Border(1, edge).Transition(tabTransition).
-			Tooltip(L("拖动调整标签顺序，拖出窗口可分离为独立窗口"))
+		rowAttrs = append(rowAttrs, s.Background(bg), s.BorderWidth(1), s.BorderColor(edge), ui.Animate(&ui.Transition{Animation: tabSpring, Position: true, Colors: true, Shadow: true, ExitDuration: 150 * time.Millisecond}), s.Enter(tabEnter()), s.Exit(tabExit()))
+	}
+	row := ui.Row().Key(tab.ID).Style(rowAttrs...)
+	row.Tooltip(L("拖动调整标签顺序，拖出窗口可分离为独立窗口"))
+	if !dragging {
 		row.Children(func() {
 			d.tabChipBody(tab, fg, t, true)
 		})
 	}
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if !active && !dragging && !d.tabDrag.active {
 		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
@@ -1024,80 +1013,19 @@ func (d *desk) tabChip(tab workTab) {
 		d.activateTab(tab)
 		d.focusTabTerminal(tab)
 	})
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	if row.DoubleClicked() && tab.Kind == "host" {
-		d.openHost(tab.HostID)
-		d.openTerminal(tab.HostID)
-	}
+	row.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Clicks >= 2 && tab.Kind == "host" {
+			d.openHost(tab.HostID)
+			d.openTerminal(tab.HostID)
+		}
+	})
 	row.Draw(func(p *ui.Painter, r ui.Rect) {
 		d.tabRects[tab.ID] = r
 	})
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	row.HandleInput(func(ev ui.InputEvent) bool {
-		origin := d.tabChipRect(tab.ID).X
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-		switch ev.Kind {
-		case ui.InputPointerDown:
-			if ev.Button != 0 {
-				return false
-			}
-			b := d.tabChipRect(tab.ID)
-			d.tabDrag = tabDragState{
-				id: tab.ID, startX: b.X + ev.X, startY: b.Y + ev.Y,
-				grabX: ev.X, grabY: ev.Y, pointerX: b.X + ev.X, pointerY: b.Y + ev.Y,
-				rect: b,
-			}
-			return false
-		case ui.InputPointerMove:
-			if d.tabDrag.id != tab.ID || ev.Button != 0 {
-				return false
-			}
-			x := origin + ev.X
-			y := d.tabDrag.rect.Y + ev.Y
-			d.tabDrag.pointerX = x
-			d.tabDrag.pointerY = y
-			if x-d.tabDrag.startX > -6 && x-d.tabDrag.startX < 6 && y-d.tabDrag.startY > -6 && y-d.tabDrag.startY < 6 {
-				return false
-			}
-			d.tabDrag.active = true
-			// Captured pointer events keep coming after the cursor leaves the
-			// window. Releasing there detaches the terminal into its own
-			// native window instead of reordering a tab the user cannot see.
-			d.tabDrag.outside = x < 0 || x > viewW || y < 0 || y > viewH
-			if !d.tabDrag.outside {
-				d.dragTabToPointer(tab.ID, x)
-			}
-			return true
-		case ui.InputPointerUp:
-			if d.tabDrag.id != tab.ID {
-				return false
-			}
-			active := d.tabDrag.active
-			outside := d.tabDrag.outside
-			px, py := d.tabDrag.pointerX, d.tabDrag.pointerY
-			d.tabDrag = tabDragState{}
-			if !active || ev.Canceled {
-				return active
-			}
-			if outside {
-				// Paint the real chip once before removing it, so the tab's
-				// Exit transition starts from the tab the user was dragging,
-				// not from the invisible slot used while the ghost follows
-				// the pointer.
-				d.invalidate()
-				time.AfterFunc(16*time.Millisecond, func() {
-					mygo.RunOnMain(func() {
-						d.detachTabAt(tab.ID, px, py)
-					})
-				})
-				return true
-			}
-			d.dragTabToPointer(tab.ID, origin+ev.X)
-			return true
-		}
-		return false
+	row.OnPointer(func(ev ui.PointerEvent) {
+		d.tabChipPointer(tab, ev, viewW, viewH)
 	})
-	row.PopoverMenu(func(m *ui.Menu) { d.tabContextMenu(m, tab.ID) })
+	row.ContextMenu(func(m *ui.Menu) { d.tabContextMenu(m, tab.ID) })
 }
 
 func (d *desk) hostGroups() []string {
@@ -1140,4 +1068,66 @@ func (d *desk) selectGroup(group string) int {
 	}
 	d.multiSelecting = d.selection.Len() > 0
 	return d.selection.Len()
+}
+
+// tabChipPointer reorders the strip under a dragged chip and tears the tab
+// out into its own window when the pointer is released outside the view.
+func (d *desk) tabChipPointer(tab workTab, ev ui.PointerEvent, viewW, viewH float32) {
+	origin := d.tabChipRect(tab.ID).X
+	switch ev.Kind {
+	case ui.PointerPress:
+		if ev.Button != 0 {
+			return
+		}
+		b := d.tabChipRect(tab.ID)
+		d.tabDrag = tabDragState{
+			id: tab.ID, startX: b.X + ev.X, startY: b.Y + ev.Y,
+			grabX: ev.X, grabY: ev.Y, pointerX: b.X + ev.X, pointerY: b.Y + ev.Y,
+			rect: b,
+		}
+	case ui.PointerMove:
+		if d.tabDrag.id != tab.ID {
+			return
+		}
+		x := origin + ev.X
+		y := d.tabDrag.rect.Y + ev.Y
+		d.tabDrag.pointerX = x
+		d.tabDrag.pointerY = y
+		if x-d.tabDrag.startX > -6 && x-d.tabDrag.startX < 6 && y-d.tabDrag.startY > -6 && y-d.tabDrag.startY < 6 {
+			return
+		}
+		d.tabDrag.active = true
+		// Captured pointer events keep coming after the cursor leaves the
+		// window. Releasing there detaches the terminal into its own
+		// native window instead of reordering a tab the user cannot see.
+		d.tabDrag.outside = x < 0 || x > viewW || y < 0 || y > viewH
+		if !d.tabDrag.outside {
+			d.dragTabToPointer(tab.ID, x)
+		}
+	case ui.PointerRelease, ui.PointerCancel:
+		if d.tabDrag.id != tab.ID {
+			return
+		}
+		active := d.tabDrag.active
+		outside := d.tabDrag.outside
+		px, py := d.tabDrag.pointerX, d.tabDrag.pointerY
+		d.tabDrag = tabDragState{}
+		if !active || ev.Kind == ui.PointerCancel {
+			return
+		}
+		if outside {
+			// Paint the real chip once before removing it, so the tab's
+			// exit transition starts from the tab the user was dragging,
+			// not from the invisible slot used while the ghost follows
+			// the pointer.
+			d.invalidate()
+			time.AfterFunc(16*time.Millisecond, func() {
+				mygo.RunOnMain(func() {
+					d.detachTabAt(tab.ID, px, py)
+				})
+			})
+			return
+		}
+		d.dragTabToPointer(tab.ID, origin+ev.X)
+	}
 }

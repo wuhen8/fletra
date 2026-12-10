@@ -39,10 +39,10 @@ func TestHostSidebarBlankMenuCreatesGroup(t *testing.T) {
 	defer d.app.Close()
 	saveHost(t, d.app, HostInput{Name: "prod-web-1", Address: "10.0.0.11", Port: 22, Group: "web"})
 	d.reloadHosts()
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	x, y := hostDropPoint(t, d)
-	tt.RightClickAt(x, y)
+	tt.RightClickAt(ui.Point{X: x, Y: y})
 	tt.Frame()
 	menu := tt.Menu()
 	if !slices.Contains(menu, "新建分组") || !slices.Contains(menu, "新建连接") {
@@ -73,7 +73,7 @@ func TestHostDragSingleAndSelectionToGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.reloadHosts()
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 
 	// One host dragged onto another group's header.
@@ -85,12 +85,12 @@ func TestHostDragSingleAndSelectionToGroup(t *testing.T) {
 	if !ok {
 		t.Fatalf("target group missing: %v", tt.Texts())
 	}
-	tt.Press(hostRect.X+hostRect.W/2, hostRect.Y+hostRect.H/2)
-	tt.Move(groupRect.X+groupRect.W/2, groupRect.Y+groupRect.H/2)
+	tt.Press(ui.Point{X: hostRect.X + hostRect.W/2, Y: hostRect.Y + hostRect.H/2}, 0)
+	tt.MoveTo(ui.Point{X: groupRect.X + groupRect.W/2, Y: groupRect.Y + groupRect.H/2})
 	if !d.hostDrag.active || !d.hostDrag.hasTarget || d.hostDrag.target != "db" {
 		t.Fatalf("single drag state = %+v", d.hostDrag)
 	}
-	tt.Release(groupRect.X+groupRect.W/2, groupRect.Y+groupRect.H/2)
+	tt.Release(ui.Point{X: groupRect.X + groupRect.W/2, Y: groupRect.Y + groupRect.H/2})
 	tt.Frame()
 	if got := hostGroupInStore(t, d, a.ID); got != "db" {
 		t.Fatalf("single host group = %q, want db", got)
@@ -100,7 +100,7 @@ func TestHostDragSingleAndSelectionToGroup(t *testing.T) {
 	// empty group: both selected hosts must move in one drop.
 	tt.Click("prod-web-b")
 	tt.Frame()
-	tt.ClickWith(ui.Cmd, "prod-db-a")
+	clickWith(tt, ui.Cmd, "prod-db-a")
 	tt.Frame()
 	if !d.multiSelecting || d.selection.Len() != 2 || !d.selection.Has(b.ID) || !d.selection.Has(c.ID) {
 		t.Fatalf("selection was not built: multi=%v n=%d", d.multiSelecting, d.selection.Len())
@@ -113,12 +113,12 @@ func TestHostDragSingleAndSelectionToGroup(t *testing.T) {
 	if !ok {
 		t.Fatalf("empty group missing: %v", tt.Texts())
 	}
-	tt.Press(src.X+src.W/2, src.Y+src.H/2)
-	tt.Move(empty.X+empty.W/2, empty.Y+empty.H/2)
+	tt.Press(ui.Point{X: src.X + src.W/2, Y: src.Y + src.H/2}, 0)
+	tt.MoveTo(ui.Point{X: empty.X + empty.W/2, Y: empty.Y + empty.H/2})
 	if !d.hostDrag.active || len(d.hostDrag.ids) != 2 {
 		t.Fatalf("multi drag state = %+v", d.hostDrag)
 	}
-	tt.Release(empty.X+empty.W/2, empty.Y+empty.H/2)
+	tt.Release(ui.Point{X: empty.X + empty.W/2, Y: empty.Y + empty.H/2})
 	tt.Frame()
 	if got := hostGroupInStore(t, d, b.ID); got != "empty" || hostGroupInStore(t, d, c.ID) != "empty" {
 		t.Fatalf("multi drop groups = %q, %q", got, hostGroupInStore(t, d, c.ID))
@@ -131,9 +131,9 @@ func TestHostDragSingleAndSelectionToGroup(t *testing.T) {
 func TestHostSidebarBlankMenuWithoutHosts(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
-	tt.RightClickAt(100, 320)
+	tt.RightClickAt(ui.Point{X: 100, Y: 320})
 	tt.Frame()
 	menu := tt.Menu()
 	if !slices.Contains(menu, "新建分组") || !slices.Contains(menu, "新建连接") {

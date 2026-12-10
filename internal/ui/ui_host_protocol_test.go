@@ -55,7 +55,7 @@ func TestHostSidebarProtocolTilesShowPresence(t *testing.T) {
 	d.status[tel.ID] = "connecting"
 	d.status[ftp.ID] = "error"
 	d.goOverview()
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	for _, label := range []string{"SSH · 已连接", "Telnet · 连接中", "串口 · 未连接", "FTP · 失败"} {
 		rect, ok := tt.Find(label)

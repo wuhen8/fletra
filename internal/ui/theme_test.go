@@ -66,7 +66,7 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 	defer d.app.Close()
 	d.openSettings()
 	d.settingsTab = "appearance"
-	tt := ui.NewTesterWith(d.view, 1200, 820, ui.TesterOptions{Dark: false})
+	tt := ui.NewTesterWith(d.rootView, 1200, 820, ui.TesterOptions{Dark: false})
 	tt.Frame()
 	if !tt.HasText("外观") || !tt.HasText("应用主题") {
 		t.Fatalf("appearance settings did not render: %v", tt.Texts())
@@ -104,6 +104,8 @@ func TestAppearanceSettingsSwitchTheme(t *testing.T) {
 	}
 	assertDarkFrame(t, tt.Image(), false)
 	tt.SetDark(true)
+	tt.Frame()
+	// The view follows the new appearance as it is built again.
 	tt.Frame()
 	assertDarkFrame(t, tt.Image(), true)
 }

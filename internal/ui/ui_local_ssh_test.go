@@ -170,9 +170,9 @@ func TestLocalSSHViewAndKeyboard(t *testing.T) {
 	ls := seedLocalSession(t, d)
 	w := &fakeTermWriter{}
 	ls.Term.shell = w
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
-	tt.Move(700, 350)
+	tt.MoveTo(ui.Point{X: 700, Y: 350})
 	if tt.Cursor() != s.CursorText {
 		t.Fatalf("terminal cursor = %v, want text cursor", tt.Cursor())
 	}
@@ -209,7 +209,7 @@ func TestUILocalSSHFilesShot(t *testing.T) {
 		{Name: "notes.txt", Path: "/root/notes.txt", Size: 128, Mode: "-rw-r--r--", ModTime: time.Now()},
 	}
 	d.sidePanel = sidePanelFiles
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	writeTesterShot(t, "/tmp/ui-local-ssh-files.png", tt)
 }
@@ -221,7 +221,7 @@ func TestUILocalSSHAuthPromptShot(t *testing.T) {
 	ls.Term.shell = &fakeTermWriter{}
 	ls.Term.emu.WriteString("$ ssh root@10.0.0.5\r\nroot@10.0.0.5's password: \r\n")
 	d.applyLocalSSHCommand(ls, "ssh root@10.0.0.5")
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	writeTesterShot(t, "/tmp/ui-local-temp-target.png", tt)
 }
@@ -233,7 +233,7 @@ func TestUIEnglishLocalSSH(t *testing.T) {
 	ls.Term.shell = &fakeTermWriter{}
 	ls.Term.emu.WriteString("$ ssh root@10.0.0.5\r\nroot@10.0.0.5's password: \r\n")
 	d.applyLocalSSHCommand(ls, "ssh root@10.0.0.5")
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	writeTesterShot(t, "/tmp/ui-en-local-ssh.png", tt)
 	assertNoHan(t, "English local SSH", tt.Texts())

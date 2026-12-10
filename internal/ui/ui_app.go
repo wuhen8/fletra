@@ -253,6 +253,14 @@ type desk struct {
 	commandTarget     string
 	blockRunBusy      atomic.Bool
 	dockHeight        float32
+	dockDragY         float32
+	rootEl            ui.Element
+	pointerHeld       bool
+	dirty             bool
+	tipHold           bool
+	bumpPending       bool
+	lastPressID       string
+	lastPressAt       time.Time
 	bottomPanel       string
 	commandsModal     bool
 	commandForm       commandForm
@@ -937,6 +945,10 @@ func (d *desk) appShortcuts() {
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyN, func() { d.newFlow() })
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyT, func() { d.newTask() })
 	ui.Shortcut(ui.Cmd, ui.KeyS, func() {
+		if ed := d.activeEditor(); ed != nil {
+			d.saveFileEditor(ed)
+			return
+		}
 		switch d.screen {
 		case screenSettings:
 			d.saveSettings(false)
@@ -1084,18 +1096,69 @@ func (d *desk) syncWindowMinimum() {
 // MyGo 0.11 rebuild the tree after every change. One Dynamic that reads the
 // version keeps that model until the hot paths move to signals of their own.
 func (d *desk) rootView() {
-	d.ver = ui.NewSignal(0)
+	if d.ver == nil {
+		d.ver = ui.NewSignal(0)
+	}
 	ui.Dynamic(func() {
 		d.ver.Get()
 		d.view()
 	})
 }
 
+// afterInput rebuilds the view once the input is handled, so a handler that
+// changed the app's state is reflected by the next frame. Nothing is built
+// again while a button is down: the element a press started on takes its
+// moves and its release, and building the view again would take it away.
+func (d *desk) afterInput(ev ui.InputEvent) {
+	switch ev.Kind {
+	case ui.InputPointerDown:
+		d.pointerHeld = true
+		return
+	case ui.InputPointerUp:
+		d.pointerHeld = false
+	case inputPointerMove:
+		if d.pointerHeld {
+			if d.hostDrag.active || d.tabDrag.active {
+				d.rootEl.Repaint()
+			}
+			return
+		}
+	case ui.InputKeyUp:
+		return
+	}
+	d.scheduleView()
+}
+
+// scheduleView builds the view again after the event being handled.
+func (d *desk) scheduleView() {
+	d.dirty = true
+	if c := ui.Current(); c != nil {
+		c.Post(func() { d.bumpView() })
+	}
+}
+
+// doublePressed reports whether the press on id is the second of a double
+// click. The platform counts the clicks of a press, but the view is built
+// again after each input, which makes every press land on a new element and
+// restarts that count: the time since the same row was last pressed is what
+// tells a double click here.
+func (d *desk) doublePressed(id string, now time.Time) bool {
+	double := id != "" && d.lastPressID == id && now.Sub(d.lastPressAt) < 450*time.Millisecond
+	d.lastPressID, d.lastPressAt = id, now
+	return double
+}
+
 // bumpView rebuilds the view, on the main thread.
 func (d *desk) bumpView() {
 	if d.ver == nil {
+		// Called before the view was made: the first build reads this.
+		d.ver = ui.NewSignal(0)
+	}
+	if d.pointerHeld {
+		d.bumpPending = true
 		return
 	}
+	d.bumpPending = false
 	d.ver.Set(d.ver.Get() + 1)
 }
 
@@ -1113,9 +1176,24 @@ func (d *desk) viewContent() {
 	d.syncWindowMinimum()
 	d.showPendingToast()
 	d.appShortcuts()
-	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip)).Children(func() {
+	root := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip)).Children(func() {
 		d.sidebar()
 		d.main()
+	})
+	d.rootEl = root
+	// A view built by hand holds no signal of its own for most state: build
+	// it again once the input that changed that state is handled.
+	root.ObserveInput(func(ev ui.InputEvent) { d.afterInput(ev) })
+	// The view reads plain fields, as 0.11's did: build it again from the
+	// frame after an input that may have changed them. Rebuilding on every
+	// frame kept hover and tooltips from ever settling; changes that come
+	// from outside input call d.update/invalidate themselves.
+	ui.OnFrame(func(ui.Frame) bool {
+		if d.tipHold {
+			return true
+		}
+		d.bumpView()
+		return true
 	})
 	d.hostModalView()
 	d.csvImportView()
@@ -1291,7 +1369,7 @@ func (d *desk) hostSidebar() {
 		}).Style(s.Grow(1), s.Padding(0, 5, 0, 0))
 		// Right-clicking the empty part of the list is a top-level action:
 		// create a group, or create an ungrouped connection.
-		list.PopoverMenu(func(m *ui.Menu) {
+		list.ContextMenu(func(m *ui.Menu) {
 			m.Item(L("新建分组")).Icon(groupMenuNew).OnClick(func() {
 				d.promptNewGroup(nil)
 			})
@@ -1511,7 +1589,7 @@ func (d *desk) groupRow(group, name string) {
 	row = row.Draw(func(_ *ui.Painter, r ui.Rect) {
 		d.groupRects[group] = r
 	})
-	row.PopoverMenu(func(m *ui.Menu) {
+	row.ContextMenu(func(m *ui.Menu) {
 		m.Item(L("新建连接")).Icon(groupMenuNewHost).OnClick(func() {
 			d.openNewHostInGroup(group)
 		})
@@ -1612,7 +1690,7 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 			if ev.Button != 0 {
 				return
 			}
-			if ev.Clicks >= 2 {
+			if ev.Clicks >= 2 || d.doublePressed(h.ID, time.Now()) {
 				d.update(func() {
 					d.selectSingleHost(h.ID)
 					d.openHostDoubleClick(h)
@@ -1675,7 +1753,7 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 	row = row.Draw(func(_ *ui.Painter, r ui.Rect) {
 		d.hostRects[h.ID] = r
 	})
-	row.PopoverMenu(func(m *ui.Menu) {
+	row.ContextMenu(func(m *ui.Menu) {
 		m.Item(L("连接")).OnClick(func() {
 			d.connectHosts(targets)
 		})

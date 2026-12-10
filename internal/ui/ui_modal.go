@@ -108,6 +108,11 @@ type alertOptions struct {
 	CancelLabel   string
 	ConfirmLabel  string
 	FocusCancel   bool
+	// OnCancel and OnConfirm run from the buttons themselves: a caller
+	// cannot read the result of alertCard after the view returns, because
+	// clicks happen long after the build.
+	OnCancel  func()
+	OnConfirm func()
 }
 
 // alertCard draws the alert variant and reports whether its main button was
@@ -180,6 +185,9 @@ func alertCard(o alertOptions) bool {
 					// TODO(mygo 1.0): this handler changes *o.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					cancel.OnClick(func() {
 						*o.Open = false
+						if o.OnCancel != nil {
+							o.OnCancel()
+						}
 					})
 					// TODO(mygo 1.0): .Background(s.Palette.Border.Alpha(0.9)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(s.Width(1), s.Height(52), s.Background(s.Palette.Border.Alpha(0.9)))
@@ -193,6 +201,9 @@ func alertCard(o alertOptions) bool {
 					confirm.OnClick(func() {
 						confirmed = true
 						*o.Open = false
+						if o.OnConfirm != nil {
+							o.OnConfirm()
+						}
 					})
 				})
 			})

@@ -142,11 +142,14 @@ func (d *desk) settingsAgentPanel() {
 			ui.Text(L("命令签名带 ±300 秒时间窗，请保持 Fletra 与 Agent 的时钟同步。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			ui.Row().Style(s.Padding(10, 12), s.Gap(8), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
 				ui.Text(valueOr(pubKey, L("尚未生成"))).Style(s.Font("monospace"), s.FontSize(10), s.Grow(1), s.SingleLine(true)).Selectable()
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if iconButton(iconCopy, L("复制公钥")).Clicked() && pubKey != "" {
+				copyBtn := iconButton(iconCopy, L("复制公钥"))
+				copyBtn.OnClick(func() {
+					if pubKey == "" {
+						return
+					}
 					c.WriteClipboard(pubKey)
 					d.toast(L("公钥已复制"))
-				}
+				})
 			})
 			ui.Text(L("如果 Agent 已经在使用旧公钥，不要点重新生成；请把对应的旧私钥填到下面导入，Agent 不用改 AGENT_MASTER_PUBKEY。")).Style(s.FontSize(10), s.TextColor(s.Palette.Warning))
 			ui.Field(L("手工填写主私钥"), func() {
@@ -212,16 +215,17 @@ func (d *desk) settingsAgentPanel() {
 			ui.Row().Style(s.Padding(10), s.Gap(6), s.Radius(8), s.Background(s.Palette.Background)).Children(func() {
 				ui.Text(strings.Join(ignored, "  ")).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted)).Selectable()
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-			if ui.Button(L("恢复所有已忽略 Agent")).Clicked() {
+			ui.Button(L("恢复所有已忽略 Agent")).OnClick(func() {
 				if err := d.app.Agents.RestoreIgnoredAgents(); err != nil {
 					d.toastErr(err.Error())
 					return
 				}
-				d.settings = d.app.Store.Settings()
-				d.reloadHosts()
+				d.update(func() {
+					d.settings = d.app.Store.Settings()
+					d.reloadHosts()
+				})
 				d.toast(L("已恢复自动发现"))
-			}
+			})
 		}
 		ui.Text(L("在主机的行内「隐藏 Agent」按钮或右键菜单点「隐藏 Agent」会加入这个列表；恢复后，已经上报过的 Agent 会立即回到主机列表。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 	})

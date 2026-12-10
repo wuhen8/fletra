@@ -36,7 +36,7 @@ func TestSFTPPanelXCollapseStates(t *testing.T) {
 			d.openHost(h.ID)
 			tc.prep(d, h)
 			d.sidePanel = sidePanelFiles
-			tt := ui.NewTester(d.view, tc.w, tc.h)
+			tt := ui.NewTester(d.rootView, float32(tc.w), float32(tc.h))
 			tt.Frame()
 			// At the 608px window minimum the panel's X sits outside the
 			// viewport, which is not a reachable user state. Exercise the same

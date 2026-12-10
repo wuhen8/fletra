@@ -24,7 +24,7 @@ func TestUIMultiSessionShot(t *testing.T) {
 	d.currentSession = h.ID
 	d.openHostDoubleClick(h)
 
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	writeTesterShot(t, "/tmp/ui-multi-session.png", tt)
 }

@@ -604,72 +604,18 @@ func (d *desk) detachedHostCanvas(tab workTab, ts *termState) ui.Element {
 	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
 	// TODO(mygo 1.0): InputMethod is gone: el.TextInputClient(client), or el.TextClient(tc)
 	// TODO(mygo 1.0): TextCaret is gone: the text client reports its caret (el.TextInputClient, el.TextClient)
-	canvas := ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText), s.Background(terminalSurface)).Focusable().FocusRing(false).
-		Label(L("主机终端 ") + hostSummaryOr(d, hostID).Name).
-		TextCaret(ts.inputCaret()).InputMethod(!d.settings.TerminalDisableIME).
-		Bind(&ts.handle).
-		Draw(func(p *ui.Painter, r ui.Rect) {
-			d.drawTerminalLocked(p, r, ts, ts.handle.Focused())
-		}).
-		OnClick(func() {
-			ts.handle.Focus()
-		}).
-		HandleInput(func(ev ui.InputEvent) bool {
-			if ev.Kind == ui.InputPointerDown {
-				if ev.Button == 1 {
-					if d.settings.RightClickPaste && ts.shellWriter() != nil {
-						ts.handle.Focus()
-						d.pasteTerminal(ts)
-						return true
-					}
-					return false
-				}
-				if ev.Button != 0 {
-					return false
-				}
-				ts.handle.Focus()
-			}
-			d.terminalInput(ts, ev)
-			return true
-		})
-	canvas.PopoverMenu(func(m *ui.Menu) { d.detachedHostMenuFor(m, tab) })
+	canvas := d.terminalCanvasBox(L("主机终端 ")+hostSummaryOr(d, hostID).Name, ts, func(ev ui.InputEvent) { d.terminalInput(ts, ev) })
+	canvas.ContextMenu(func(m *ui.Menu) { d.detachedHostMenuFor(m, tab) })
 	return canvas
 }
 
 func (d *desk) detachedLocalCanvas(tab workTab, ls *localSession, ts *termState) ui.Element {
-	running := d.localSessionRunning(ls)
+	_ = d.localSessionRunning(ls)
 	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
 	// TODO(mygo 1.0): InputMethod is gone: el.TextInputClient(client), or el.TextClient(tc)
 	// TODO(mygo 1.0): TextCaret is gone: the text client reports its caret (el.TextInputClient, el.TextClient)
-	canvas := ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText), s.Background(terminalSurface)).Focusable().FocusRing(false).
-		Label(L("本地终端 ") + filepathBase(ls.ShellPath)).
-		TextCaret(ts.inputCaret()).InputMethod(!d.settings.TerminalDisableIME).
-		Bind(&ts.handle).
-		Draw(func(p *ui.Painter, r ui.Rect) {
-			d.drawTerminalLocked(p, r, ts, ts.handle.Focused())
-		}).
-		OnClick(func() {
-			ts.handle.Focus()
-		}).
-		HandleInput(func(ev ui.InputEvent) bool {
-			if ev.Kind == ui.InputPointerDown {
-				if ev.Button == 1 {
-					if d.settings.RightClickPaste && running {
-						ts.handle.Focus()
-						d.pasteTerminal(ts)
-						return true
-					}
-					return false
-				}
-				if ev.Button != 0 {
-					return false
-				}
-				ts.handle.Focus()
-			}
-			d.localTerminalInput(ls, ts, ev)
-			return true
-		})
-	canvas.PopoverMenu(func(m *ui.Menu) { d.detachedLocalMenuFor(m, tab, ls) })
+	canvas := d.terminalCanvasBox(L("本地终端 ")+filepathBase(ls.ShellPath), ts, func(ev ui.InputEvent) { d.localTerminalInput(ls, ts, ev) })
+	canvas.ContextMenu(func(m *ui.Menu) { d.detachedLocalMenuFor(m, tab, ls) })
 	return canvas
 }

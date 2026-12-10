@@ -13,7 +13,7 @@ func TestUIHostMenuShot(t *testing.T) {
 		saveHost(t, d.app, HostInput{Name: s.name, Address: "10.0.0.1", Port: 22, Username: "root", AuthMode: AuthPassword, Password: "x", PasswordChanged: true, Group: s.group})
 	}
 	d.reloadHosts()
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if err := tt.RightClick("prod-web-1"); err != nil {
 		t.Fatal(err)

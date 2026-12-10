@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"fmt"
+
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -62,23 +64,38 @@ func modernTheme(base ui.Theme, dark bool) ui.Theme {
 func applyModernTheme(mode string) {
 	c := ui.Current()
 	base := c.Theme()
-	dark := base.Dark
-	switch theme.NormalizeMode(mode) {
-	case theme.Light:
-		dark = false
-	case theme.Dark:
-		dark = true
-	}
-	t := modernTheme(*base, dark)
-	// Keep the system's text scale/contrast preferences without replacing
-	// the app's own background, surface and accent palette.
+	mode = theme.NormalizeMode(mode)
 	prefs := c.Preferences()
 	prefs.Accent = s.Transparent
-	if prefs.TextScale > 0 {
-		t.FontSize = base.FontSize * prefs.TextScale
+	key := mode + "|" + fmt.Sprint(base, prefs)
+	if key == appliedThemeKey {
+		return
 	}
-	c.SetTheme(&t)
+	appliedThemeKey = key
+
+	light := modernTheme(*base, false)
+	dark := modernTheme(*base, true)
+	// Keep the system's text scale without replacing the app's palette.
+	if prefs.TextScale > 0 {
+		light.FontSize = base.FontSize * prefs.TextScale
+		dark.FontSize = base.FontSize * prefs.TextScale
+	}
+	switch mode {
+	case theme.Light:
+		c.SetTheme(&light)
+	case theme.Dark:
+		c.SetTheme(&dark)
+	default:
+		// SetThemes hands the window both palettes and lets the desktop
+		// appearance pick: the palette follows the system, not a single
+		// frozen choice.
+		c.SetThemes(&light, &dark)
+	}
 }
+
+// appliedThemeKey is the theme last handed to the window: setting the same
+// theme again notifies every view bound to it, a rebuild would set it again.
+var appliedThemeKey string
 
 // applyThemeSource synchronizes the native window appearance with the app
 // preference. Headless tests have no window, and their colors come from

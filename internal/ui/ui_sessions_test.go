@@ -82,7 +82,7 @@ func TestHostSidebarDoubleClickAddsSession(t *testing.T) {
 	d.current = h.ID
 	d.currentSession = h.ID
 
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	doubleClickLabel(t, tt, "sidebar-multi")
 	if len(d.tabs) != 2 {

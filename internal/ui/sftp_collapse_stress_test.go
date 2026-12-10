@@ -28,7 +28,7 @@ func TestSFTPPanelCollapseStress(t *testing.T) {
 	}
 	d.screen, d.current = screenHost, h.ID
 	d.sidePanel = sidePanelFiles
-	tt := ui.NewTester(d.view, 948, 440)
+	tt := ui.NewTester(d.rootView, 948, 440)
 	tt.Frame()
 	for i := 0; i < 120; i++ {
 		if err := tt.Click("收起侧栏"); err != nil {

@@ -186,7 +186,7 @@ func (d *desk) termsView() {
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Padding(10, 12, 8, 12), s.Gap(8)).Children(func() {
 		// TODO(mygo 1.0): .RowTracks is an attribute now: put s.Rows(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .ColumnTracks is an attribute now: put s.Columns(…) in the element's Style, given a signal or a function of the state
-		ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Gap(8)).ColumnTracks(gridTracks(cols)...).RowTracks(gridTracks(rows)...).Children(func() {
+		ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Gap(8), s.Columns(s.Tracks(gridTracks(cols)...)), s.Rows(s.Tracks(gridTracks(rows)...))).Children(func() {
 			for _, tab := range tabs {
 				d.termTile(tab)
 			}
@@ -205,16 +205,17 @@ func (d *desk) localTermTile(tab workTab) {
 	if focused {
 		border = s.Palette.Accent.Alpha(0.55)
 	}
-	tile := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(border), s.Overflow(s.Clip)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(border), s.Overflow(s.Clip), s.Hover(s.BorderColor(s.Palette.Accent.Alpha(0.25)))).Children(func() {
 		row := ui.Row().Style(s.Padding(5, 8), s.Gap(6), s.Align(s.Center), s.Background(s.Palette.SurfaceHover), s.Radius(13, 13, 0, 0)).Children(func() {
 			statusDot(localStatusKeyFor(ls), 6)
 			ui.Icon(iconTerminal).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent))
 			ui.Text(ls.Title).Style(s.FontSize(11), s.FontWeight(s.Bold), s.SingleLine(true), s.Grow(1))
 			// TODO(mygo 1.0): .TextColor(statusColor(localStatusKeyFor(ls))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(localStatusTextFor(ls)).Style(s.FontSize(10), s.TextColor(statusColor(localStatusKeyFor(ls))))
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if d.localSessionRunning(ls) && iconButton(iconRefresh, L("重启")).Clicked() {
-				d.restartLocalSession(ls.ID)
+			if d.localSessionRunning(ls) {
+				iconButton(iconRefresh, L("重启")).OnClick(func() {
+					d.restartLocalSession(ls.ID)
+				})
 			}
 			iconButton(iconX, L("关闭终端")).OnClick(func() {
 				d.requestCloseTabs([]workTab{tab})
@@ -268,11 +269,6 @@ func (d *desk) localTermTile(tab workTab) {
 			}
 		})
 	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if tile.Hovered() && !focused {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		tile.BorderColor(s.Palette.Accent.Alpha(0.25))
-	}
 }
 
 func (d *desk) termTile(tab workTab) {
@@ -292,7 +288,7 @@ func (d *desk) termTile(tab workTab) {
 	if focused {
 		border = s.Palette.Accent.Alpha(0.55)
 	}
-	tile := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(border), s.Overflow(s.Clip)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(border), s.Overflow(s.Clip), s.Hover(s.BorderColor(s.Palette.Accent.Alpha(0.25)))).Children(func() {
 		row := ui.Row().Style(s.Padding(5, 8), s.Gap(6), s.Align(s.Center), s.Background(s.Palette.SurfaceHover), s.Radius(13, 13, 0, 0)).Children(func() {
 			statusDot(st, 6)
 			ui.Text(h.Name).Style(s.FontSize(11), s.FontWeight(s.Bold), s.SingleLine(true), s.Grow(1))
@@ -358,11 +354,6 @@ func (d *desk) termTile(tab workTab) {
 			}
 		})
 	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if tile.Hovered() && !focused {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		tile.BorderColor(s.Palette.Accent.Alpha(0.25))
-	}
 }
 
 func (d *desk) terminalCanvas(hostID, session string, ts *termState, focused bool) ui.Element {
@@ -371,42 +362,28 @@ func (d *desk) terminalCanvas(hostID, session string, ts *termState, focused boo
 	// TODO(mygo 1.0): InputMethod is gone: el.TextInputClient(client), or el.TextClient(tc)
 	// TODO(mygo 1.0): TextCaret is gone: the text client reports its caret (el.TextInputClient, el.TextClient)
 	canvas := ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText), s.Background(terminalSurface)).Focusable().FocusRing(false).
-		Label(L("主机终端 ") + hostSummaryOr(d, hostID).Name).
-		TextCaret(ts.inputCaret()).InputMethod(!d.settings.TerminalDisableIME).
-		Bind(&ts.handle).
-		Draw(func(p *ui.Painter, r ui.Rect) {
-			d.drawTerminalLocked(p, r, ts, ts.handle.Focused())
-		}).
-		OnClick(func() {
-			d.termFocus = "host"
-			d.current = hostID
-			d.currentSession = session
-			ts.handle.Focus()
-		}).
-		HandleInput(func(ev ui.InputEvent) bool {
-			if ev.Kind == ui.InputPointerDown {
-				if ev.Button == 1 {
-					if d.settings.RightClickPaste && ts.shellWriter() != nil {
-						d.current = hostID
-						d.currentSession = session
-						ts.handle.Focus()
-						d.pasteTerminal(ts)
-						return true
-					}
-					return false
-				}
-				if ev.Button != 0 {
-					return false
-				}
-				d.termFocus = "host"
-				d.current = hostID
-				d.currentSession = session
-				ts.handle.Focus()
-			}
-			d.terminalInput(ts, ev)
-			return true
-		})
-	canvas.PopoverMenu(func(m *ui.Menu) { d.terminalOptionsMenuFor(m, hostID, session) })
+		Label(L("主机终端 ") + hostSummaryOr(d, hostID).Name)
+	d.wireTerminal(ts, canvas, func(ev ui.InputEvent) { d.terminalInput(ts, ev) })
+	ts.handle = canvas
+	canvas.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind != ui.PointerPress || ev.Button != 0 {
+			return
+		}
+		d.termFocus = "host"
+		d.current = hostID
+		d.currentSession = session
+		ts.handle.Focus()
+	})
+	canvas.Draw(func(p *ui.Painter, r ui.Rect) {
+		d.drawTerminalLocked(p, r, ts, ts.handle.Focused())
+	})
+	canvas.OnClick(func() {
+		d.termFocus = "host"
+		d.current = hostID
+		d.currentSession = session
+		ts.handle.Focus()
+	})
+	canvas.ContextMenu(func(m *ui.Menu) { d.terminalOptionsMenuFor(m, hostID, session) })
 	return canvas
 }
 
@@ -434,8 +411,9 @@ func (d *desk) commandInputPanel(activeID string) {
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Gap(6), s.Padding(8, 10, 8, 10), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Border)).Label(L("底栏面板")).Children(func() {
 		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.commandText in a *ui.Signal and pass it
-		area := ui.TextArea(bindStr(&d.commandText)).
-			Placeholder(L("输入命令，Enter 发送，Shift+Enter 换行；加密变量发送时替换，输出显示 ***")).Style(s.Grow(1), s.MinHeight(72), s.Font("monospace"), s.FontSize(12), s.Width(s.Fill)).Label(L("命令输入框"))
+		area := ui.TextArea(bindStr(&d.commandText))
+		area.Placeholder(L("输入命令，Enter 发送，Shift+Enter 换行；加密变量发送时替换，输出显示 ***"))
+		area.Style(s.Grow(1), s.MinHeight(72), s.Font("monospace"), s.FontSize(12), s.Width(s.Fill)).Label(L("命令输入框"))
 
 		area.OnTextKey(func(k ui.TextKey) bool {
 			if k.Key != ui.KeyEnter || k.Mods != 0 {
@@ -446,7 +424,7 @@ func (d *desk) commandInputPanel(activeID string) {
 			}
 			return true
 		})
-		area.PopoverMenu(d.commandBarMenu)
+		area.ContextMenu(d.commandBarMenu)
 
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(L("发送目标")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
@@ -486,7 +464,7 @@ func (d *desk) commandBlocksPanel(activeID string) {
 					for i := range blocks {
 						b := blocks[i]
 						row := ui.Row().Style(s.Width(s.Fill), s.Gap(9), s.Align(s.Center), s.Padding(7, 9, 7, 9), s.Background(s.Palette.
-							SurfaceHover), s.Radius(8)).Tooltip(b.Command).PopoverMenu(func(m *ui.Menu) {
+							SurfaceHover), s.Radius(8)).Tooltip(b.Command).ContextMenu(func(m *ui.Menu) {
 							m.Item(L("编辑代码块")).OnClick(func() {
 								d.openCommandEdit(b.ID)
 							})
@@ -563,16 +541,14 @@ func (d *desk) commandDock(activeID string) {
 
 	dockButton := func(icon *ui.SVG, active bool, label, tip string, panel string) {
 		var glyph ui.Element
-		b := ui.Button("").Label(label).Tooltip(tip).
-			Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(6), s.Background(barBG), s.BorderWidth(0), s.BorderColor(barBG), s.TextColor(iconFG), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		b := ui.Button("").Label(label).Tooltip(tip)
+		b = b.Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(6), s.Background(barBG), s.BorderWidth(0), s.BorderColor(barBG), s.TextColor(iconFG), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			glyph = ui.Icon(icon).Style(s.Width(18), s.Height(18), s.TextColor(iconFG))
 		})
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+		b.OnHover(func(in bool) { d.tipHold = in })
 		if active {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Style(s.Background(activeBG))
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			glyph.TextColor(activeFG)
+			glyph.Style(s.TextColor(activeFG))
 		} else {
 			b.Style(s.Hover(s.Background(barHover)))
 		}
@@ -581,11 +557,11 @@ func (d *desk) commandDock(activeID string) {
 		})
 	}
 
-	dock := ui.Column().Style(s.Width(s.Fill), s.Overflow(s.Clip), s.Background(barBG), s.Radius(0, 0, 14, 14))
+	dockAttrs := []s.Attr{s.Width(s.Fill), s.Overflow(s.Clip), s.Background(barBG), s.Radius(0, 0, 14, 14)}
 	if expanded {
-		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-		dock.Height(d.dockAreaHeight())
+		dockAttrs = append(dockAttrs, s.Height(d.dockAreaHeight()))
 	}
+	dock := ui.Column().Style(dockAttrs...)
 	dock.Children(func() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if expanded {
@@ -595,22 +571,28 @@ func (d *desk) commandDock(activeID string) {
 				Children(func() {
 					grip = ui.Row().Style(s.Width(46), s.Height(3), s.Radius(2), s.Background(s.Palette.Border))
 				})
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if handle.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				grip.Style(s.Background(s.Palette.Accent.Alpha(0.55)))
-			}
-			// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
-			if _, dy, dragging := handle.Dragged(); dragging {
-				h := d.dockAreaHeight() - dy
-				if h < minDockHeight {
-					h = minDockHeight
+			handle.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.10))))
+			grip.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.55))))
+			handle.OnPointer(func(ev ui.PointerEvent) {
+				switch ev.Kind {
+				case ui.PointerPress:
+					d.dockDragY = ev.Y
+				case ui.PointerMove:
+					if ev.Button != 0 {
+						return
+					}
+					dy := ev.Y - d.dockDragY
+					h := d.dockAreaHeight() - dy
+					if h < minDockHeight {
+						h = minDockHeight
+					}
+					if h > maxDockHeight {
+						h = maxDockHeight
+					}
+					d.dockHeight = h
+					d.invalidate()
 				}
-				if h > maxDockHeight {
-					h = maxDockHeight
-				}
-				d.dockHeight = h
-			}
+			})
 		}
 		ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(barEdge))
 		ui.Row().Style(s.Height(30), s.Width(s.Fill), s.Padding(0, 6), s.Gap(3), s.Align(s.Center), s.Justify(s.End)).

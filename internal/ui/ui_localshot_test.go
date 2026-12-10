@@ -30,7 +30,7 @@ func TestUILocalTerminalShot(t *testing.T) {
 func TestUILocalTerminalDarkShot(t *testing.T) {
 	d := seedLocalShot(t)
 	defer d.app.Close()
-	tester := ui.NewTesterWith(d.view, 1358, 855, ui.TesterOptions{Dark: true})
+	tester := ui.NewTesterWith(d.rootView, 1358, 855, ui.TesterOptions{Dark: true})
 	tester.Frame()
 	writeTesterShot(t, "/tmp/ui-local-dark.png", tester)
 }
@@ -38,7 +38,7 @@ func TestUILocalTerminalDarkShot(t *testing.T) {
 func TestUILocalTerminalCommandShot(t *testing.T) {
 	d := seedLocalShot(t)
 	defer d.app.Close()
-	tester := ui.NewTester(d.view, 1358, 855)
+	tester := ui.NewTester(d.rootView, 1358, 855)
 	tester.Frame()
 	if err := tester.Click("展开命令输入"); err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestUISettingsShellShot(t *testing.T) {
 func TestUILocalTargetMenuShot(t *testing.T) {
 	d := seedLocalShot(t)
 	defer d.app.Close()
-	tester := ui.NewTester(d.view, 1358, 855)
+	tester := ui.NewTester(d.rootView, 1358, 855)
 	tester.Frame()
 	if err := tester.Click("展开命令输入"); err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestUILocalTargetMenuShot(t *testing.T) {
 	if !ok {
 		t.Fatal("command input not found")
 	}
-	tester.RightClickAt(rect.X+rect.W/2, rect.Y+rect.H/2)
+	tester.RightClickAt(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
 	tester.Frame()
 	writeTesterShot(t, "/tmp/ui-local-target-menu.png", tester)
 }

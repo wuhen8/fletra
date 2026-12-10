@@ -56,7 +56,7 @@ func TestHostSideRailPanels(t *testing.T) {
 		NetRxTotal: 2 << 30, NetTxTotal: 1 << 30, UptimeSec: 3 * 86400,
 		Processes: 123, Users: 2, TCPConns: 45,
 	}}
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 	if !tt.HasText("SFTP 文件") || !tt.HasText("主机概况") {
 		t.Fatalf("host rail missing: %q", tt.Texts())

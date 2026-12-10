@@ -128,19 +128,18 @@ func (d *desk) taskSidebarRow(task TaskConfig) {
 	row.OnClick(func() {
 		d.openTask(task.ID)
 	})
-	row.PopoverMenu(func(m *ui.Menu) {
+	row.ContextMenu(func(m *ui.Menu) {
 		m.Item(L("打开任务")).OnClick(func() {
 			d.openTask(task.ID)
 		})
-		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-		if m.Item(L("运行一次")).Checked(true)() {
+		m.Item(L("运行一次")).Checked(true).OnClick(func() {
 			if d.taskRunning {
 				d.toastErr(L("任务正在运行，请先停止或等待完成"))
 				return
 			}
 			d.openTask(task.ID)
 			d.startTaskRun()
-		}
+		})
 		m.Separator()
 		m.Item(L("删除任务")).OnClick(func() {
 			d.deleteTask(task.ID)
@@ -387,10 +386,7 @@ func (d *desk) taskTargetsCard() {
 			ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
 				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 				cb := ui.Checkbox(bindBool(&on), "").Label(L("选择分组 ") + groupDisplayName(group)).Disabled(d.taskRunning)
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				{
-					d.setTaskGroup(group, on)
-				}
+				cb.OnChange(func() { d.setTaskGroup(group, on) })
 				ui.Text(groupDisplayName(group)).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
 				ui.Textf(L("%d 台"), len(d.hostsInGroup(group))).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			})
@@ -448,15 +444,14 @@ func (d *desk) taskTargetsCard() {
 						ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
 							// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 							cb := ui.Checkbox(bindBool(&on), "").Label(L("单独选择 ") + h.Name).Disabled(d.taskRunning)
-							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-							{
+							cb.OnChange(func() {
 								if on {
 									d.taskDraft.HostIDs = append(d.taskDraft.HostIDs, h.ID)
 									d.taskDraft.HostIDs = uniqueNonEmptyIDs(d.taskDraft.HostIDs)
 								} else {
 									d.taskDraft.HostIDs = removeID(d.taskDraft.HostIDs, h.ID)
 								}
-							}
+							})
 							ui.Text(h.Name).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
 							ui.Text(hostAddr(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 						})

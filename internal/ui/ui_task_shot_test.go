@@ -76,7 +76,7 @@ func TestUITaskShot(t *testing.T) {
 	}
 	writeShot(t, "/tmp/ui-task-running.png", d.view, 1358, 855)
 
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if tt.HasText("packed release-v1.4.2") {
 		t.Fatal("host output should stay collapsed before the log is opened")

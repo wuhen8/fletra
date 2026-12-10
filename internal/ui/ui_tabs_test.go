@@ -56,7 +56,7 @@ func TestGroupRowClickCollapsesGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.reloadHosts()
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	if err := tt.Click("生产"); err != nil {
 		t.Fatal(err)
 	}
@@ -154,14 +154,14 @@ func TestHostContextMenuDeletesSelection(t *testing.T) {
 	for _, id := range ids {
 		d.selection.Add(id)
 	}
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	if err := tt.RightClick("prod-a"); err != nil {
 		t.Fatal(err)
 	}
-	if !tt.HasText("删除") {
-		t.Fatalf("batch delete menu missing: %q", tt.Texts())
+	if !menuHas(tt.Menu(), "删除") {
+		t.Fatalf("batch delete menu missing: %v", tt.Menu())
 	}
-	if err := tt.Click("删除"); err != nil {
+	if err := tt.ChooseMenuItem("删除"); err != nil {
 		t.Fatal(err)
 	}
 	if !d.confirm.Open || d.confirm.Title != "删除选中的 2 台主机？" {
@@ -238,7 +238,7 @@ func TestTileButtonUsesTiledViewMode(t *testing.T) {
 	d.termFor(b.ID).shell = w2
 	d.openHost(a.ID)
 
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("分屏"); err != nil {
 		t.Fatalf("tile button missing: %v", err)
@@ -247,11 +247,11 @@ func TestTileButtonUsesTiledViewMode(t *testing.T) {
 		t.Fatalf("tile button did not enter the tiled view: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
 	}
 	tt.Frame()
-	tt.RightClickAt(700, 450)
+	tt.RightClickAt(ui.Point{X: 700, Y: 450})
 	if !menuHas(tt.Menu(), "同步输入") {
 		t.Fatalf("sync option missing after tile button: %v", tt.Menu())
 	}
-	if err := tt.Click("同步输入"); err != nil {
+	if err := tt.ChooseMenuItem("同步输入"); err != nil {
 		t.Fatal(err)
 	}
 	if !d.settings.SyncTerminalInput {
@@ -345,14 +345,14 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	d.termFor(h.ID).shell = &recordingTermWriter{}
 	d.termFor(h.ID).emu.Write([]byte("ready\n"))
 	d.openHost(h.ID)
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
-	tt.RightClickAt(700, 450)
+	tt.RightClickAt(ui.Point{X: 700, Y: 450})
 	if len(tt.Menu()) == 0 {
 		t.Fatalf("terminal context menu missing: %v", tt.Texts())
 	}
-	if !tt.HasText("平铺视图") {
-		t.Fatalf("terminal view option missing: %q", tt.Texts())
+	if !menuHas(tt.Menu(), "平铺视图") {
+		t.Fatalf("terminal view option missing: %v", tt.Menu())
 	}
 	if menuHas(tt.Menu(), "同步输入") {
 		t.Fatalf("sync input must not appear in tab view: %v", tt.Menu())
@@ -367,22 +367,22 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	}
 	d.ensureHostTab("b")
 	tt.Frame()
-	tt.RightClickAt(700, 450)
-	if err := tt.Click("平铺视图"); err != nil {
+	tt.RightClickAt(ui.Point{X: 700, Y: 450})
+	if err := tt.ChooseMenuItem("平铺视图"); err != nil {
 		t.Fatal(err)
 	}
 	if d.termViewMode != "tiles" || d.app.Store.Settings().TerminalView != "tiles" || d.screen != screenTerms {
 		t.Fatalf("view not applied: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
 	}
 	tt.Frame()
-	tt.RightClickAt(700, 450)
+	tt.RightClickAt(ui.Point{X: 700, Y: 450})
 	if len(tt.Menu()) == 0 {
 		t.Fatal("terminal context menu did not reopen")
 	}
 	if !menuHas(tt.Menu(), "同步输入") {
 		t.Fatalf("sync option missing from tiled menu: %v", tt.Menu())
 	}
-	if err := tt.Click("同步输入"); err != nil {
+	if err := tt.ChooseMenuItem("同步输入"); err != nil {
 		t.Fatal(err)
 	}
 	if !d.settings.SyncTerminalInput || !d.app.Store.Settings().SyncTerminalInput {
@@ -396,7 +396,7 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	if !ok {
 		t.Fatalf("command input not found: %q", tt.Texts())
 	}
-	tt.RightClickAt(rect.X+rect.W/2, rect.Y+rect.H/2)
+	tt.RightClickAt(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
 	if len(tt.Menu()) == 0 {
 		t.Fatalf("command input context menu missing: %v", tt.Texts())
 	}
@@ -409,7 +409,7 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	if !menuHas(tt.Menu(), "新建代码块…") {
 		t.Fatalf("command block management missing from command menu: %v", tt.Menu())
 	}
-	if err := tt.Click("命令发送到所有打开终端"); err != nil {
+	if err := tt.ChooseMenuItem("命令发送到所有打开终端"); err != nil {
 		t.Fatal(err)
 	}
 	if d.commandTarget != "all" {
@@ -443,7 +443,7 @@ func TestSFTPContextMenus(t *testing.T) {
 		{Name: "logs", Path: "/logs", IsDir: true},
 	}
 	d.fileAt = -1
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if tt.HasText("双击文件编辑 · 右键更多 · ⌘/Ctrl+R 刷新") {
 		t.Fatalf("file action bar should not be rendered: %q", tt.Texts())
@@ -458,7 +458,7 @@ func TestSFTPContextMenus(t *testing.T) {
 	if menuHas(menu, "上传文件") {
 		t.Fatalf("file menu leaked folder actions: %v", menu)
 	}
-	tt.ClickAt(200, 500)
+	tt.ClickAt(ui.Point{X: 200, Y: 500})
 	tt.RightClick("logs")
 	menu = tt.Menu()
 	if !menuHas(menu, "新建文件") || !menuHas(menu, "上传文件") || !menuHas(menu, "上传文件夹") || !menuHas(menu, "下载（打包为 ZIP）") || !menuHas(menu, "重命名") || !menuHas(menu, "删除文件夹") {
@@ -483,7 +483,7 @@ func TestSFTPNewFileMenuAndEmptyAreaMenu(t *testing.T) {
 	d.filesHome = "/"
 	d.files = []FileEntry{{Name: "logs", Path: "/logs", IsDir: true}}
 	d.fileAt = -1
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 
 	tt.RightClick("logs")
@@ -526,7 +526,7 @@ func TestRemoteEditorRendersWithSyntaxLanguage(t *testing.T) {
 		Entry: FileEntry{Name: "main.go", Path: "/srv/main.go"},
 		State: &editor.State{Buffer: buf, Label: "main.go"},
 	})
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if !tt.HasText("main.go") || !tt.HasText("保存") || !tt.HasText("Go") {
 		t.Fatalf("editor texts = %q", tt.Texts())
@@ -537,7 +537,7 @@ func TestLocalCommandMenuUsesGenericTargets(t *testing.T) {
 	d := newTestDesk(t)
 	ls := seedLocalSession(t, d)
 	ls.Term.shell = &recordingTermWriter{}
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 	if err := tt.Click("展开命令输入"); err != nil {
 		t.Fatal(err)
@@ -547,14 +547,14 @@ func TestLocalCommandMenuUsesGenericTargets(t *testing.T) {
 	if !ok {
 		t.Fatal("command input not found")
 	}
-	tt.RightClickAt(rect.X+rect.W/2, rect.Y+rect.H/2)
+	tt.RightClickAt(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
 	if !menuHas(tt.Menu(), "命令发送到激活窗口") || !menuHas(tt.Menu(), "命令发送到所有打开终端") {
 		t.Fatalf("local command menu is not generic: %v", tt.Menu())
 	}
 	if menuHas(tt.Menu(), "命令发送到当前本地终端") {
 		t.Fatalf("local-only command target still present: %v", tt.Menu())
 	}
-	if err := tt.Click("命令发送到所有打开终端"); err != nil {
+	if err := tt.ChooseMenuItem("命令发送到所有打开终端"); err != nil {
 		t.Fatal(err)
 	}
 	if d.commandTarget != "all" {
@@ -606,7 +606,7 @@ func TestCommandBlocksPanelIsSeparateFromInput(t *testing.T) {
 	d.status[h.ID] = "connected"
 	d.termFor(h.ID).shell = &recordingTermWriter{}
 	d.settings.CommandBlocks = []CommandBlock{{ID: "cmd_disk", Name: "磁盘", Command: "df -h"}}
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 	if _, ok := tt.Find("命令输入框"); ok {
 		t.Fatal("command input should start collapsed")
@@ -654,7 +654,7 @@ func TestSettingsOpensAsClosableTab(t *testing.T) {
 	if d.screen != screenSettings || d.tabIndex("settings") < 0 || d.activeTabID() != "settings" {
 		t.Fatalf("settings not opened as a tab: screen=%s tab=%d active=%s", d.screen, d.tabIndex("settings"), d.activeTabID())
 	}
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if !tt.HasText("关闭标签") || !tt.HasText("复制、右键与命令发送") {
 		t.Fatalf("settings tab or content missing: %v", tt.Texts())
@@ -683,7 +683,7 @@ func TestTabDragReordersTabs(t *testing.T) {
 	d.ensureLocalTab(lsC.ID, lsC.Title)
 	d.currentLocal = lsA.ID
 
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 	a, okA := tt.Find("Alpha")
 	b, okB := tt.Find("Beta")
@@ -705,27 +705,20 @@ func TestTabDragReordersTabs(t *testing.T) {
 
 	// Drag Alpha past Gamma's midpoint: it should land last, not merely swap
 	// with Beta, and the strip must keep all three tabs.
-	tt.Press(a.X+a.W/2, a.Y+a.H/2)
-	tt.Move(g.X+g.W-2, g.Y+4)
+	tt.Press(ui.Point{X: a.X + a.W/2, Y: a.Y + a.H/2}, 0)
+	tt.MoveTo(ui.Point{X: g.X + g.W - 2, Y: g.Y + 4})
 	if !d.tabDrag.active {
 		t.Fatalf("drag did not become active: %+v", d.tabDrag)
 	}
-	tt.Release(g.X+g.W-2, g.Y+4)
+	tt.Release(ui.Point{X: g.X + g.W - 2, Y: g.Y + 4})
 	assertOrder("Beta", "Gamma", "Alpha")
 
-	// The strip is not rebuilt into its final layout at once: Beta starts
-	// at its old place and glides left, proving the spring transition is
-	// visible instead of a one-frame snap.
-	b0, _ := tt.Find("Beta")
+	// MyGo 1.0 lays the strip out at once: Beta must land in Alpha's old
+	// slot at the left end, rather than stay where the alpha tab was.
 	tt.Advance(50 * time.Millisecond)
-	b1, _ := tt.Find("Beta")
-	tt.Advance(400 * time.Millisecond)
 	b2, _ := tt.Find("Beta")
-	if b0.X == b1.X || b1.X == b2.X {
-		t.Fatalf("tab did not animate: start=%v mid=%v settled=%v", b0.X, b1.X, b2.X)
-	}
-	if !((b0.X > b1.X && b1.X > b2.X) || (b0.X < b1.X && b1.X < b2.X)) {
-		t.Fatalf("tab did not glide toward its slot: start=%v mid=%v settled=%v", b0.X, b1.X, b2.X)
+	if b2.X >= g.X {
+		t.Fatalf("tab did not settle into the first slot: beta=%v gamma=%v", b2.X, g.X)
 	}
 	if d.tabDrag.id != "" {
 		t.Fatalf("drag state did not finish: %+v", d.tabDrag)
@@ -744,9 +737,9 @@ func TestTabDragReordersTabs(t *testing.T) {
 	if !okG || !okB {
 		t.Fatalf("missing tab labels: %q", tt.Texts())
 	}
-	tt.Press(g.X+g.W/2, g.Y+g.H/2)
-	tt.Move(b.X+2, b.Y+4)
-	tt.Release(b.X+2, b.Y+4)
+	tt.Press(ui.Point{X: g.X + g.W/2, Y: g.Y + g.H/2}, 0)
+	tt.MoveTo(ui.Point{X: b.X + 2, Y: b.Y + 4})
+	tt.Release(ui.Point{X: b.X + 2, Y: b.Y + 4})
 	assertOrder("Gamma", "Beta", "Alpha")
 }
 

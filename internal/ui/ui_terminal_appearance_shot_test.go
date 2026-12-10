@@ -10,7 +10,7 @@ func TestUITerminalAppearanceShot(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	d.openSettings()
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if !tt.HasText("终端外观") {
 		t.Fatal("terminal appearance card missing")

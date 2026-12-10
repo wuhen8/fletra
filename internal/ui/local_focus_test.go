@@ -15,7 +15,7 @@ func TestNewLocalTerminalTakesFocus(t *testing.T) {
 	ls.Term.shell = &fakeTermWriter{}
 	d.focusLocalSession(ls.ID)
 
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	if !d.localSessionRunning(ls) {
 		t.Fatalf("local shell did not start: %q", tt.Texts())

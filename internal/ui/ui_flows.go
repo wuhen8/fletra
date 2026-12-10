@@ -129,7 +129,7 @@ func (d *desk) flowSidebarRow(o OrchestrationConfig) {
 	row.OnClick(func() {
 		d.openFlow(o.ID)
 	})
-	row.PopoverMenu(func(m *ui.Menu) {
+	row.ContextMenu(func(m *ui.Menu) {
 		m.Item(L("打开编排包")).OnClick(func() {
 			d.openFlow(o.ID)
 		})
@@ -355,14 +355,13 @@ func (d *desk) flowResourceCard() {
 			labeledIconButton(iconDownload, L("导出编排包")).OnClick(func() {
 				d.exportCurrentFlow()
 			})
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-			if primaryIconButton(iconPlay, L("创建任务")).Clicked() {
+			primaryIconButton(iconPlay, L("创建任务")).OnClick(func() {
 				if d.flowDraft.ID == "" {
 					d.toastErr(L("请先保存编排包"))
 					return
 				}
 				d.newTaskForFlow(d.flowDraft.ID)
-			}
+			})
 		})
 		ui.Text(L("导出包含脚本、说明、执行身份、输入文件和结果路径；不包含主机选择。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.MaxLines(3))
 	})

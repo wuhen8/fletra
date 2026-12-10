@@ -86,15 +86,14 @@ func (d *desk) settingsSecretsPanel() {
 				ui.Button(L("覆盖")).OnClick(func() {
 					d.openSecretForm("overwrite", name)
 				})
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-				if ui.Button(L("删除")).Clicked() {
+				ui.Button(L("删除")).OnClick(func() {
 					if err := d.app.DeleteSecretVariable(name); err != nil {
 						d.settingsErr = err.Error()
 						return
 					}
-					d.settings = d.app.Store.Settings()
+					d.update(func() { d.settings = d.app.Store.Settings() })
 					d.toast(L("加密变量已删除"))
-				}
+				})
 			})
 		}
 	})
@@ -178,7 +177,8 @@ func (d *desk) secretModalView() {
 			} else if f.Mode == "reveal" || f.Mode == "overwrite" {
 				ui.Field(L("保护密码"), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Password in a *ui.Signal and pass it
-					ui.TextInput(bindStr(&f.Password)).Password(true).Style(s.Height(34)).Label(L("保护密码"))
+					input := ui.TextInput(bindStr(&f.Password)).Password(true).Style(s.Height(34)).Label(L("保护密码"))
+					input.AutoFocus()
 				})
 				if f.Mode == "overwrite" {
 					ui.Field(L("新的加密内容"), func() {
@@ -241,6 +241,7 @@ func (d *desk) submitSecretForm() {
 		f.Revealed = d.app.SecretVariableValue(f.Name)
 		f.Password = ""
 		f.Err = ""
+		d.invalidate()
 		return
 	case "add", "overwrite":
 		if f.Mode == "overwrite" && !d.app.VerifySecretProtection(f.Password) {

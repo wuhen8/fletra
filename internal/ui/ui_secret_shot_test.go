@@ -80,7 +80,7 @@ func TestUISecretRevealNeedsPassword(t *testing.T) {
 	}
 	d.settingsTab = "secrets"
 	d.openSettings()
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if tt.HasText("dpl_9f3c2a7b") {
 		t.Fatal("secret plaintext is visible before unlocking")

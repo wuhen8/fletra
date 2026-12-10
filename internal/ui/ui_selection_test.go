@@ -12,19 +12,23 @@ func deferredClose(t *testing.T, d *desk) {
 	t.Cleanup(d.app.Close)
 }
 
-// doubleClickLabel sends two clicks close enough together for a normal
-// double-click, after a gap that prevents a previous click on the same row
-// from being counted.
+// doubleClickLabel double-clicks the element labeled s: one click counted
+// twice by the platform, as a fast second press is.
 func doubleClickLabel(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
 	tt.Advance(time.Second)
-	if err := tt.Click(label); err != nil {
-		t.Fatal(err)
+	r, ok := tt.Find(label)
+	if !ok {
+		t.Fatalf("no element labeled %q", label)
 	}
-	tt.Frame()
-	if err := tt.Click(label); err != nil {
-		t.Fatal(err)
+	// The first click makes the row the element last clicked, so the
+	// platform's count of 2 is a double click on it, not on a new one.
+	tt.ClickCount(r.Center(), 1)
+	r, ok = tt.Find(label)
+	if !ok {
+		t.Fatalf("no element labeled %q", label)
 	}
+	tt.ClickCount(r.Center(), 2)
 	tt.Frame()
 }
 
@@ -40,13 +44,13 @@ func TestSidebarModifierSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.reloadHosts()
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 	if _, ok := tt.Find("选择 prod-a"); ok {
 		t.Fatalf("checkbox should stay hidden before multi-select: %q", tt.Texts())
 	}
 
-	if err := tt.ClickWith(ui.Cmd, "prod-a"); err != nil {
+	if err := clickWith(tt, ui.Cmd, "prod-a"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -56,7 +60,7 @@ func TestSidebarModifierSelection(t *testing.T) {
 	if _, ok := tt.Find("选择 prod-a"); !ok {
 		t.Fatalf("checkbox not shown after starting selection: %q", tt.Texts())
 	}
-	if err := tt.ClickWith(ui.Cmd, "prod-b"); err != nil {
+	if err := clickWith(tt, ui.Cmd, "prod-b"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -70,7 +74,7 @@ func TestSidebarModifierSelection(t *testing.T) {
 	if d.selection.Has(a.ID) || d.selection.Len() != 1 {
 		t.Fatalf("checkbox toggle off: selected=%v", d.selectedIDs())
 	}
-	if err := tt.ClickWith(ui.Cmd, "prod-a"); err != nil {
+	if err := clickWith(tt, ui.Cmd, "prod-a"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -136,13 +140,13 @@ func TestGroupCheckboxSelection(t *testing.T) {
 	}
 	d.reloadHosts()
 	d.expandedGroups["生产"] = false
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 	if _, ok := tt.Find("选择本组 生产"); ok {
 		t.Fatalf("group checkbox should stay hidden before multi-select: %q", tt.Texts())
 	}
 
-	if err := tt.ClickWith(ui.Cmd, "生产"); err != nil {
+	if err := clickWith(tt, ui.Cmd, "生产"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -201,19 +205,20 @@ func TestHostContextMenuUsesSelection(t *testing.T) {
 	d.reloadHosts()
 	d.selection.Add(a.ID)
 	d.selection.Add(b.ID)
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 
 	if err := tt.RightClick("prod-a"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	menu := tt.Menu()
 	for _, stale := range []string{"打开主机", "连接终端", "连接选中的 2 台主机", "删除选中的主机", "编辑主机"} {
-		if tt.HasText(stale) {
-			t.Fatalf("host menu still has long or redundant item %q: %q", stale, tt.Texts())
+		if menuHas(menu, stale) {
+			t.Fatalf("host menu still has long or redundant item %q: %v", stale, menu)
 		}
 	}
-	if err := tt.Click("删除"); err != nil {
+	if err := tt.ChooseMenuItem("删除"); err != nil {
 		t.Fatalf("short delete item missing: %v", err)
 	}
 	if !d.confirm.Open || d.confirm.Title != "删除选中的 2 台主机？" {
@@ -228,28 +233,29 @@ func TestSingleHostContextMenuIsShort(t *testing.T) {
 	deferredClose(t, d)
 	saveHost(t, d.app, HostInput{Name: "single", Address: "127.0.0.1", Port: 1})
 	d.reloadHosts()
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 	if err := tt.RightClick("single"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	menu := tt.Menu()
 	for _, stale := range []string{"打开主机", "连接终端", "连接主机"} {
-		if tt.HasText(stale) {
-			t.Fatalf("single host menu still has redundant item %q: %q", stale, tt.Texts())
+		if menuHas(menu, stale) {
+			t.Fatalf("single host menu still has redundant item %q: %v", stale, menu)
 		}
 	}
 	for _, want := range []string{"连接", "编辑主机", "删除"} {
-		if !tt.HasText(want) {
-			t.Fatalf("single host menu is missing %q: %q", want, tt.Texts())
+		if !menuHas(menu, want) {
+			t.Fatalf("single host menu is missing %q: %v", want, menu)
 		}
 	}
 	for _, stale := range []string{"删除选中", "删除选中的"} {
-		if tt.HasText(stale) {
-			t.Fatalf("single host menu kept a second delete variant %q: %q", stale, tt.Texts())
+		if menuHas(menu, stale) {
+			t.Fatalf("single host menu kept a second delete variant %q: %v", stale, menu)
 		}
 	}
-	if err := tt.Click("编辑主机"); err != nil {
+	if err := tt.ChooseMenuItem("编辑主机"); err != nil {
 		t.Fatalf("edit item missing: %v", err)
 	}
 	if !d.hostModal {
@@ -261,7 +267,7 @@ func TestSingleHostContextMenuIsShort(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("删除"); err != nil {
+	if err := tt.ChooseMenuItem("删除"); err != nil {
 		t.Fatalf("short delete item missing: %v", err)
 	}
 	if !d.confirm.Open || d.confirm.Title != "删除 “single”？" {
@@ -303,13 +309,13 @@ func TestBatchEntryFromSelection(t *testing.T) {
 		}
 	}
 	d.reloadHosts()
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
-	if err := tt.ClickWith(ui.Cmd, "prod-a"); err != nil {
+	if err := clickWith(tt, ui.Cmd, "prod-a"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.ClickWith(ui.Cmd, "prod-b"); err != nil {
+	if err := clickWith(tt, ui.Cmd, "prod-b"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

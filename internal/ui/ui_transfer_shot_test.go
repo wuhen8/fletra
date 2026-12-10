@@ -64,7 +64,7 @@ func TestUIPastePromptShot(t *testing.T) {
 		FenceRemoved: true,
 		TrailingLine: false,
 	}
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	writeTesterShot(t, "/tmp/ui-paste-prompt.png", tt)
 	if len(tt.Texts()) == 0 {

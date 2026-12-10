@@ -503,9 +503,10 @@ func (d *desk) settingsCredentialsPanel() {
 						ui.Text(cv.KeyPath).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 					}
 				})
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-				if !cv.IsDefault && ui.Button(L("设为默认")).Clicked() {
-					d.setDefaultCredential(cv.ID)
+				if !cv.IsDefault {
+					ui.Button(L("设为默认")).OnClick(func() {
+						d.setDefaultCredential(cv.ID)
+					})
 				}
 				ui.Button(L("编辑")).OnClick(func() {
 					d.openCredential(&cv)

@@ -9,11 +9,17 @@ import (
 
 func clickMenuLabel(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
+	if menuHas(tt.Menu(), label) {
+		if err := tt.ChooseMenuItem(label); err != nil {
+			t.Fatalf("choose menu item %q: %v", label, err)
+		}
+		return
+	}
 	r, ok := tt.Find(label)
 	if !ok {
 		t.Fatalf("menu label %q not found: %v", label, tt.Texts())
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 }
 
 func TestUICommandBlocksShot(t *testing.T) {
@@ -46,7 +52,7 @@ func TestUICommandBlockInsertMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.openCommands()
-	tt := ui.NewTester(d.view, 1358, 760)
+	tt := ui.NewTester(d.rootView, 1358, 760)
 	tt.Frame()
 	if err := tt.Click("插入操作"); err != nil {
 		t.Fatal(err)
@@ -99,7 +105,7 @@ func TestUIEnglishCommandBlocksModal(t *testing.T) {
 		Command: "ssh root@10.0.0.12\n{{@enter}}\n{{@expect \"Password:\" 10s}}\n{{secret.ROOT_PASSWORD}}\n{{@enter}}\nwhoami\n{{@enter}}",
 	}}
 	d.openCommandEdit("block-jump")
-	tt := ui.NewTester(d.view, 1358, 760)
+	tt := ui.NewTester(d.rootView, 1358, 760)
 	tt.Frame()
 	assertNoHan(t, "English command block modal", tt.Texts())
 	writeTesterShot(t, "/tmp/ui-en-command-blocks.png", tt)
@@ -128,7 +134,7 @@ func TestUISecretInsertAvoidsActionLine(t *testing.T) {
 	d.commandForm.Command = "{{@enter}}"
 	d.commandResetCaret = true
 	d.commandSelStart, d.commandSelEnd = 0, 0
-	tt := ui.NewTester(d.view, 1358, 760)
+	tt := ui.NewTester(d.rootView, 1358, 760)
 	tt.Frame()
 	if err := tt.Click("插入操作"); err != nil {
 		t.Fatal(err)
@@ -161,7 +167,7 @@ func TestUICommandBlockFormatError(t *testing.T) {
 	if err := blockFormatError(d.commandForm.Command); err == nil {
 		t.Fatal("invalid block reported no format error")
 	}
-	tt := ui.NewTester(d.view, 1358, 760)
+	tt := ui.NewTester(d.rootView, 1358, 760)
 	tt.Frame()
 	if !tt.HasText("格式错误：") {
 		t.Fatalf("format error not shown: %v", tt.Texts())
@@ -182,7 +188,7 @@ func TestUIBlockSecretPickerManyVariables(t *testing.T) {
 		}
 	}
 	d.openCommands()
-	tt := ui.NewTester(d.view, 1200, 700)
+	tt := ui.NewTester(d.rootView, 1200, 700)
 	tt.Frame()
 	if err := tt.Click("插入操作"); err != nil {
 		t.Fatal(err)
@@ -213,7 +219,7 @@ func TestUICommandBlockPanelPlusAndContextMenu(t *testing.T) {
 	d.status[h.ID] = "connected"
 	d.settings.CommandBlocks = []CommandBlock{{ID: "cmd_disk", Name: "查看磁盘", Command: "df -h"}}
 	d.bottomPanel = bottomPanelBlocks
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if !tt.HasText("添加代码块") {
 		t.Fatalf("plus button missing: %v", tt.Texts())
@@ -231,8 +237,8 @@ func TestUICommandBlockPanelPlusAndContextMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("编辑代码块") || !tt.HasText("删除代码块") {
-		t.Fatalf("row context menu missing: %v", tt.Texts())
+	if !menuHas(tt.Menu(), "编辑代码块") || !menuHas(tt.Menu(), "删除代码块") {
+		t.Fatalf("row context menu missing: %v", tt.Menu())
 	}
 	writeTesterShot(t, "/tmp/ui-block-context-menu.png", tt)
 	clickMenuLabel(t, tt, "编辑代码块")
@@ -263,7 +269,7 @@ func TestUICommandBlockErrorKeepsModalHeight(t *testing.T) {
 	defer d.app.Close()
 	d.openCommands()
 	d.commandForm.Command = "df -h"
-	tt := ui.NewTester(d.view, 1358, 760)
+	tt := ui.NewTester(d.rootView, 1358, 760)
 	tt.Frame()
 	before, ok := tt.Find("添加代码块")
 	if !ok {

@@ -13,7 +13,7 @@ func TestUIGroupShot(t *testing.T) {
 		saveHost(t, d.app, HostInput{Name: s.name, Address: "10.0.0.1", Port: 22, Username: "root", AuthMode: AuthPassword, Password: "x", PasswordChanged: true, Group: s.group})
 	}
 	d.reloadHosts()
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if err := tt.RightClick("web"); err != nil {
 		t.Fatal(err)
@@ -28,7 +28,7 @@ func TestUIGroupPromptShot(t *testing.T) {
 	saveHost(t, d.app, HostInput{Name: "prod-web-1", Address: "10.0.0.11", Port: 22, Username: "deploy", AuthMode: AuthPassword, Password: "x", PasswordChanged: true, Group: "web"})
 	d.reloadHosts()
 	d.promptNewGroup(nil)
-	tt := ui.NewTester(d.view, 1200, 760)
+	tt := ui.NewTester(d.rootView, 1200, 760)
 	tt.Frame()
 	writeTesterShot(t, "/tmp/ui-group-prompt.png", tt)
 }
@@ -40,7 +40,7 @@ func TestUIGroupDarkShot(t *testing.T) {
 		saveHost(t, d.app, HostInput{Name: s.name, Address: "10.0.0.1", Port: 22, Username: "root", AuthMode: AuthPassword, Password: "x", PasswordChanged: true, Group: s.group})
 	}
 	d.reloadHosts()
-	tt := ui.NewTesterWith(d.view, 1358, 855, ui.TesterOptions{Dark: true})
+	tt := ui.NewTesterWith(d.rootView, 1358, 855, ui.TesterOptions{Dark: true})
 	tt.Frame()
 	if err := tt.RightClick("web"); err != nil {
 		t.Fatal(err)

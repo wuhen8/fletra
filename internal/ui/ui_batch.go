@@ -528,7 +528,7 @@ func (d *desk) batchRow(id string) {
 		if multi {
 			targets = d.selectedIDs()
 		}
-		el.PopoverMenu(func(m *ui.Menu) {
+		el.ContextMenu(func(m *ui.Menu) {
 			m.Item(L("连接")).OnClick(func() {
 				if h, ok := d.host(id); ok {
 					d.openHostPrimary(h)

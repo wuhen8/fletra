@@ -20,7 +20,7 @@ func newScrollTestTerm(t *testing.T) (*termState, *captureTermWriter) {
 func wheelUp(d *desk, ts *termState) {
 	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputScroll, X: 20, Y: 50, DY: -60})
+	d.terminalScroll(ts, ui.ScrollEvent{X: 20, Y: 50, DY: -60})
 }
 
 func TestTerminalWheelScrollsMainScrollback(t *testing.T) {

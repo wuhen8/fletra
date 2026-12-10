@@ -191,12 +191,13 @@ func TestQuitModalUsesSharedDialog(t *testing.T) {
 		Message: "还有正在使用的连接或运行中的任务。",
 		Detail:  "1 个连接正在使用\n\n未保存的工作可能会丢失。",
 	}
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	writeTesterShot(t, "/tmp/ui-modal-quit.png", tt)
 	if err := tt.Click("取消"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Frame()
 	tt.Frame()
 	if d.quitModal.Open || d.closePrompting.Load() {
 		t.Fatalf("cancel left quit prompt open: open=%v prompting=%v", d.quitModal.Open, d.closePrompting.Load())

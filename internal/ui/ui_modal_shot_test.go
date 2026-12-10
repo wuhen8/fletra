@@ -11,7 +11,7 @@ func TestUIModalShot(t *testing.T) {
 	defer d.app.Close()
 	saveHost(t, d.app, HostInput{Name: "prod-web-1", Address: "10.0.0.11", Port: 22, Username: "deploy", AuthMode: AuthPassword, Password: "x", PasswordChanged: true, Group: "web"})
 	d.reloadHosts()
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 
 	d.openNewHost()

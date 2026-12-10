@@ -100,7 +100,7 @@ func TestTerminalMouseClickAndDragAreForwarded(t *testing.T) {
 	w.data = nil
 	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, X: 25, Y: 17})
+	d.terminalInput(ts, ui.InputEvent{Kind: inputPointerMove, Button: 0, X: 25, Y: 17})
 	if got := string(w.data); got != "\x1b[<32;4;2M" {
 		t.Fatalf("drag wrote %q", got)
 	}
@@ -217,7 +217,7 @@ func TestAltDragSelectsRectangle(t *testing.T) {
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Mods: ui.Alt, X: 9, Y: 1})
 	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerMove, Button: 0, Mods: ui.Alt, X: 25, Y: 17})
+	d.terminalInput(ts, ui.InputEvent{Kind: inputPointerMove, Button: 0, Mods: ui.Alt, X: 25, Y: 17})
 	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerUp, Button: 0, Mods: ui.Alt, X: 25, Y: 17})
 	if got := ts.selectionText(); got != "bcd\nhij" {

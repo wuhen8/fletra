@@ -10,7 +10,7 @@ import (
 
 func writeDarkShot(t *testing.T, fn string, v func(), w, h int) {
 	t.Helper()
-	tt := ui.NewTesterWith(v, w, h, ui.TesterOptions{Dark: true})
+	tt := ui.NewTesterWith(v, float32(w), float32(h), ui.TesterOptions{Dark: true})
 	tt.Frame()
 	f, err := os.Create(fn)
 	if err != nil {

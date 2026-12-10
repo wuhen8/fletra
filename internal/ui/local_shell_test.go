@@ -93,7 +93,7 @@ func TestNativeLocalTerminalView(t *testing.T) {
 	ls.Term.emu.WriteString("$ echo local terminal\r\nlocal terminal\r\n$ ")
 	ls.Term.shell = &fakeTermWriter{}
 
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	if !tt.HasText("终端区域") || !tt.HasText("本地终端") {
 		t.Fatalf("local terminal view missing: %q", tt.Texts())
@@ -110,9 +110,9 @@ func TestNativeLocalTerminalView(t *testing.T) {
 	if tt.Image() == nil {
 		t.Fatal("no local terminal frame")
 	}
-	tt.Press(600, 300)
+	tt.Press(ui.Point{X: 600, Y: 300}, 0)
 	tt.Frame()
-	tt.Release(600, 300)
+	tt.Release(ui.Point{X: 600, Y: 300})
 	tt.Frame()
 	d.closeLocalTerminal()
 }
@@ -123,7 +123,7 @@ func TestTerminalTakesText(t *testing.T) {
 	w := &fakeTermWriter{}
 	ls.Term.shell = w
 
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	active, _ := tt.TextInputActive()
 	if !active {
@@ -319,7 +319,7 @@ func TestTerminalSendsArrowKeys(t *testing.T) {
 	ls := seedLocalSession(t, d)
 	w := &fakeTermWriter{}
 	ls.Term.shell = w
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	tt.Key(0, ui.KeyDown)
 	if got := w.String(); got != "\x1b[B" && got != "\x1bOB" {

@@ -25,7 +25,7 @@ func TestTerminalFocusRequestAfterConnect(t *testing.T) {
 	ts := d.termFor(h.ID)
 	ts.shell = stubTermWriter{}
 
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	// Move focus away, as clicking the host list after connecting would.
 	if err := tt.Click("搜索主机"); err != nil {
@@ -60,7 +60,7 @@ func TestTerminalFocusFollowsTabSwitch(t *testing.T) {
 	d.openHost(h2.ID)
 	d.termFor(h2.ID).shell = stubTermWriter{}
 
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	// Clicking the sidebar search takes focus away from the terminal. The
 	// tab switch should hand it back without a second click on the canvas.
@@ -103,7 +103,7 @@ func TestTerminalFocusFollowsSplitTabSwitch(t *testing.T) {
 	d.termFor(h2.ID).shell = stubTermWriter{}
 	d.openTermsView()
 
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	if err := tt.Click("搜索主机"); err != nil {
 		t.Fatal(err)
@@ -165,7 +165,7 @@ func TestTerminalFocusRequestIsNotLostAfterShellStarts(t *testing.T) {
 	d.openHost(h.ID)
 	ts := d.termFor(h.ID)
 	ts.wantFocus = true
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	ts.shell = stubTermWriter{}
 	tt.Frame()

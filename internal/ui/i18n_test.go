@@ -113,7 +113,7 @@ func TestEnglishUIHasNoChineseText(t *testing.T) {
 		t.Fatalf("language = %q, want English", currentLocale())
 	}
 
-	tt := ui.NewTester(d.view, 1200, 800)
+	tt := ui.NewTester(d.rootView, 1200, 800)
 	tt.Frame()
 	assertNoHan(t, "overview", tt.Texts())
 	if tt.HasText("Overview") || !tt.HasText("Packages define content; tasks choose hosts") || !tt.HasText("No hosts yet") {

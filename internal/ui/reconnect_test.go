@@ -108,7 +108,7 @@ func TestCtrlRReconnectsDisconnectedHost(t *testing.T) {
 	ts.err = "连接失败"
 	d.status[h.ID] = "error"
 
-	tt := ui.NewTester(d.view, 1200, 760)
+	tt := ui.NewTester(d.rootView, 1200, 760)
 	tt.Frame()
 	before := ts.attempt.Load()
 	tt.Key(ui.Cmd, ui.KeyR)

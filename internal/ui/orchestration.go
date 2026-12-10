@@ -125,10 +125,12 @@ func (d *desk) openFlow(id string) {
 }
 
 func (d *desk) openFlows() {
+	defer d.bumpView()
 	d.leftCollapsed = false
 	d.section = "flows"
 	if d.screen == screenFlow || d.flowDraft.ID != "" {
 		d.screen = screenFlow
+		d.bumpView()
 		return
 	}
 	if len(d.flows) > 0 {

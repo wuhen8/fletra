@@ -160,10 +160,18 @@ func (d *desk) promptQuitFor(work activeWork, then func()) bool {
 func (d *desk) quitModalView() {
 	st := &d.quitModal
 	if !st.Open {
+		// The dialog was closed without confirming (cancel or window close).
+		d.closePrompting.Store(false)
+		st.Then = nil
 		return
 	}
+	action := st.Then
+	closePrompt := func() {
+		d.closePrompting.Store(false)
+		st.Then = nil
+	}
 
-	confirmed := alertCard(alertOptions{
+	alertCard(alertOptions{
 		Open:         &st.Open,
 		Width:        480,
 		Title:        st.Title,
@@ -173,6 +181,13 @@ func (d *desk) quitModalView() {
 		CancelLabel:  L("取消"),
 		ConfirmLabel: L("退出"),
 		FocusCancel:  true,
+		OnCancel:     closePrompt,
+		OnConfirm: func() {
+			closePrompt()
+			if action != nil {
+				action()
+			}
+		},
 		Body: func() {
 			lines := strings.Split(st.Detail, "\n")
 			last := -1
@@ -192,7 +207,6 @@ func (d *desk) quitModalView() {
 						color = s.Palette.Danger
 					}
 					ui.Row().Style(s.Width(s.Fill), s.Gap(9), s.Align(s.Center)).Children(func() {
-						// TODO(mygo 1.0): .Background(color.Alpha(0.85)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Box().Style(s.Width(5), s.Height(5), s.Radius(3), s.Background(color.Alpha(0.85)))
 						ui.Text(line).Style(s.FontSize(12), s.TextColor(color), s.Grow(1))
 					})
@@ -200,15 +214,6 @@ func (d *desk) quitModalView() {
 			})
 		},
 	})
-	if st.Open {
-		return
-	}
-	d.closePrompting.Store(false)
-	action := st.Then
-	st.Then = nil
-	if confirmed && action != nil {
-		action()
-	}
 }
 
 func (d *desk) shutdown() {

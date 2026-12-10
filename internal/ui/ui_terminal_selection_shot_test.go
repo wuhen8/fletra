@@ -20,7 +20,7 @@ func TestUITerminalSelectionShot(t *testing.T) {
 	ts.emu.Write([]byte("deploy@prod-web-1:~$ echo deploy\r\nready\r\ndeploy@prod-web-1:~$ "))
 	d.status[h.ID] = "connected"
 	d.settings.AutoCopySelection = false
-	tt := ui.NewTester(d.view, 1358, 855)
+	tt := ui.NewTester(d.rootView, 1358, 855)
 	tt.Frame()
 	if ts.geom.cellW <= 0 || ts.geom.cellH <= 0 {
 		t.Fatal("terminal grid not laid out")
@@ -28,9 +28,9 @@ func TestUITerminalSelectionShot(t *testing.T) {
 	x := ts.geom.offX + ts.geom.cellW*0.4
 	y := ts.geom.offY + ts.geom.cellH*1.5
 	xx := ts.geom.offX + ts.geom.cellW*4.6
-	tt.Press(x, y)
-	tt.Move(xx, y)
-	tt.Release(xx, y)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
+	tt.MoveTo(ui.Point{X: xx, Y: y})
+	tt.Release(ui.Point{X: xx, Y: y})
 	if !ts.sel.active || ts.selectionText() != "ready" {
 		t.Fatalf("selection = %q active=%v", ts.selectionText(), ts.sel.active)
 	}

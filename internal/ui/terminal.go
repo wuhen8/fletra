@@ -26,6 +26,14 @@ const (
 	termRows = 32
 )
 
+// inputPointerMove and inputScroll are the terminal's own input kinds: MyGo
+// 1.0 reports those as ui.PointerEvent and ui.ScrollEvent, and the terminal
+// folds them back into the one switch that handles its input.
+const (
+	inputPointerMove = ui.InputKind(200 + iota)
+	inputScroll
+)
+
 type termPos struct {
 	line int
 	x    int
@@ -246,7 +254,7 @@ type termState struct {
 	defaultFG       s.Color
 	defaultBG       s.Color
 	defaultCursor   s.Color
-	handle          ui.Handle
+	handle          ui.Element
 
 	sizeMu     sync.Mutex
 	cols, rows int
@@ -2632,8 +2640,8 @@ func kittyAlternateKeys(ev ui.InputEvent, code int) (shifted, base int) {
 			}
 		}
 	}
-	if ev.PhysicalKey != 0 && ev.PhysicalKey != ev.Key {
-		base = kittyKeyCode(ui.InputEvent{Key: ev.PhysicalKey})
+	if ev.Physical != 0 && ev.Physical != ev.Key {
+		base = kittyKeyCode(ui.InputEvent{Key: ev.Physical})
 	}
 	return shifted, base
 }
@@ -2816,8 +2824,124 @@ func terminalInputCopies(ts *termState, ev ui.InputEvent) bool {
 // terminalInput translates native key events to the byte sequences an xterm
 // expects. Text events carry printable characters; control combinations and
 // navigation keys are mapped explicitly.
+// termTextClient hands the text an input method commits, and the text the
+// user types, to the terminal's input switch, and reports the caret so the
+// method's window follows it. It replaces the 0.11 TextCaret/InputMethod pair.
+type termTextClient struct {
+	d     *desk
+	ts    *termState
+	input func(ui.InputEvent)
+}
+
+func (c termTextClient) InsertText(text string, replace bool, from, to int) {
+	if c.ts == nil || c.input == nil || text == "" {
+		return
+	}
+	mods := ui.Modifiers(0)
+	if cur := ui.Current(); cur != nil {
+		mods = cur.Modifiers()
+	}
+	c.input(ui.InputEvent{Kind: ui.InputText, Text: text, Mods: mods})
+}
+
+// Compose leaves the composition to the platform's own window: the terminal
+// takes the text once the input method commits it.
+func (c termTextClient) Compose(text string, caret int, replace bool, from, to int) {}
+
+func (c termTextClient) EndComposition() {}
+
+func (c termTextClient) TextInputState() ui.TextInputState {
+	if c.ts == nil {
+		return ui.TextInputState{}
+	}
+	return ui.TextInputState{Caret: c.ts.inputCaret(), Multiline: true}
+}
+
+// wireTerminal gives a terminal's element its typed and composed text, keys,
+// pointer and wheel. It replaces the 0.11 Bind/TextCaret/InputMethod and
+// HandleInput chain; input is the terminal's own input switch, as the host
+// and the local terminals differ in it.
+func (d *desk) wireTerminal(ts *termState, el ui.Element, input func(ui.InputEvent)) ui.Element {
+	el.OnKey(func(k ui.KeyEvent) bool {
+		input(ui.InputEvent{Kind: ui.InputKeyDown, Key: k.Key, Physical: k.Physical, Code: k.Code, Mods: k.Mods, Repeat: k.Repeat})
+		return true
+	})
+	el.OnKeyUp(func(k ui.KeyEvent) bool {
+		input(ui.InputEvent{Kind: ui.InputKeyUp, Key: k.Key, Physical: k.Physical, Code: k.Code, Mods: k.Mods, Repeat: k.Repeat})
+		return true
+	})
+	el.OnPointer(func(ev ui.PointerEvent) { d.terminalPointer(ts, ev, input) })
+	el.OnScroll(func(ev ui.ScrollEvent) bool { return d.terminalScroll(ts, ev) })
+	el.TextClient(termTextClient{d: d, ts: ts, input: input})
+	return el
+}
+
+// terminalCanvasBox makes a terminal's canvas: it paints the screen, takes
+// the focus on a press, and is wired for keys, text, pointer and wheel.
+func (d *desk) terminalCanvasBox(label string, ts *termState, input func(ui.InputEvent)) ui.Element {
+	canvas := ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText), s.Background(terminalSurface)).
+		Focusable().FocusRing(false).Label(label)
+	d.wireTerminal(ts, canvas, input)
+	ts.handle = canvas
+	canvas.Draw(func(p *ui.Painter, r ui.Rect) {
+		d.drawTerminalLocked(p, r, ts, ts.handle.Focused())
+	})
+	canvas.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerPress && ev.Button == 0 {
+			ts.handle.Focus()
+		}
+	})
+	canvas.OnClick(func() { ts.handle.Focus() })
+	return canvas
+}
+
+func (d *desk) terminalPointer(ts *termState, ev ui.PointerEvent, input func(ui.InputEvent)) {
+	switch ev.Kind {
+	case ui.PointerPress:
+		if ev.Button == 1 && d.settings.RightClickPaste && ts.shellWriter() != nil {
+			ts.handle.Focus()
+			d.pasteTerminal(ts)
+			return
+		}
+		input(ui.InputEvent{Kind: ui.InputPointerDown, X: ev.X, Y: ev.Y, Button: ev.Button, Clicks: ev.Clicks, Mods: ev.Mods})
+	case ui.PointerRelease:
+		input(ui.InputEvent{Kind: ui.InputPointerUp, X: ev.X, Y: ev.Y, Button: ev.Button, Clicks: ev.Clicks, Mods: ev.Mods})
+	case ui.PointerMove:
+		input(ui.InputEvent{Kind: inputPointerMove, X: ev.X, Y: ev.Y, Button: ev.Button, Mods: ev.Mods})
+	}
+}
+
+func (d *desk) terminalScroll(ts *termState, ev ui.ScrollEvent) bool {
+	step := float32(18)
+	if !ev.Precise {
+		step = 60
+	}
+	lines := int(ev.DY / step)
+	if lines == 0 && ev.DY != 0 {
+		if ev.DY > 0 {
+			lines = 1
+		} else {
+			lines = -1
+		}
+	}
+	d.scrollTerminal(ts, ui.InputEvent{X: ev.X, Y: ev.Y, Mods: ev.Mods}, lines)
+	if ts.sel.dragging {
+		if pos, row, col, edge, dist, ok := ts.selectionPointer(ev.X, ev.Y); ok {
+			ts.sel.pointerRow, ts.sel.pointerCol = row, col
+			ts.sel.edge, ts.sel.edgeDist = edge, dist
+			ts.sel.focus = pos
+			ts.sel.active = ts.sel.focus != ts.sel.anchor
+			if edge == 0 {
+				ts.stopSelectionAutoScroll()
+			} else {
+				d.scheduleTermSelectionScroll(ts)
+			}
+		}
+	}
+	return true
+}
+
 func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
-	c := ui.Current()
 	if ts.scroll > 0 && terminalInputGoesLive(ev) && !terminalInputCopies(ts, ev) {
 		// Typing while scrolled back means the user is done reading; keeping
 		// the offset would hide the echo of what they type. Shortcuts that
@@ -2841,7 +2965,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 				if link := termLinkAt(ts, pos); link != "" {
 					if ui.SafeToOpen(link) {
 						// TODO(mygo 1.0): c.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
-						c.Services().OpenURL(link)
+						ui.Current().OpenURL(link)
 					} else {
 						d.toastErr(L("不打开不安全的链接：") + link)
 					}
@@ -2889,7 +3013,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 			}
 		}
 		return
-	case ui.InputPointerMove:
+	case inputPointerMove:
 		if ts.barDrag {
 			ts.scrollFromBar(ev.Y)
 			return
@@ -2960,33 +3084,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 			d.openTermSearch(ts)
 			return
 		}
-	case ui.InputScroll:
-		step := float32(18)
-		if !ev.Precise {
-			step = 60
-		}
-		lines := int(ev.DY / step)
-		if lines == 0 && ev.DY != 0 {
-			if ev.DY > 0 {
-				lines = 1
-			} else {
-				lines = -1
-			}
-		}
-		d.scrollTerminal(ts, ev, lines)
-		if ts.sel.dragging {
-			if pos, row, col, edge, dist, ok := ts.selectionPointer(ev.X, ev.Y); ok {
-				ts.sel.pointerRow, ts.sel.pointerCol = row, col
-				ts.sel.edge, ts.sel.edgeDist = edge, dist
-				ts.sel.focus = pos
-				ts.sel.active = ts.sel.focus != ts.sel.anchor
-				if edge == 0 {
-					ts.stopSelectionAutoScroll()
-				} else {
-					d.scheduleTermSelectionScroll(ts)
-				}
-			}
-		}
+	case inputScroll:
 		return
 	}
 	if ts.shellWriter() == nil {

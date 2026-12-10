@@ -11,7 +11,7 @@ import (
 
 func writeThemeShot(t *testing.T, path string, v func(), w, h int, systemDark bool) {
 	t.Helper()
-	tt := ui.NewTesterWith(v, w, h, ui.TesterOptions{Dark: systemDark})
+	tt := ui.NewTesterWith(v, float32(w), float32(h), ui.TesterOptions{Dark: systemDark})
 	tt.Frame()
 	f, err := os.Create(path)
 	if err != nil {

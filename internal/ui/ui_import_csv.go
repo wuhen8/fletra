@@ -230,10 +230,7 @@ func (d *desk) csvHostRow(idx int, h hostimport.ImportedHost) {
 		Border)).Children(func() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 		cb := ui.Checkbox(bindBool(&on), "").Label(L("导入 ") + h.Name).Disabled(h.Err != "" || exists)
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		{
-			d.csvSel[idx] = on
-		}
+		cb.OnChange(func() { d.csvSel[idx] = on })
 		ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				ui.Text(h.Name).Style(s.FontSize(12), s.FontWeight(s.Bold))

@@ -27,7 +27,7 @@ func TestSidePanelDocksAndKeepsTerminalLeftEdge(t *testing.T) {
 	d.filesLoaded = true
 	d.files = []FileEntry{{Name: "a.txt", Path: "/root/a.txt"}}
 
-	tt := ui.NewTester(d.view, 1400, 860)
+	tt := ui.NewTester(d.rootView, 1400, 860)
 	tt.Frame()
 	before := ts.geom
 
@@ -55,11 +55,11 @@ func TestSidePanelDocksAndKeepsTerminalLeftEdge(t *testing.T) {
 	openWidth := d.sidePanelWidth
 	openCols := ts.geom.cols
 	cx, cy := split.Bounds.X+split.Bounds.W/2, split.Bounds.Y+split.Bounds.H/2
-	tt.Press(cx, cy)
+	tt.Press(ui.Point{X: cx, Y: cy}, 0)
 	tt.Frame()
-	tt.Move(cx-60, cy)
+	tt.MoveTo(ui.Point{X: cx - 60, Y: cy})
 	tt.Frame()
-	tt.Release(cx-60, cy)
+	tt.Release(ui.Point{X: cx - 60, Y: cy})
 	tt.Frame()
 	if d.sidePanelWidth <= openWidth {
 		t.Fatalf("dragging splitter left did not widen panel: %.1f -> %.1f", openWidth, d.sidePanelWidth)

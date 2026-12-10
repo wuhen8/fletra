@@ -51,6 +51,8 @@ type editorDragState struct {
 // editorWindow is a floating, non-modal code editor with one tab per file.
 // Pos is the window's top-left in the main window; the rest of the app stays
 // interactive around it.
+var debugEditorDrag = false
+
 type editorWindow struct {
 	Open         bool
 	Tabs         []*remoteEditor
@@ -91,31 +93,29 @@ type remoteEditor struct {
 }
 
 func (d *desk) remoteDownloadDrop(h HostSummary) {
-	shelf := ui.Row().Style(s.Height(38), s.Padding(0, 10), s.Gap(8), s.Align(s.Center), s.Radius(10), s.Background(s.Palette.
-		Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
-		Border))
-	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if _, over := ui.DragOver[remoteDragPayload](shelf); over {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		shelf.Style(s.Background(s.Palette.Accent.Alpha(0.08)).BorderColor(s.Palette.Accent.Alpha(0.55)))
-	}
-	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
-	payload, dropped := ui.Drop[remoteDragPayload](shelf)
+	over := ui.NewSignal(false)
+	shelf := ui.Row().Style(s.Height(38), s.Padding(0, 10), s.Gap(8), s.Align(s.Center), s.Radius(10),
+		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Dynamic(func() s.Attr {
+			if over.Get() {
+				return s.Of(s.Background(s.Palette.Accent.Alpha(0.08)), s.BorderColor(s.Palette.Accent.Alpha(0.55)))
+			}
+			return s.Of()
+		}))
+	shelf.OnDragOver(func(v remoteDragPayload, in bool) { over.Set(in) })
+	shelf.OnDrop(func(v remoteDragPayload, at ui.Point) {
+		d.chooseDroppedDownload(h, v.Entries)
+	})
 	shelf.Children(func() {
 		ui.Icon(iconDownload).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Accent))
 		ui.Text(L("拖到此处下载")).Style(s.FontSize(11), s.FontWeight(s.Bold))
-		hint := L("文件与文件夹（文件夹打包为 ZIP）")
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if _, over := ui.DragOver[remoteDragPayload](shelf); over {
-			hint = L("松开即可下载")
-		}
-		ui.Text(hint).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true))
+		ui.Text(func() string {
+			if over.Get() {
+				return L("松开即可下载")
+			}
+			return L("文件与文件夹（文件夹打包为 ZIP）")
+		}).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true))
 	})
-	if dropped {
-		d.chooseDroppedDownload(h, payload.Entries)
-	}
 }
 
 func (d *desk) chooseDroppedDownload(h HostSummary, entries []FileEntry) {
@@ -152,17 +152,20 @@ func (d *desk) filesTab(h HostSummary) {
 	root := ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Gap(8))
 	root.Children(func() {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-			if iconButton(iconArrowLeft, L("上级目录")).Clicked() && d.filesParent != "" {
+			upBtn := iconButton(iconArrowLeft, L("上级目录"))
+			upBtn.OnClick(func() {
+				if d.filesParent == "" {
+					return
+				}
 				d.loadFiles(h.ID, d.filesParent)
-			}
+			})
 			iconButton(iconHome, L("主目录")).OnClick(func() {
 				d.loadFiles(h.ID, d.filesHome)
 			})
-			var input ui.Element
+			var input *ui.TextInputElement
 			ui.Column().Style(s.Grow(1)).Children(func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.filesDir in a *ui.Signal and pass it
-				input = ui.TextInput(bindStr(&d.filesDir)).Placeholder("/var/www").Style(s.Height(34), s.Font("monospace"), s.Width(s.Fill)).Label(L("远程目录"))
+				input = ui.TextInput(bindStr(&d.filesDir))
+				input.Placeholder("/var/www").Style(s.Height(34), s.Font("monospace"), s.Width(s.Fill)).Label(L("远程目录"))
 			})
 			input.OnSubmit(func() {
 				d.loadFiles(h.ID, d.filesDir)
@@ -218,16 +221,20 @@ func (d *desk) filesTab(h HostSummary) {
 			})
 		}
 
-		card := ui.Column().Style(s.Grow(1), s.Shrink(1), s.Width(s.Fill), s.Padding(0), s.Radius(16), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
-		// TODO(mygo 1.0): DroppedFiles() is gone: use .OnFileDrop(func(files []string) { … })
-		dropped := card.DroppedFiles()
-		// TODO(mygo 1.0): FileDragOver() is gone: use .OnFileDragOver(func(over bool) { … })
-		dragOver := card.FileDragOver()
-		if dragOver {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			card.BorderColor(s.Palette.Accent.Alpha(0.7)).Background(s.Palette.Accent.Alpha(0.05))
-		}
+		dropOver := ui.NewSignal(false)
+		card := ui.Column().Style(s.Grow(1), s.Shrink(1), s.Width(s.Fill), s.Padding(0), s.Radius(16), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Dynamic(func() s.Attr {
+				if dropOver.Get() {
+					return s.Of(s.BorderColor(s.Palette.Accent.Alpha(0.7)), s.Background(s.Palette.Accent.Alpha(0.05)))
+				}
+				return s.Of()
+			}))
+		card.OnFileDrop(func(files []string) {
+			if len(files) > 0 {
+				d.startUploadTo(h, d.filesDir, files)
+			}
+		})
+		card.OnFileDragOver(func(in bool) { dropOver.Set(in) })
 		card.ContextMenu(func(m *ui.Menu) {
 			m.Item(L("新建文件")).OnClick(func() {
 				d.newFile(h, d.filesDir)
@@ -366,20 +373,20 @@ func (d *desk) filesTab(h HostSummary) {
 					ui.Text(formatWhen(e.ModTime)).Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
 				}
 			}).Style(s.Grow(1))
-			// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-			if table.Submitted() && d.fileAt >= 0 && d.fileAt < len(d.files) {
-				e := d.files[d.fileAt]
+			d.fileTable.OnActivate = func(row int) {
+				if row < 0 || row >= len(d.files) {
+					return
+				}
+				e := d.files[row]
 				if e.IsDir {
 					d.loadFiles(h.ID, e.Path)
 				} else {
 					d.openFileEditor(h, e)
 				}
 			}
+			_ = table
 		})
 		d.remoteDownloadDrop(h)
-		if len(dropped) > 0 {
-			d.startUploadTo(h, d.filesDir, dropped)
-		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if reserve > 0 {
 			// TODO(mygo 1.0): .Height(reserve) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -983,45 +990,35 @@ func (d *desk) clampEditorPos(pos ui.Point, w, h, viewW, viewH float32) ui.Point
 
 // editorTabChip is one file tab in the floating editor. The close button is
 // built inside the chip so a close does not also activate the tab.
-func (d *desk) editorTabChip(ed *remoteEditor, active bool) (ui.Element, bool) {
-	chip := ui.Row().Style(s.Height(28), s.Padding(0, 7), s.Gap(5), s.Radius(7), s.Background(s.Palette.
-		Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
-		Border))
+func (d *desk) editorTabChip(ed *remoteEditor, active bool, onActivate, onClose func()) ui.Element {
+	attrs := []s.Attr{s.Height(28), s.Padding(0, 7), s.Gap(5), s.Radius(7),
+		s.BorderWidth(1), s.BorderColor(s.Palette.Border)}
 	if active {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		chip.Style(s.Background(s.Palette.Accent.Alpha(0.14)).BorderColor(s.Palette.Accent.Alpha(0.42)))
+		attrs = append(attrs, s.Background(s.Palette.Accent.Alpha(0.14)), s.BorderColor(s.Palette.Accent.Alpha(0.42)))
 	} else {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		chip.Style(s.Background(s.Palette.Background))
+		attrs = append(attrs, s.Background(s.Palette.Background))
 	}
-	var closeBtn ui.Element
+	chip := ui.Row().Style(attrs...)
 	chip.Children(func() {
 		ui.Icon(iconEdit).Style(s.Width(11), s.Height(11), s.TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)))
-		name := ui.Text(ed.Entry.Name).Style(s.FontSize(11), s.TextColor(ternary(active, s.Palette.Text, s.Palette.TextMuted)))
+		nameAttrs := []s.Attr{s.FontSize(11), s.TextColor(ternary(active, s.Palette.Text, s.Palette.TextMuted)), s.MaxWidth(150), s.SingleLine(true)}
 		if active {
-			// TODO(mygo 1.0): .Bold is an attribute now: put s.FontWeight(s.Bold) in the element's Style, given a signal or a function of the state
-			name.Bold()
+			nameAttrs = append(nameAttrs, s.FontWeight(s.Bold))
 		}
-		// TODO(mygo 1.0): .SingleLine is an attribute now: put s.SingleLine(true) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .MaxWidth is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
-		name.MaxWidth(150).SingleLine()
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		ui.Text(ed.Entry.Name).Style(nameAttrs...)
 		if ed.State != nil && ed.State.Buffer.Modified() {
 			ui.Box().Style(s.Width(5), s.Height(5), s.Radius(2.5), s.Background(s.Palette.Warning))
 		}
-		// TODO(mygo 1.0): .Background(s.Palette.Background.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Border(s.Palette.Border.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		closeBtn = ui.Button("").Label(L("关闭编辑器标签")).Style(s.Width(16), s.Height(16), s.Padding(0), s.Radius(4), s.Background(s.Palette.
-			Background.Alpha(0)), s.BorderWidth(0), s.BorderColor(s.Palette.
-			Border.Alpha(0)), s.TextColor(s.Palette.
-			TextMuted))
+		closeBtn := ui.Button("").Label(L("关闭编辑器标签")).Style(s.Width(16), s.Height(16), s.Padding(0), s.Radius(4),
+			s.Background(s.Palette.Background.Alpha(0)), s.BorderWidth(0), s.BorderColor(s.Palette.Border.Alpha(0)),
+			s.TextColor(s.Palette.TextMuted))
 		closeBtn.Children(func() {
 			ui.Icon(iconX).Style(s.Width(9), s.Height(9))
 		})
+		closeBtn.OnClick(onClose)
 	})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
-	return chip, closeBtn.Clicked()
+	chip.OnClick(onActivate)
+	return chip
 }
 
 func (d *desk) fileEditorView() {
@@ -1056,7 +1053,7 @@ func (d *desk) drawFileEditor() {
 	viewW, viewH := float32(1360), float32(855)
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	if sz := c.Size().Get(); sz.Width > 0 && sz.Height > 0 {
-		viewW, viewH = vw, vh
+		viewW, viewH = sz.Width, sz.Height
 	}
 	winW, winH := editorWindowSize(viewW, viewH)
 	if native {
@@ -1086,84 +1083,75 @@ func (d *desk) drawFileEditor() {
 		// TODO(mygo 1.0): .Top(w.Pos.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Width(winW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Height(winH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		window := ui.Column().Style(s.Position(s.Absolute), s.Left(w.Pos.X), s.Top(w.Pos.Y), s.Width(winW), s.Height(winH), s.Background(s.Palette.
-			Surface))
+		windowAttrs := []s.Attr{s.Position(s.Absolute),
+			s.Dynamic(func() s.Attr { return s.Left(w.Pos.X) }),
+			s.Dynamic(func() s.Attr { return s.Top(w.Pos.Y) }),
+			s.Width(winW), s.Height(winH),
+			s.Background(s.Palette.Surface)}
 		if !native {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-			// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			window.Border(1, s.Palette.Border.Alpha(0.9)).Radius(14).
-				Shadow(0, 18, 48, 0, s.RGBA(16, 12, 24, 0.22))
+			windowAttrs = append(windowAttrs, s.BorderWidth(1), s.BorderColor(s.Palette.Border.Alpha(0.9)), s.Radius(14),
+				s.Shadow(s.BoxShadow{Y: 18, Blur: 48, Color: s.RGBA(16, 12, 24, 0.22)}))
 		}
+		window := ui.Column().Style(windowAttrs...)
 		window.Children(func() {
 			var closeTab *remoteEditor
-			header := ui.Row().Style(s.Height(42), s.Padding(0, 8), s.Gap(8), s.Align(s.Center), s.Background(s.Palette.
-				Background), s.BorderColor(s.Palette.
-				Border), s.BorderWidth(0, 0, 1, 0))
+			headerAttrs := []s.Attr{s.Height(42), s.Padding(0, 8), s.Gap(8), s.Align(s.Center),
+				s.Background(s.Palette.Background), s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0)}
 			if native {
-				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-				header.Cursor(s.CursorDefault)
+				headerAttrs = append(headerAttrs, s.Cursor(s.CursorDefault))
 			} else {
-				// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
-				header.Cursor(s.CursorMove).Tooltip(L("拖动顶部空白处移动窗口"))
+				headerAttrs = append(headerAttrs, s.Cursor(s.CursorMove))
+			}
+			header := ui.Row().Style(headerAttrs...)
+			if !native {
+				header.Tooltip(L("拖动顶部空白处移动窗口"))
 			}
 			header.Draw(func(_ *ui.Painter, r ui.Rect) { w.Header = r })
-			// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-			header.HandleInput(func(ev ui.InputEvent) bool {
+			// The title bar's children (the icon, the title, the tab strip)
+			// take the pointer themselves, so the header never sees a press
+			// on them: give the same drag to the parts, and let the title
+			// row's decorations pass the pointer through to it.
+			dragWindow := func(ev ui.PointerEvent) {
 				if native {
-					return false
+					return
 				}
-				// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 				switch ev.Kind {
-				case ui.InputPointerDown:
+				case ui.PointerPress:
 					if ev.Button != 0 {
-						return false
+						return
 					}
-					b := w.Header
-					if b.W <= 0 {
-						return false
-					}
-					absX, absY := b.X+ev.X, b.Y+ev.Y
+					absX, absY := ev.Window.X, ev.Window.Y
 					if rectHas(w.CloseButton, absX, absY) {
-						return false
+						return
 					}
 					for _, chip := range w.ChipRects {
 						if rectHas(chip, absX, absY) {
-							return false
+							return
 						}
 					}
-					w.Drag = editorDragState{
-						armed: true, startX: b.X + ev.X, startY: b.Y + ev.Y, startPos: w.Pos,
-					}
-					// Claim the press so the window keeps getting the moves
-					// after the pointer leaves the title bar.
-					return true
-				case ui.InputPointerMove:
+					w.Drag = editorDragState{armed: true, startX: absX, startY: absY, startPos: w.Pos}
+				case ui.PointerMove:
 					if !w.Drag.armed || ev.Button != 0 {
-						return false
+						return
 					}
-					b := w.Header
-					x, y := b.X+ev.X, b.Y+ev.Y
-					dx, dy := x-w.Drag.startX, y-w.Drag.startY
+					dx, dy := ev.Window.X-w.Drag.startX, ev.Window.Y-w.Drag.startY
 					if !w.Drag.active && abs32(dx) < 4 && abs32(dy) < 4 {
-						return false
+						return
 					}
 					w.Drag.active = true
 					w.Pos = d.clampEditorPos(ui.Point{
 						X: w.Drag.startPos.X + dx,
 						Y: w.Drag.startPos.Y + dy,
 					}, w.W, w.H, viewW, viewH)
-					return true
-				case ui.InputPointerUp:
-					active := w.Drag.active
+					if d.rootEl.Valid() {
+						d.rootEl.Repaint()
+					}
+				case ui.PointerRelease:
 					w.Drag = editorDragState{}
-					return active
 				}
-				return false
-			})
+			}
 			header.Children(func() {
 				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.13)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Row().Style(s.Width(24), s.Height(24), s.Radius(6), s.Background(s.Palette.Accent.Alpha(0.13)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 						ui.Icon(iconEdit).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent))
 					})
@@ -1174,18 +1162,19 @@ func (d *desk) drawFileEditor() {
 				strip.Children(func() {
 					w.ChipRects = w.ChipRects[:0]
 					for i := 0; i < len(w.Tabs); i++ {
+						i := i
 						ed := w.Tabs[i]
-						chip, closed := d.editorTabChip(ed, i == w.Active)
-						chip.Draw(func(_ *ui.Painter, r ui.Rect) {
-							w.ChipRects = append(w.ChipRects, r)
-						})
-						if closed {
-							closeTab = ed
-						} else if chip.Clicked() {
+						chip := d.editorTabChip(ed, i == w.Active, func() {
 							w.Active = i
 							w.Open = true
 							d.syncEditorWindowTitle()
-						}
+							d.invalidate()
+						}, func() {
+							closeTab = ed
+						})
+						chip.Draw(func(_ *ui.Painter, r ui.Rect) {
+							w.ChipRects = append(w.ChipRects, r)
+						})
 					}
 				})
 				closeWindow := iconButton(iconX, L("关闭编辑器窗口"))
@@ -1194,6 +1183,27 @@ func (d *desk) drawFileEditor() {
 					d.closeEditorWindow()
 				})
 			})
+			// A press anywhere on the title bar that is not a tab chip or the
+			// close button drags the window. The layer sits above the header's
+			// children, which would otherwise take the press themselves.
+			drag := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(winW), s.Height(42))
+			drag.HitTest(func(x, y float32, _ ui.Rect) bool {
+				ax, ay := x, y
+				if w.Header.W > 0 && (ay < w.Header.Y || ay > w.Header.Y+w.Header.H) {
+					return false
+				}
+				if rectHas(w.CloseButton, ax, ay) {
+					return false
+				}
+				for _, chip := range w.ChipRects {
+					if rectHas(chip, ax, ay) {
+						return false
+					}
+				}
+				return true
+			})
+			drag.OnPointer(dragWindow)
+			drag.ObserveInput(d.afterInput)
 			ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Padding(10, 12, 8, 12), s.Gap(8)).Children(func() {
 				if active == nil {
 					return
@@ -1231,7 +1241,7 @@ func (d *desk) drawFileEditor() {
 						ui.Text(L("正在读取远端文件…")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 					})
 				} else if active.State != nil {
-					editor.View(active.State).Grow(1).FillWidth()
+					editor.View(active.State).Style(s.Grow(1), s.Width(s.Fill))
 				} else if active.Err == "" {
 					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 						ui.Text(L("文件尚未打开")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
@@ -1399,7 +1409,9 @@ func (d *desk) promptView() {
 	modalCard(modalOptions{Open: &d.prompt.Open, Width: 440, Title: d.prompt.Title}, func() {
 		ui.Field(d.prompt.Label, func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.prompt.Value in a *ui.Signal and pass it
-			input := ui.TextInput(bindStr(&d.prompt.Value)).Placeholder(d.prompt.Label).Style(s.Height(34)).AutoFocus().Label(d.prompt.Label)
+			input := ui.TextInput(bindStr(&d.prompt.Value))
+			input.Placeholder(d.prompt.Label).Style(s.Height(34)).Label(d.prompt.Label)
+			input.AutoFocus()
 			input.OnSubmit(func() {
 				d.runPrompt()
 			})
@@ -1448,28 +1460,26 @@ func (d *desk) confirmView() {
 		Danger:       d.confirm.Danger,
 		CancelLabel:  L("取消"),
 		ConfirmLabel: label,
+		OnCancel: func() {
+			d.confirm.Action = nil
+			d.confirm.CheckboxFunc = nil
+		},
+		OnConfirm: func() {
+			checkbox, checked := d.confirm.CheckboxFunc, d.confirm.Checkbox
+			action := d.confirm.Action
+			d.confirm.Action = nil
+			d.confirm.CheckboxFunc = nil
+			if checkbox != nil {
+				checkbox(checked)
+			}
+			if action != nil {
+				action()
+			}
+		},
 	}
 	if d.confirm.CheckboxLabel != "" {
 		opts.CheckboxLabel = d.confirm.CheckboxLabel
 		opts.Checkbox = &d.confirm.Checkbox
 	}
-	confirmed := alertCard(opts)
-	if d.confirm.Open {
-		return
-	}
-	if !confirmed {
-		d.confirm.Action = nil
-		d.confirm.CheckboxFunc = nil
-		return
-	}
-	checkbox, checked := d.confirm.CheckboxFunc, d.confirm.Checkbox
-	action := d.confirm.Action
-	d.confirm.Action = nil
-	d.confirm.CheckboxFunc = nil
-	if checkbox != nil {
-		checkbox(checked)
-	}
-	if action != nil {
-		action()
-	}
+	alertCard(opts)
 }

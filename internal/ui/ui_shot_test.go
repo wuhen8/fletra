@@ -11,7 +11,7 @@ import (
 
 func writeShot(t *testing.T, fn string, v func(), w, h int) {
 	t.Helper()
-	tt := ui.NewTester(v, w, h)
+	tt := ui.NewTester(v, float32(w), float32(h))
 	tt.Frame()
 	f, err := os.Create(fn)
 	if err != nil {

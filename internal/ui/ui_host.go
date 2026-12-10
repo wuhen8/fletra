@@ -61,10 +61,10 @@ func (d *desk) dockedTerminalWorkspace(h HostSummary, terminal func()) {
 	// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
 	// TODO(mygo 1.0): SplitGap is a split's .Gap in 1.0, called before Style
 	// TODO(mygo 1.0): SplitSecond is a split's .Second in 1.0, called before Style
-	ui.Split(&d.sidePanelWidth, terminal, func() {
+	ui.Split(bindF32(&d.sidePanelWidth), terminal, func() {
 		d.sidePanelView(h)
-	}).SplitSecond().SplitGap(0).SplitReset(defaultRightPanelW).
-		SplitLimits(ui.SplitLimits{
+	}).Second().Gap(0).Reset(defaultRightPanelW).
+		Limits(ui.SplitLimits{
 			FirstMin:  terminalMinWidth,
 			SecondMin: minRightPanelWidth,
 			SecondMax: maxRightPanelWidth,

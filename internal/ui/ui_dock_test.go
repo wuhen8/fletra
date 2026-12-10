@@ -19,7 +19,7 @@ func TestBottomDockResizeAppliesToCommandAndBlockPanels(t *testing.T) {
 		{ID: "cmd_disk", Name: "磁盘", Command: "df -h"},
 		{ID: "cmd_mem", Name: "内存", Command: "free -h"},
 	}
-	tt := ui.NewTester(d.view, 1200, 820)
+	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 
 	if err := tt.Click("展开命令输入"); err != nil {
@@ -36,11 +36,11 @@ func TestBottomDockResizeAppliesToCommandAndBlockPanels(t *testing.T) {
 	}
 	before := d.dockHeight
 	cx, cy := handle.X+handle.W/2, handle.Y+handle.H/2
-	tt.Press(cx, cy)
+	tt.Press(ui.Point{X: cx, Y: cy}, 0)
 	tt.Frame()
-	tt.Move(cx, cy-40)
+	tt.MoveTo(ui.Point{X: cx, Y: cy - 40})
 	tt.Frame()
-	tt.Release(cx, cy-40)
+	tt.Release(ui.Point{X: cx, Y: cy - 40})
 	tt.Frame()
 	if d.dockHeight <= before {
 		t.Fatalf("dock height did not grow: before=%.1f after=%.1f", before, d.dockHeight)
@@ -67,11 +67,11 @@ func TestBottomDockResizeAppliesToCommandAndBlockPanels(t *testing.T) {
 	}
 	before = d.dockHeight
 	cx, cy = handle.X+handle.W/2, handle.Y+handle.H/2
-	tt.Press(cx, cy)
+	tt.Press(ui.Point{X: cx, Y: cy}, 0)
 	tt.Frame()
-	tt.Move(cx, cy-30)
+	tt.MoveTo(ui.Point{X: cx, Y: cy - 30})
 	tt.Frame()
-	tt.Release(cx, cy-30)
+	tt.Release(ui.Point{X: cx, Y: cy - 30})
 	tt.Frame()
 	if d.dockHeight <= before {
 		t.Fatalf("code block dock did not resize: before=%.1f after=%.1f", before, d.dockHeight)
@@ -105,7 +105,7 @@ func TestTerminalCardClipsRoundedCorners(t *testing.T) {
 	d.openHost(h.ID)
 	d.status[h.ID] = "connected"
 	d.termFor(h.ID).shell = &recordingTermWriter{}
-	tt := ui.NewTester(d.view, 1200, 760)
+	tt := ui.NewTester(d.rootView, 1200, 760)
 	tt.Frame()
 	card, ok := tt.Find("终端区域")
 	if !ok {
