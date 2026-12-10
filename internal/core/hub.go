@@ -239,7 +239,7 @@ func (h *Hub) ClientAs(ctx context.Context, hostID string, override *auth.Overri
 	cfg := &ssh.ClientConfig{
 		User:            plan.Username,
 		Auth:            plan.Methods,
-		HostKeyCallback: h.hostKeyCallback(dialCtx, host),
+		HostKeyCallback: h.hostKeyCallback(ctx, host),
 		Timeout:         timeout,
 		ClientVersion:   "SSH-2.0-Fletra_0.2",
 	}
@@ -320,7 +320,7 @@ func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, overr
 	cfg := &ssh.ClientConfig{
 		User:            plan.Username,
 		Auth:            plan.Methods,
-		HostKeyCallback: h.hostKeyCallback(dialCtx, host),
+		HostKeyCallback: h.hostKeyCallback(ctx, host),
 		Timeout:         timeout,
 		ClientVersion:   "SSH-2.0-Fletra_0.2",
 	}

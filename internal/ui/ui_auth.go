@@ -44,7 +44,7 @@ func (d *desk) authModalView() {
 	if h, ok := d.host(d.authHostID); ok {
 		name = h.Name
 	}
-	modalCard(modalOptions{
+	d.modalCard(modalOptions{
 		Open:     &d.authModal,
 		Width:    460,
 		Title:    L("SSH 密码"),
@@ -72,9 +72,9 @@ func (d *desk) authModalView() {
 		}
 	}, func() {
 		modalSpacer()
-		modalCancelButton(func() {
+		modalCancelButton(d, func() {
 			d.authBusy = false
-			d.authModal = false
+			d.closeModal(&d.authModal)
 		})
 		btn := ui.PrimaryButton(ternary(d.authBusy, L("连接中…"), L("连接")))
 		btn.Disabled(d.authBusy || d.authPassword == "")
@@ -119,7 +119,7 @@ func (d *desk) submitAuthPassword() {
 			}
 		}
 		d.update(func() {
-			d.authModal = false
+			d.closeModal(&d.authModal)
 			d.authBusy = false
 			d.authPassword = ""
 			if ts := d.termFor(hostID); ts != nil {

@@ -200,6 +200,7 @@ type desk struct {
 	sidePanelByTab   map[string]string
 	sidePanelWidth   float32
 	ver              *ui.Signal[int]
+	modalSignals     map[*bool]modalBinding
 	minWindowW       int
 	minWindowH       int
 	windowGrowQueued bool
@@ -291,6 +292,7 @@ type desk struct {
 	filesSession     string
 	filesKey         string
 	filesDir         string
+	filesPath        string
 	filesHome        string
 	filesParent      string
 	dirCache         map[string]directoryCacheEntry
@@ -975,7 +977,7 @@ func (d *desk) appShortcuts() {
 			return
 		}
 		if hostproto.IsFTP(h.Protocol) {
-			d.loadFiles(d.current, d.filesDir)
+			d.refreshFiles(d.current, d.filesDir)
 			return
 		}
 		ts := d.terms[d.sessionForHost(d.current)]
@@ -983,7 +985,7 @@ func (d *desk) appShortcuts() {
 		if live {
 			switch d.sidePanel {
 			case sidePanelFiles:
-				d.loadFiles(d.current, d.filesDir)
+				d.refreshFiles(d.current, d.filesDir)
 				return
 			case sidePanelStats:
 				d.loadHostStats(h, true)
@@ -1117,16 +1119,24 @@ func (d *desk) afterInput(ev ui.InputEvent) {
 		return
 	case ui.InputPointerUp:
 		d.pointerHeld = false
+		if ev.Button == 1 {
+			// A right press opens a native context menu anchored to the
+			// element under it. Rebuilding the view on the release would
+			// remove that element and dismiss the menu at once.
+			return
+		}
 		// Let the element that owns a drag see the release first: rebuilding
 		// here would take it away and leave the drag active forever.
 		if d.tabDrag.active || d.hostDrag.active {
 			d.scheduleView()
 			return
 		}
-		d.scheduleView()
 		// Rebuild after the event is dispatched, not during it: the element
 		// that took the press still has to see the release and make its
-		// click, and building the view again would take it away first.
+		// click, and building the view again would take it away first. The
+		// scrollbar also records where a drag left it in the frame after the
+		// release; rebuilding before that frame would scroll back to the
+		// offset the last frame showed.
 		if c := ui.Current(); c != nil {
 			c.Post(func() { d.bumpView() })
 		} else {
@@ -1143,6 +1153,10 @@ func (d *desk) afterInput(ev ui.InputEvent) {
 	case ui.InputKeyUp:
 		return
 	}
+	// A dialog footer writes only its caller's flag. Close the matching
+	// layer in this same event: rebuilding may be deferred, and a dialog
+	// that waits for the next input looks like a dead button.
+	d.syncModalSignals()
 	d.scheduleView()
 }
 
@@ -1164,6 +1178,10 @@ func (d *desk) doublePressed(id string, now time.Time) bool {
 
 // bumpView rebuilds the view, on the main thread.
 func (d *desk) bumpView() {
+	// A dialog closed by a footer button or a background save leaves its
+	// visibility signal up until the next build. Close it here, outside the
+	// component body, where writing a signal is allowed.
+	d.syncModalSignals()
 	if d.ver == nil {
 		// Called before the view was made: the first build reads this.
 		d.ver = ui.NewSignal(0)
@@ -2122,6 +2140,7 @@ func (d *desk) resetFilePanelForSession(session, id string) {
 	d.filesErr = ""
 	d.fileAt = -1
 	d.filesDir = ""
+	d.filesPath = ""
 	d.filesHome = ""
 	d.filesParent = ""
 	// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
@@ -2129,6 +2148,7 @@ func (d *desk) resetFilePanelForSession(session, id string) {
 	if saved, ok := d.filePanels[session]; ok {
 		d.filesLoaded = saved.Loaded
 		d.filesDir = saved.Dir
+		d.filesPath = saved.Dir
 		d.filesHome = saved.Home
 		d.filesParent = saved.Parent
 		d.files = saved.Files
@@ -2338,7 +2358,7 @@ func (d *desk) overviewHostsTable() {
 	// Keep the chosen host in the accent when the table loses focus, as it
 	// did before MyGo 0.11 made an unfocused Table paint its choice gray.
 	d.hostTable.KeepAccent = true
-	cols := []ui.TableColumn{
+	cols := []tableColumn{
 		{Title: L("主机")},
 		{Title: L("分组"), Width: 100},
 		{Title: L("认证"), Width: 104},
@@ -2348,13 +2368,16 @@ func (d *desk) overviewHostsTable() {
 	}
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	if w := c.Size().Get().Width; w < 1250 {
-		cols = []ui.TableColumn{
-			{Title: L("主机")},
-			{Title: L("分组"), Width: 86},
-			{Title: L("认证"), Width: 88},
-			{Title: L("状态"), Width: 88},
-			{Title: L("主机密钥"), Width: 128},
-			{Title: L("操作"), Width: 96},
+		cols[1].Width = 86
+		cols[2].Width = 88
+		cols[3].Width = 88
+		cols[4].Width = 128
+		cols[5].Width = 96
+		if w < 1040 {
+			cols[4].Hidden = true
+		}
+		if w < 900 {
+			cols[1].Hidden = true
 		}
 	}
 	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
@@ -2366,11 +2389,7 @@ func (d *desk) overviewHostsTable() {
 	table := tableView(d, "hosts", &d.hostTable, cols, len(hosts), func(row, col int) {
 		h := hosts[row]
 		st := d.status[h.ID]
-		chosen := d.hostTable.CellSelected(row, col)
 		textColor, mutedColor := s.Palette.Text, s.Palette.TextMuted
-		if chosen {
-			textColor, mutedColor = s.Palette.AccentText, s.Palette.AccentText.Alpha(0.82)
-		}
 		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			switch col {
 			case 0:
@@ -2385,21 +2404,13 @@ func (d *desk) overviewHostsTable() {
 			case 1:
 				ui.Text(valueOr(h.Group, "—")).Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
 			case 2:
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if chosen {
-					ui.Text(authShort(h)).Style(s.FontSize(11), s.TextColor(s.Palette.AccentText))
-				} else {
-					ui.Row().Style(s.Padding(2, 0)).Children(func() {
-						pill(authShort(h), s.Palette.Accent)
-					})
-				}
+				ui.Row().Style(s.Padding(2, 0)).Children(func() {
+					pill(authShort(h), s.Palette.Accent)
+				})
 			case 3:
 				ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
 					hostPresenceDot(st)
 					color := hostPresenceColor(st)
-					if chosen {
-						color = s.Palette.AccentText
-					}
 					// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(statusText(st)).Style(s.FontSize(11), s.TextColor(color))
 				})

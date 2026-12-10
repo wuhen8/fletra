@@ -52,7 +52,7 @@ func (d *desk) showHostKeyPrompt(req *hostKeyPromptRequest) {
 func (d *desk) showNextHostKeyPrompt() {
 	if len(d.hostKeyQueue) == 0 {
 		d.hostKeyCurrent = nil
-		d.hostKeyModal = false
+		d.closeModal(&d.hostKeyModal)
 		return
 	}
 	next := d.hostKeyQueue[0]
@@ -76,7 +76,7 @@ func (d *desk) removeHostKeyPrompt(req *hostKeyPromptRequest) {
 func (d *desk) resolveHostKeyPrompt(decision HostKeyDecision) {
 	req := d.hostKeyCurrent
 	d.hostKeyCurrent = nil
-	d.hostKeyModal = false
+	d.closeModal(&d.hostKeyModal)
 	if req != nil {
 		select {
 		case req.reply <- decision:
@@ -92,13 +92,15 @@ func (d *desk) hostKeyModalView() {
 	}
 	req := d.hostKeyCurrent
 
-	resolved := false
-	modalCard(modalOptions{
+	d.modalCard(modalOptions{
 		Open:         &d.hostKeyModal,
 		Width:        520,
 		Title:        L("首次连接，确认主机指纹"),
 		Subtitle:     req.address,
 		SubtitleMono: true,
+		OnClose: func() {
+			d.resolveHostKeyPrompt(HostKeyDecisionCancel)
+		},
 	}, func() {
 		ui.Text(L("这是第一次连接这台服务器。请与服务器管理员核对下面的指纹；确认后再选择保存，或仅本次登录。")).
 			Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
@@ -110,21 +112,14 @@ func (d *desk) hostKeyModalView() {
 	}, func() {
 		ui.Text(L("保存后会固定此指纹，之后变化会阻止登录；单次登录不会写入记录，下次仍会询问。")).
 			Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-		modalCancelButton(func() {
-			resolved = true
+		modalCancelButton(d, func() {
 			d.resolveHostKeyPrompt(HostKeyDecisionCancel)
 		})
-		// TODO(mygo 1.0): this handler changes resolved, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		ui.Button(L("单次登录")).OnClick(func() {
-			resolved = true
 			d.resolveHostKeyPrompt(HostKeyDecisionOnce)
 		})
 		ui.PrimaryButton(L("保存并连接")).OnClick(func() {
-			resolved = true
 			d.resolveHostKeyPrompt(HostKeyDecisionSave)
 		})
 	})
-	if !resolved && !d.hostKeyModal {
-		d.resolveHostKeyPrompt(HostKeyDecisionCancel)
-	}
 }

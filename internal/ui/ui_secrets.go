@@ -130,7 +130,7 @@ func (d *desk) secretModalView() {
 		title, subtitle = L("查看加密变量"), L("输入保护密码后才显示明文")
 		f.Name = normalizeSecretName(f.Name)
 	}
-	modalCard(modalOptions{
+	d.modalCard(modalOptions{
 		Open:     &d.secretModal,
 		Width:    520,
 		Title:    title,
@@ -199,7 +199,7 @@ func (d *desk) secretModalView() {
 		}
 	}, func() {
 		modalSpacer()
-		modalCancelButton(func() { d.secretModal = false })
+		modalCancelButton(d, func() { d.closeModal(&d.secretModal) })
 		action := L("保存")
 		switch f.Mode {
 		case "protect":
@@ -229,7 +229,7 @@ func (d *desk) submitSecretForm() {
 			return
 		}
 		d.settings = d.app.Store.Settings()
-		d.secretModal = false
+		d.closeModal(&d.secretModal)
 		f.OldPassword, f.NewPassword, f.Confirm = "", "", ""
 		d.toast(L("保护密码已保存"))
 		return
@@ -253,7 +253,7 @@ func (d *desk) submitSecretForm() {
 			return
 		}
 		d.settings = d.app.Store.Settings()
-		d.secretModal = false
+		d.closeModal(&d.secretModal)
 		f.Password, f.Value = "", ""
 		d.toast(fmt.Sprintf(L("加密变量 %s 已保存"), normalizeSecretName(f.Name)))
 	}

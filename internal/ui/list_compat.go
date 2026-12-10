@@ -103,6 +103,18 @@ func (st *listState) height() float32 {
 	return 40
 }
 
+// listRowDrag makes a row the source of the value DragRows returns for it.
+// The table used to carry DragRows but never attach it to a row, so dragging
+// a remote file towards the download shelf did nothing.
+func listRowDrag(el ui.Element, st *listState, i int) ui.Element {
+	if st.DragRows == nil {
+		return el
+	}
+	return el.DragFrom(func() any {
+		return st.DragRows([]int{i})
+	})
+}
+
 // listRowHandlers attaches the interactions every list row shares: a click
 // chooses it, a double click or Enter activates it, and a right click opens
 // the row's menu.
@@ -138,29 +150,45 @@ func listView(d *desk, key string, st *listState, n int, row func(i int)) ui.Ele
 	st.DoublePressed = func(i int) bool {
 		return d.doublePressed(fmt.Sprintf("%s#%d", key, i), time.Now())
 	}
-	sv := ui.ScrollView().TrackScroll(d.scrollState(key)).Style(s.Grow(1)).Children(func() {
+	sv := ui.ScrollView().TrackScroll(d.scrollState(key)).Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
 			for i := 0; i < n; i++ {
 				i := i
 				el := ui.Box().Style(s.Width(s.Fill)).Children(func() { row(i) })
-				listRowHandlers(el, st, i)
+				el = listRowHandlers(el, st, i)
+				el = listRowDrag(el, st, i)
 			}
 		})
 	})
 	return sv
 }
 
+// tableColumn is one column of tableView. Hidden columns are left out at the
+// current panel width but keep their logical index, so callers switch on the
+// same col in the cell builder at every width.
+type tableColumn struct {
+	Title  string
+	Width  float32
+	Align  s.Alignment
+	Hidden bool
+}
+
 // tableView builds a table of n rows over cols: a header line and one row of
 // cells per item, made by cell(row, col). It replaces ui.Table bound to a
 // *ListState before MyGo 1.0.
-func tableView(d *desk, key string, st *listState, cols []ui.TableColumn, n int, cell func(row, col int)) ui.Element {
+func tableView(d *desk, key string, st *listState, cols []tableColumn, n int, cell func(row, col int)) ui.Element {
 	st.DoublePressed = func(i int) bool {
 		return d.doublePressed(fmt.Sprintf("%s#%d", key, i), time.Now())
 	}
 	rowH := st.height()
-	cellStyle := func(col int) []s.Attr {
-		c := cols[col]
-		attrs := []s.Attr{s.Height(rowH), s.Padding(0, 8), s.Align(s.Center)}
+	visible := make([]int, 0, len(cols))
+	for ci, c := range cols {
+		if !c.Hidden {
+			visible = append(visible, ci)
+		}
+	}
+	cellStyle := func(c tableColumn, height float32) []s.Attr {
+		attrs := []s.Attr{s.Height(height), s.Padding(0, 8), s.Align(s.Center)}
 		if c.Width > 0 {
 			attrs = append(attrs, s.Width(c.Width))
 		} else {
@@ -172,20 +200,17 @@ func tableView(d *desk, key string, st *listState, cols []ui.TableColumn, n int,
 		// Header.
 		ui.Row().Style(s.Width(s.Fill), s.Height(30), s.Gap(0), s.Align(s.Center)).
 			Children(func() {
-				for _, c := range cols {
-					attrs := []s.Attr{s.Height(30), s.Padding(0, 8), s.Align(s.Center), s.Justify(c.Align)}
-					if c.Width > 0 {
-						attrs = append(attrs, s.Width(c.Width))
-					} else {
-						attrs = append(attrs, s.Grow(1))
-					}
-					ui.Row().Style(attrs...).Children(func() {
-						ui.Text(c.Title).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+				for _, ci := range visible {
+					c := cols[ci]
+					ui.Box().Style(cellStyle(c, 30)...).Children(func() {
+						ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(c.Align)).Children(func() {
+							ui.Text(c.Title).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+						})
 					})
 				}
 			})
 		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border))
-		ui.ScrollView().TrackScroll(d.scrollState(key)).Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
+		ui.ScrollView().TrackScroll(d.scrollState(key)).Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
 				for r := 0; r < n; r++ {
 					r := r
@@ -195,9 +220,9 @@ func tableView(d *desk, key string, st *listState, cols []ui.TableColumn, n int,
 						rowStyle = append(rowStyle, s.Background(s.Palette.Accent.Alpha(0.18)))
 					}
 					row := ui.Row().Style(rowStyle...).Children(func() {
-						for ci := range cols {
+						for _, ci := range visible {
 							ci := ci
-							c := ui.Box().Style(cellStyle(ci)...).Children(func() {
+							c := ui.Box().Style(cellStyle(cols[ci], rowH)...).Children(func() {
 								ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(cols[ci].Align)).Children(func() {
 									cell(r, ci)
 								})
@@ -208,6 +233,7 @@ func tableView(d *desk, key string, st *listState, cols []ui.TableColumn, n int,
 						}
 					})
 					row = listRowHandlers(row, st, r)
+					row = listRowDrag(row, st, r)
 					if st.RoundRows {
 						row = row.Style(s.Radius(6))
 					}

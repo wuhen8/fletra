@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 )
@@ -80,8 +82,11 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	frameT(d, tt)
-	if d.fileAt != 1 {
-		t.Fatalf("double click selected row %d, want logs row 1", d.fileAt)
+	// Activation starts a directory load at once. The old listing is replaced
+	// by the loading state, so assert the target rather than a row index that
+	// no longer exists.
+	if d.filesDir != "/logs" {
+		t.Fatalf("double click opened %q, want /logs", d.filesDir)
 	}
 }
 
@@ -541,4 +546,313 @@ func TestSFTPDoubleClickActivatesDir(t *testing.T) {
 		defer d.uiMu.Unlock()
 		return d.filesErr != ""
 	})
+}
+
+// TestTableRowDragExportsValue guards the SFTP download shelf: DragRows was
+// configured on the file table but the compatibility table never attached a
+// drag source, so dragging a row towards the shelf did nothing.
+func TestTableRowDragExportsValue(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	got := ui.NewSignal(-1)
+	st := listState{
+		RowHeight: 36,
+		DragRows: func(rows []int) any {
+			if len(rows) == 1 {
+				return rows[0]
+			}
+			return nil
+		},
+	}
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			ui.Box().Style(s.Height(150)).Children(func() {
+				tableView(d, "drag-test", &st, []tableColumn{{Title: "名称"}}, 3, func(row, col int) {
+					ui.Text(fmt.Sprintf("drag-row-%d", row))
+				})
+			})
+			ui.Text("drag-target").Style(s.Height(50)).OnDrop(func(v int, at ui.Point) { got.Set(v) })
+		})
+	}, 600, 260)
+	tt.Frame()
+	row, ok := tt.Find("drag-row-1")
+	if !ok {
+		t.Fatal("drag-row-1 not shown")
+	}
+	target, ok := tt.Find("drag-target")
+	if !ok {
+		t.Fatal("drag-target not shown")
+	}
+	tt.Drag(ui.Point{X: row.X + 2, Y: row.Y + 2}, ui.Point{X: target.X + 2, Y: target.Y + 2})
+	if got.Get() != 1 {
+		t.Fatalf("drag exported row %d, want 1", got.Get())
+	}
+}
+
+func TestRemoteEntryNameRejectsTraversal(t *testing.T) {
+	for _, name := range []string{"", ".", "..", "../outside", "dir/file", `dir\file`, "nul\x00byte"} {
+		if validRemoteEntryName(name) {
+			t.Fatalf("validRemoteEntryName(%q) = true, want false", name)
+		}
+	}
+	for _, name := range []string{"file.txt", "..hidden", "a..b", "发布 包.tar.gz", "用户目录"} {
+		if !validRemoteEntryName(name) {
+			t.Fatalf("validRemoteEntryName(%q) = false, want true", name)
+		}
+	}
+}
+
+func TestSFTPPromptButtonsClick(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "prompt-click", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.screen = screenHost
+	d.current = h.ID
+	d.prompt = promptState{Open: true, Title: "新建文件夹", Label: "文件夹名称", Value: "old"}
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	if err := clickT(d, tt, "取消"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	if d.prompt.Open {
+		t.Fatal("取消 did not close the prompt")
+	}
+	if _, ok := tt.Find("取消"); ok {
+		t.Fatal("取消 closed the flag but left the dialog on screen")
+	}
+	d.prompt = promptState{Open: true, Title: "新建文件夹", Label: "文件夹名称", Value: "new"}
+	got := ""
+	d.prompt.Action = func(name string) { got = name }
+	frameT(d, tt)
+	if err := clickT(d, tt, "确定"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	if d.prompt.Open || got != "new" {
+		t.Fatalf("确定 open=%v value=%q, want closed and %q", d.prompt.Open, got, "new")
+	}
+	if _, ok := tt.Find("取消"); ok {
+		t.Fatal("确定 closed the flag but left the dialog on screen")
+	}
+}
+
+func TestLocalDownloadNameStaysInsideDestination(t *testing.T) {
+	for _, name := range []string{"", ".", "..", "../../evil.sh", "/etc/passwd", `..\..\evil.exe`, `C:\Windows\evil.dll`} {
+		if got := localDownloadName(name); got != "" && (strings.Contains(got, "/") || got == ".." || got == ".") {
+			t.Fatalf("localDownloadName(%q) = %q, want a plain file name", name, got)
+		}
+	}
+	if got := localDownloadName("发布包.tar.gz"); got != "发布包.tar.gz" {
+		t.Fatalf("localDownloadName kept %q, want the original name", got)
+	}
+}
+
+func TestSFTPPathDraftDoesNotChangeTarget(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "path-draft", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.screen = screenHost
+	d.current = h.ID
+	d.sidePanel = sidePanelFiles
+	d.filesHost = h.ID
+	d.filesSession = h.ID
+	d.filesLoaded = true
+	d.filesLoading = true // keep the panel from starting a real listing
+	d.filesDir = "/srv/app"
+	d.filesPath = ""
+	d.fileAt = -1
+
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	if _, ok := tt.Find("远程目录"); !ok {
+		t.Fatal("remote path field not shown")
+	}
+	if err := tt.Click("远程目录"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("/tmp/not-submitted")
+	if d.filesDir != "/srv/app" {
+		t.Fatalf("typing in the path box changed the upload target to %q", d.filesDir)
+	}
+	if d.filesPath != "/tmp/not-submitted" {
+		t.Fatalf("path draft = %q, want typed text", d.filesPath)
+	}
+}
+
+func TestSFTPHeaderAlignsWithScrolledRows(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "header-align", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.screen = screenHost
+	d.current = h.ID
+	d.sidePanel = sidePanelFiles
+	d.filesHost = h.ID
+	d.filesSession = h.ID
+	d.filesLoaded = true
+	d.filesDir = "/"
+	d.filesPath = "/"
+	d.files = make([]FileEntry, 0, 40)
+	for i := 0; i < 40; i++ {
+		d.files = append(d.files, FileEntry{Name: fmt.Sprintf("file-%02d.log", i), Path: fmt.Sprintf("/file-%02d.log", i), Size: int64(512 + i*1024)})
+	}
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	head, ok := tt.Find("大小")
+	if !ok {
+		t.Fatal("size header not shown")
+	}
+	row, ok := tt.Find("512 B")
+	if !ok {
+		t.Fatal("size cell not shown")
+	}
+	if math.Abs(float64((head.X+head.W)-(row.X+row.W))) > 1 {
+		t.Fatalf("size header ends at %.1f, row at %.1f: columns misalign when the scrollbar shows", head.X+head.W, row.X+row.W)
+	}
+}
+
+// TestSFTPPathDraftSurvivesListing keeps a half-typed path while a listing
+// started earlier returns. Background completions used to overwrite the field
+// with the loaded directory, stealing the user's cursor and text.
+func TestSFTPPathDraftSurvivesListing(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "path-race", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.sidePanel = sidePanelFiles
+	d.filesHost = h.ID
+	d.filesSession = h.ID
+	d.filesDir = "/srv/app"
+	d.filesPath = "/tmp/typing"
+	d.filesLoaded = true
+
+	d.applyDirectory(h.ID, Directory{Path: "/srv/next", Home: "/home/mc", Parent: "/srv"})
+	if d.filesPath != "/tmp/typing" {
+		t.Fatalf("listing overwrote path draft with %q", d.filesPath)
+	}
+	d.filesPath = "/srv/next"
+	d.applyDirectory(h.ID, Directory{Path: "/srv/final", Home: "/home/mc", Parent: "/srv"})
+	if d.filesPath != "/srv/final" {
+		t.Fatalf("path did not follow the loaded directory: %q", d.filesPath)
+	}
+}
+
+// TestSFTPNarrowPanelDropsModifiedColumn keeps the name column usable at the
+// drawer's minimum width: the 修改 column used to squeeze names to a few DIPs.
+func TestSFTPNarrowPanelDropsModifiedColumn(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "narrow-panel", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.screen = screenHost
+	d.current = h.ID
+	d.sidePanel = sidePanelFiles
+	d.filesHost = h.ID
+	d.filesSession = h.ID
+	d.filesLoaded = true
+	d.filesDir = "/"
+	d.filesHome = "/"
+	d.files = []FileEntry{{Name: "deploy.log", Path: "/deploy.log", Size: 1024}}
+	d.sidePanelWidth = minRightPanelWidth
+
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	if tt.HasText("修改") {
+		t.Fatalf("modified column still crowds the minimum-width panel: %v", tt.Texts())
+	}
+	if !tt.HasText("大小") {
+		t.Fatal("size column disappeared at the minimum width")
+	}
+	d.sidePanelWidth = defaultRightPanelW
+	frameT(d, tt)
+	if !tt.HasText("修改") {
+		t.Fatal("modified column missing at the default width")
+	}
+}
+
+// TestSFTPFileListKeepsScrollPosition verifies the table's ScrollState is
+// bound across rebuilds: the list must stay where the user scrolled instead of
+// snapping back to the first row.
+func TestSFTPFileListKeepsScrollPosition(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "scroll-files", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.screen = screenHost
+	d.current = h.ID
+	d.sidePanel = sidePanelFiles
+	d.filesHost = h.ID
+	d.filesSession = h.ID
+	d.filesLoaded = true
+	d.filesDir = "/"
+	d.filesHome = "/"
+	for i := 0; i < 60; i++ {
+		d.files = append(d.files, FileEntry{Name: fmt.Sprintf("file-%02d.log", i), Path: fmt.Sprintf("/file-%02d.log", i)})
+	}
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	st := d.scrollState("files")
+	st.ScrollTo(0, math.MaxFloat32)
+	frameT(d, tt)
+	if st.Y() <= 0 {
+		t.Fatalf("file list did not scroll: Y=%.1f max=%.1f", st.Y(), st.MaxY())
+	}
+	before := st.Y()
+	frameT(d, tt)
+	if math.Abs(float64(st.Y()-before)) > 1 {
+		t.Fatalf("file list snapped back after rebuild: %.1f -> %.1f", before, st.Y())
+	}
+}
+
+// TestDownloadCapturesSFTPConnection keeps a queued download on the session
+// that opened the save dialog. An empty ConnKey made the transfer open another
+// SSH connection (or fail on a temporary host) instead of reusing SFTP.
+func TestDownloadCapturesSFTPConnection(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "download-session", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.transferHold = true
+	d.filesSession = "host:s1"
+	d.filesKey = "key:s1"
+	d.enqueueDownloadAt(h, "app.tar", "/app.tar", "/tmp/app.tar", false, "host:s0", "key:s0")
+	if len(d.transfers) != 1 {
+		t.Fatalf("queued %d transfers, want 1", len(d.transfers))
+	}
+	task := d.transfers[0]
+	if task.Session != "host:s0" || task.ConnKey != "key:s0" {
+		t.Fatalf("download bound to session=%q key=%q, want the dialog's s0", task.Session, task.ConnKey)
+	}
+}
+
+// TestSFTPPathInputFocusSelectsAll: a location bar starts with its whole
+// path selected, so typing a new path replaces it instead of splicing text
+// into the middle of the old one.
+func TestSFTPPathInputFocusSelectsAll(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "path-focus", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.screen = screenHost
+	d.current = h.ID
+	d.sidePanel = sidePanelFiles
+	d.filesHost = h.ID
+	d.filesSession = h.ID
+	d.filesLoaded = true
+	d.filesDir = "/srv/app"
+	d.filesPath = "/srv/app"
+	d.files = []FileEntry{{Name: "app.log", Path: "/srv/app/app.log"}}
+
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	if err := tt.Click("远程目录"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("/srv/next")
+	if d.filesPath != "/srv/next" {
+		t.Fatalf("typing into the focused path gave %q, want /srv/next", d.filesPath)
+	}
 }

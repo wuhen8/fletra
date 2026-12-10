@@ -517,7 +517,7 @@ func (d *desk) hostModalView() {
 		d.agentHostModalView()
 		return
 	}
-	modalCard(modalOptions{
+	d.modalCard(modalOptions{
 		Open:     &d.hostModal,
 		Width:    580,
 		Title:    ternary(d.hostForm.ID == "", L("新建主机"), L("编辑主机")),
@@ -660,7 +660,7 @@ func (d *desk) hostModalView() {
 								})
 								// TODO(mygo 1.0): this handler changes d.hostModal, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 								ui.Button(L("管理凭据")).OnClick(func() {
-									d.hostModal = false
+									d.closeModal(&d.hostModal)
 									d.openSettings()
 								})
 							})
@@ -935,7 +935,7 @@ func (d *desk) hostModalView() {
 
 	}, func() {
 		ui.Text(L("上下滚动查看完整设置")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-		modalCancelButton(func() { d.hostModal = false })
+		modalCancelButton(d, func() { d.closeModal(&d.hostModal) })
 		ui.PrimaryButton(ternary(d.hostForm.ID == "", L("添加主机"), L("保存修改"))).OnClick(func() {
 			d.saveHost()
 		})
@@ -1095,7 +1095,7 @@ func (d *desk) saveHost() {
 					return
 				}
 				d.reloadHosts()
-				d.hostModal = false
+				d.closeModal(&d.hostModal)
 				d.toast(L("Agent 主机已保存"))
 			})
 		}()
@@ -1254,7 +1254,7 @@ func (d *desk) saveHost() {
 			if f.ID == "" {
 				d.current = out.ID
 			}
-			d.hostModal = false
+			d.closeModal(&d.hostModal)
 			d.toast(L("主机已保存"))
 			if d.hostForm.ID != "" {
 				d.screen = screenHost

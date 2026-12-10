@@ -138,7 +138,7 @@ func (d *desk) agentInfoCard(title string, rows []agentInfoRow) {
 }
 
 func (d *desk) agentHostModalView() {
-	modalCard(modalOptions{
+	d.modalCard(modalOptions{
 		Open:     &d.hostModal,
 		Width:    560,
 		Title:    L("编辑 Agent"),
@@ -194,7 +194,7 @@ func (d *desk) agentHostModalView() {
 		} else {
 			modalSpacer()
 		}
-		modalCancelButton(func() { d.hostModal = false })
+		modalCancelButton(d, func() { d.hostModal = false })
 		ui.PrimaryButton(L("保存")).OnClick(func() {
 			d.saveHost()
 		})

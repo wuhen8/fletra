@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"path"
 	"path/filepath"
 	"strings"
@@ -135,12 +136,28 @@ func (d *desk) chooseDroppedDownload(h HostSummary, entries []FileEntry) {
 
 func (d *desk) queueDroppedDownload(h HostSummary, entries []FileEntry, dest string) {
 	for _, e := range entries {
-		local := filepath.Join(dest, e.Name)
-		if e.IsDir {
-			local = filepath.Join(dest, e.Name+".zip")
+		name := localDownloadName(e.Name)
+		if name == "" {
+			d.toastErr(fmt.Sprintf(L("跳过不安全的远端文件名：%s"), e.Name))
+			continue
 		}
-		d.enqueueDownload(h, e.Name, e.Path, local, e.IsDir)
+		local := filepath.Join(dest, name)
+		if e.IsDir {
+			local = filepath.Join(dest, name+".zip")
+		}
+		d.enqueueDownload(h, name, e.Path, local, e.IsDir)
 	}
+}
+
+// localDownloadName keeps a server-provided entry name inside the folder the
+// user chose. A malicious or broken SFTP server can return a name containing
+// path separators; joining that name would write outside the chosen folder.
+func localDownloadName(name string) string {
+	name = path.Base(path.Clean(strings.ReplaceAll(name, `\`, "/")))
+	if name == "" || name == "." || name == ".." || name == "/" {
+		return ""
+	}
+	return name
 }
 
 func (d *desk) filesTab(h HostSummary) {
@@ -149,7 +166,7 @@ func (d *desk) filesTab(h HostSummary) {
 		d.loadFiles(h.ID, d.filesDir)
 	}
 	reserve := d.transferQueueReserve()
-	root := ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Gap(8))
+	root := ui.Column().Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill), s.Gap(8))
 	root.Children(func() {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 			upBtn := iconButton(iconArrowLeft, L("上级目录"))
@@ -164,14 +181,27 @@ func (d *desk) filesTab(h HostSummary) {
 			})
 			var input *ui.TextInputElement
 			ui.Column().Style(s.Grow(1)).Children(func() {
-				input = ui.TextInput(bindStr(&d.filesDir))
+				input = ui.TextInput(bindStr(&d.filesPath))
 				input.Placeholder("/var/www").Style(s.Height(34), s.Font("monospace"), s.Width(s.Fill)).Label(L("远程目录"))
+				// Typing over a path should replace it, not splice into the
+				// middle of the old one. Focus starts with the whole path
+				// selected, as a location bar does.
+				input.OnFocus(func(focused bool) {
+					if focused {
+						input.SetTextSelection(0, math.MaxInt)
+					}
+				})
 			})
 			input.OnSubmit(func() {
-				d.loadFiles(h.ID, d.filesDir)
+				target := strings.TrimSpace(d.filesPath)
+				if target == "" {
+					d.filesPath = d.filesDir
+					return
+				}
+				d.loadFiles(h.ID, target)
 			})
 			iconButton(iconRefresh, L("刷新（⌘/Ctrl+R）")).OnClick(func() {
-				d.loadFiles(h.ID, d.filesDir)
+				d.refreshFiles(h.ID, d.filesDir)
 			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.filesLoading {
@@ -222,7 +252,7 @@ func (d *desk) filesTab(h HostSummary) {
 		}
 
 		dropOver := ui.NewSignal(false)
-		card := ui.Column().Style(s.Grow(1), s.Shrink(1), s.Width(s.Fill), s.Padding(0), s.Radius(16), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		card := ui.Column().Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill), s.Padding(0), s.Radius(16), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 			s.Dynamic(func() s.Attr {
 				if dropOver.Get() {
 					return s.Of(s.BorderColor(s.Palette.Accent.Alpha(0.7)), s.Background(s.Palette.Accent.Alpha(0.05)))
@@ -244,12 +274,29 @@ func (d *desk) filesTab(h HostSummary) {
 			})
 			m.Separator()
 			m.Item(L("刷新目录")).OnClick(func() {
-				d.loadFiles(h.ID, d.filesDir)
+				d.refreshFiles(h.ID, d.filesDir)
 			})
 		})
 		card.Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if d.filesLoading && len(d.files) == 0 {
+				ui.Column().Style(s.Padding(30), s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Spinner().Style(s.Width(20), s.Height(20))
+					ui.Text(L("正在加载目录")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+				})
+				return
+			}
 			if len(d.files) == 0 {
+				if d.filesErr != "" {
+					ui.Column().Style(s.Padding(30), s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.Icon(iconAlert).Style(s.Width(26), s.Height(26), s.TextColor(s.Palette.Danger))
+						ui.Text(L("无法列出这个目录")).Style(s.FontSize(13), s.FontWeight(s.Bold))
+						ui.Button(L("重试")).OnClick(func() {
+							d.refreshFiles(h.ID, d.filesDir)
+						})
+					})
+					return
+				}
 				ui.Column().Style(s.Padding(30), s.Gap(6), s.Align(s.Center)).Children(func() {
 					ui.Icon(iconFolder).Style(s.Width(26), s.Height(26), s.TextColor(s.Palette.TextMuted))
 					ui.Text(L("这个目录是空的")).Style(s.FontSize(13), s.FontWeight(s.Bold))
@@ -334,28 +381,25 @@ func (d *desk) filesTab(h HostSummary) {
 					d.openFileEditor(h, e)
 				}
 			}
-			cols := []ui.TableColumn{
+			cols := []tableColumn{
 				{Title: L("名称")},
 				{Title: L("大小"), Width: 64, Align: s.End},
-				{Title: L("修改"), Width: 96},
+				{Title: L("修改"), Width: 96, Hidden: d.sidePanelWidth < 320},
 			}
 			// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
 			table := tableView(d, "files", &d.fileTable, cols, len(d.files), func(row, col int) {
 				e := d.files[row]
-				chosen := d.fileTable.CellSelected(row, col)
+				// The chosen row is a tint of the accent, not a solid accent
+				// fill, so it keeps the normal text palette. AccentText is the
+				// contrast color for solid accent surfaces and turns white on
+				// this pale lavender in the light theme.
 				textColor, mutedColor := s.Palette.Text, s.Palette.TextMuted
-				if chosen {
-					textColor, mutedColor = s.Palette.AccentText, s.Palette.AccentText.Alpha(0.82)
-				}
 				switch col {
 				case 0:
 					ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Justify(s.Start), s.Width(s.Fill), s.Padding(4, 0)).Children(func() {
 						iconColor := mutedColor
 						if e.IsDir {
 							iconColor = s.Palette.Accent
-							if chosen {
-								iconColor = s.Palette.AccentText
-							}
 						}
 						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if e.IsDir {
@@ -366,11 +410,7 @@ func (d *desk) filesTab(h HostSummary) {
 						ui.Text(e.Name).Style(s.FontSize(12), s.TextColor(textColor), s.SingleLine(true))
 						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if e.IsSymlink {
-							if chosen {
-								ui.Text(L("链接")).Style(s.FontSize(10), s.TextColor(s.Palette.AccentText))
-							} else {
-								pill(L("链接"), s.Palette.Warning)
-							}
+							pill(L("链接"), s.Palette.Warning)
 						}
 					})
 				case 1:
@@ -445,6 +485,7 @@ func (d *desk) dropFilePanel(session string) {
 	d.files = nil
 	d.filesErr = ""
 	d.filesDir = ""
+	d.filesPath = ""
 	d.filesHome = ""
 	d.filesParent = ""
 	d.fileAt = -1
@@ -470,16 +511,38 @@ func dirCacheKey(hostID, dir string) string {
 	return hostID + "\x00" + path.Clean(dir)
 }
 
+// resetFileScroll returns the SFTP table to its first row. Entering another
+// directory must not keep the previous directory's offset: a long listing
+// scrolled to the bottom would otherwise open a new listing halfway down.
+func (d *desk) resetFileScroll() {
+	d.scrollState("files").ScrollTo(0, 0)
+}
+
+// syncFilesPath follows the loaded directory unless the user is editing the
+// path field. The table rebuilds after background callbacks, which used to
+// overwrite a half-typed path with whichever listing returned last.
+func (d *desk) syncFilesPath(from, to string) {
+	if d.filesPath == "" || path.Clean(d.filesPath) == path.Clean(from) || path.Clean(d.filesPath) == path.Clean(to) {
+		d.filesPath = to
+	}
+}
+
 func (d *desk) applyDirectory(hostID string, out Directory) {
+	moved := path.Clean(d.filesDir) != path.Clean(out.Path)
+	from := d.filesDir
 	d.filesHost = hostID
 	d.filesLoaded = true
 	d.filesDir = out.Path
+	d.syncFilesPath(from, out.Path)
 	d.filesHome = out.Home
 	d.filesParent = out.Parent
 	d.files = out.Entries
 	d.fileAt = -1
 	// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	d.fileTable = listState{}
+	if moved {
+		d.resetFileScroll()
+	}
 }
 
 func (d *desk) cachedDirectory(hostID, dir string) (Directory, bool) {
@@ -519,9 +582,30 @@ func (d *desk) invalidateDirectoryCache(hostID string) {
 	}
 }
 
+// refreshFiles is the user's explicit refresh: it must go to the server, not
+// answer from the 15-second directory cache that navigation uses.
+func (d *desk) refreshFiles(hostID, dir string) {
+	if d.dirCache != nil {
+		delete(d.dirCache, dirCacheKey(hostID, dir))
+	}
+	d.loadFiles(hostID, dir)
+}
+
 func (d *desk) loadFiles(hostID, dir string) {
 	seq := d.filesSeq + 1
 	d.filesSeq = seq
+	// Show the target directory at once, and drop the old listing when it
+	// changed. Waiting for the network used to leave the previous directory's
+	// rows on screen, so a double-click looked as if it had done nothing.
+	from := d.filesDir
+	if path.Clean(from) != path.Clean(dir) {
+		d.files = nil
+		d.fileAt = -1
+		d.fileTable = listState{}
+		d.resetFileScroll()
+	}
+	d.filesDir = dir
+	d.syncFilesPath(from, dir)
 	d.filesLoading = true
 	d.filesErr = ""
 	session, connKey := d.filesSession, d.filesKey
@@ -630,6 +714,7 @@ func (d *desk) downloadFile(h HostSummary, e FileEntry) {
 		d.toastErr(L("暂不支持下载文件夹"))
 		return
 	}
+	session, connKey := d.filesSession, d.filesKey
 	go func() {
 		defer d.recoverBackground("sftp.download-file")
 		savePath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
@@ -645,7 +730,7 @@ func (d *desk) downloadFile(h HostSummary, e FileEntry) {
 			return
 		}
 		d.update(func() {
-			d.enqueueDownload(h, e.Name, e.Path, savePath, false)
+			d.enqueueDownloadAt(h, e.Name, e.Path, savePath, false, session, connKey)
 		})
 	}()
 }
@@ -655,12 +740,13 @@ func (d *desk) downloadFolder(h HostSummary, e FileEntry) {
 		d.downloadFile(h, e)
 		return
 	}
+	session, connKey := d.filesSession, d.filesKey
 	go func() {
 		defer d.recoverBackground("sftp.download-folder")
 		savePath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Parent:      d.win,
 			Title:       L("保存文件夹压缩包"),
-			DefaultPath: e.Name + ".zip",
+			DefaultPath: filepath.Base(e.Name) + ".zip",
 		})
 		if err != nil {
 			d.update(func() { d.toastErr(err.Error()) })
@@ -670,7 +756,7 @@ func (d *desk) downloadFolder(h HostSummary, e FileEntry) {
 			return
 		}
 		d.update(func() {
-			d.enqueueDownload(h, e.Name, e.Path, savePath, true)
+			d.enqueueDownloadAt(h, e.Name, e.Path, savePath, true, session, connKey)
 		})
 	}()
 }
@@ -1282,10 +1368,21 @@ func abs32(v float32) float32 {
 	}
 	return v
 }
+func validRemoteEntryName(name string) bool {
+	if name == "" || name == "." || name == ".." {
+		return false
+	}
+	if strings.ContainsAny(name, "/\\") || strings.ContainsRune(name, 0) {
+		return false
+	}
+	return true
+}
+
 func (d *desk) newFile(h HostSummary, dir string) {
 	if dir == "" {
 		dir = d.filesDir
 	}
+	connKey := d.filesKey
 	d.prompt = promptState{
 		Open:  true,
 		Title: L("新建文件"),
@@ -1295,7 +1392,7 @@ func (d *desk) newFile(h HostSummary, dir string) {
 			if name == "" {
 				return
 			}
-			if strings.ContainsAny(name, "/\\") || name == "." || name == ".." {
+			if !validRemoteEntryName(name) {
 				d.toastErr(L("文件名不能包含路径分隔符，也不能是 . 或 .."))
 				return
 			}
@@ -1304,7 +1401,7 @@ func (d *desk) newFile(h HostSummary, dir string) {
 				defer d.recoverBackground("sftp.create-file")
 				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 				defer cancel()
-				err := NewFilesAt(d.app, d.filesKey).CreateFile(ctx, h.ID, full)
+				err := NewFilesAt(d.app, connKey).CreateFile(ctx, h.ID, full)
 				d.update(func() {
 					if err != nil {
 						d.toastErr(err.Error())
@@ -1322,6 +1419,8 @@ func (d *desk) newFile(h HostSummary, dir string) {
 }
 
 func (d *desk) newFolder(h HostSummary) {
+	dir := d.filesDir
+	connKey := d.filesKey
 	d.prompt = promptState{
 		Open:  true,
 		Title: L("新建文件夹"),
@@ -1331,10 +1430,16 @@ func (d *desk) newFolder(h HostSummary) {
 			if name == "" {
 				return
 			}
-			full := path.Join(d.filesDir, name)
+			if !validRemoteEntryName(name) {
+				d.toastErr(L("文件夹名称不能包含路径分隔符，也不能是 . 或 .."))
+				return
+			}
+			full := path.Join(dir, name)
 			go func() {
 				defer d.recoverBackground("sftp.mkdir")
-				err := NewFilesAt(d.app, d.filesKey).Mkdir(context.Background(), h.ID, full)
+				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				err := NewFilesAt(d.app, connKey).Mkdir(ctx, h.ID, full)
 				d.update(func() {
 					if err != nil {
 						d.toastErr(err.Error())
@@ -1350,6 +1455,7 @@ func (d *desk) newFolder(h HostSummary) {
 }
 
 func (d *desk) renameFile(h HostSummary, e FileEntry) {
+	connKey := d.filesKey
 	d.prompt = promptState{
 		Open:  true,
 		Title: L("重命名"),
@@ -1360,10 +1466,16 @@ func (d *desk) renameFile(h HostSummary, e FileEntry) {
 			if name == "" || name == e.Name {
 				return
 			}
+			if !validRemoteEntryName(name) {
+				d.toastErr(L("名称不能包含路径分隔符，也不能是 . 或 .."))
+				return
+			}
 			full := path.Join(path.Dir(e.Path), name)
 			go func() {
 				defer d.recoverBackground("sftp.rename")
-				err := NewFilesAt(d.app, d.filesKey).Rename(context.Background(), h.ID, e.Path, full)
+				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				err := NewFilesAt(d.app, connKey).Rename(ctx, h.ID, e.Path, full)
 				d.update(func() {
 					if err != nil {
 						d.toastErr(err.Error())
@@ -1379,6 +1491,7 @@ func (d *desk) renameFile(h HostSummary, e FileEntry) {
 }
 
 func (d *desk) deleteFile(h HostSummary, e FileEntry) {
+	connKey := d.filesKey
 	d.confirm = confirmState{
 		Danger:  true,
 		Open:    true,
@@ -1387,7 +1500,9 @@ func (d *desk) deleteFile(h HostSummary, e FileEntry) {
 		Action: func() {
 			go func() {
 				defer d.recoverBackground("sftp.remove")
-				err := NewFilesAt(d.app, d.filesKey).Remove(context.Background(), h.ID, e.Path, e.IsDir)
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+				defer cancel()
+				err := NewFilesAt(d.app, connKey).Remove(ctx, h.ID, e.Path, e.IsDir)
 				d.update(func() {
 					if err != nil {
 						d.toastErr(err.Error())
@@ -1406,7 +1521,7 @@ func (d *desk) promptView() {
 	if !d.prompt.Open {
 		return
 	}
-	modalCard(modalOptions{Open: &d.prompt.Open, Width: 440, Title: d.prompt.Title}, func() {
+	d.modalCard(modalOptions{Open: &d.prompt.Open, Width: 440, Title: d.prompt.Title}, func() {
 		ui.Field(d.prompt.Label, func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.prompt.Value in a *ui.Signal and pass it
 			input := ui.TextInput(bindStr(&d.prompt.Value))
@@ -1418,8 +1533,8 @@ func (d *desk) promptView() {
 		})
 	}, func() {
 		modalSpacer()
-		modalCancelButton(func() {
-			d.prompt.Open = false
+		modalCancelButton(d, func() {
+			d.closeModal(&d.prompt.Open)
 			d.prompt.Action = nil
 		})
 		ui.PrimaryButton(L("确定")).OnClick(func() {
@@ -1431,8 +1546,9 @@ func (d *desk) promptView() {
 func (d *desk) runPrompt() {
 	action := d.prompt.Action
 	value := d.prompt.Value
-	d.prompt.Open = false
+	d.closeModal(&d.prompt.Open)
 	d.prompt.Action = nil
+	d.syncModalSignals()
 	if action != nil {
 		action(value)
 	}

@@ -79,7 +79,7 @@ func (d *desk) saveCredential() {
 				f.Err = err.Error()
 				return
 			}
-			d.credModal = false
+			d.closeModal(&d.credModal)
 			d.reloadCredentials()
 			d.toast(L("凭据已保存"))
 		})
@@ -134,7 +134,7 @@ func (d *desk) credentialModalView() {
 	}
 
 	f := &d.credForm
-	modalCard(modalOptions{
+	d.modalCard(modalOptions{
 		Open:     &d.credModal,
 		Width:    560,
 		Title:    ternary(f.ID == "", L("添加凭据"), L("编辑凭据")),
@@ -221,7 +221,7 @@ func (d *desk) credentialModalView() {
 		}
 	}, func() {
 		modalSpacer()
-		modalCancelButton(func() { d.credModal = false })
+		modalCancelButton(d, func() { d.closeModal(&d.credModal) })
 		ui.PrimaryButton(ternary(f.ID == "", L("添加凭据"), L("保存修改"))).OnClick(func() {
 			d.saveCredential()
 		})

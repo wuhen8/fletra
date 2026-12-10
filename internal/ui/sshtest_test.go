@@ -1349,3 +1349,31 @@ func TestSaveTextRevisionDetectsRemoteChange(t *testing.T) {
 		t.Fatalf("saved file = %q", data)
 	}
 }
+
+// TestHostKeyPromptOutlivesDialTimeout: the confirmation dialog is part of
+// the handshake, but the user's reading time must not consume the connect
+// timeout. Before the fix the prompt got the dial context, so waiting longer
+// than ConnectTimeoutSec cancelled a host that was reachable all along.
+func TestHostKeyPromptOutlivesDialTimeout(t *testing.T) {
+	srv := startTestSSH(t, "pw")
+	app := newTestApp(t)
+	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
+	host := saveHost(t, app, HostInput{Name: "hk-slow", Address: "127.0.0.1", Port: srv.port()})
+	st := app.Store.Settings()
+	st.ConnectTimeoutSec = 1
+	if err := app.Store.SetSettings(st); err != nil {
+		t.Fatal(err)
+	}
+	app.Hub.SetHostKeyPrompt(func(ctx context.Context, _, _, _ string) (HostKeyDecision, error) {
+		select {
+		case <-time.After(1500 * time.Millisecond):
+			return HostKeyDecisionSave, nil
+		case <-ctx.Done():
+			return HostKeyDecisionCancel, ctx.Err()
+		}
+	})
+	res := NewSessions(app).Connect(context.Background(), host.ID)
+	if !res.Ok {
+		t.Fatalf("a slow host-key confirmation consumed the connect timeout: %s", res.Error)
+	}
+}

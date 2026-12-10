@@ -129,7 +129,7 @@ func (d *desk) csvImportView() {
 		return
 	}
 
-	modalCard(modalOptions{
+	d.modalCard(modalOptions{
 		Open:     &d.csvModal,
 		Width:    820,
 		Title:    L("批量导入主机"),
@@ -213,7 +213,7 @@ func (d *desk) csvImportView() {
 				}
 			}
 		})
-		modalCancelButton(func() { d.csvModal = false })
+		modalCancelButton(d, func() { d.closeModal(&d.csvModal) })
 		btn := ui.PrimaryButton(fmt.Sprintf(L("导入 %d 台"), valid))
 		btn.Disabled(valid == 0)
 		btn.OnClick(func() {
@@ -344,7 +344,7 @@ func (d *desk) importCSVHosts() {
 	}
 	d.reloadHosts()
 	if added > 0 {
-		d.csvModal = false
+		d.closeModal(&d.csvModal)
 	}
 	msg := fmt.Sprintf(L("已导入 %d 台主机"), added)
 	if skipped > 0 {

@@ -1839,5 +1839,9 @@
   "选择后立即应用并保存；终端 ANSI 配色仍在「终端」页单独设置。": "Applies and saves immediately; terminal ANSI colors remain under Terminal.",
   "跟随系统会随桌面外观自动切换；固定模式会覆盖系统设置。": "Follow system tracks the desktop appearance; a fixed mode overrides it.",
   "主题已切换": "Theme changed",
-  "保存主题失败：": "Could not save the theme: "
+  "保存主题失败：": "Could not save the theme: ",
+  "文件夹名称不能包含路径分隔符，也不能是 . 或 ..": "Folder name cannot contain path separators or be . or ..",
+  "名称不能包含路径分隔符，也不能是 . 或 ..": "Name cannot contain path separators or be . or ..",
+  "无法列出这个目录": "Could not list this folder",
+  "跳过不安全的远端文件名：%s": "Skipped unsafe remote filename: %s"
 }

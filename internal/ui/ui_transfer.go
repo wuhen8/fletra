@@ -125,6 +125,10 @@ func (d *desk) enqueueUpload(h HostSummary, dir string, paths []string) {
 }
 
 func (d *desk) enqueueDownload(h HostSummary, title, remotePath, localPath string, folder bool) {
+	d.enqueueDownloadAt(h, title, remotePath, localPath, folder, d.filesSession, d.filesKey)
+}
+
+func (d *desk) enqueueDownloadAt(h HostSummary, title, remotePath, localPath string, folder bool, session, connKey string) {
 	kind := transferDownload
 	if folder {
 		kind = transferFolder
@@ -134,6 +138,8 @@ func (d *desk) enqueueDownload(h HostSummary, title, remotePath, localPath strin
 		Kind:      kind,
 		HostID:    h.ID,
 		Protocol:  h.Protocol,
+		Session:   session,
+		ConnKey:   connKey,
 		HostName:  h.Name,
 		Title:     title,
 		LocalPath: localPath,

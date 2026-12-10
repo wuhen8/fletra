@@ -37,7 +37,7 @@ func (d *desk) openCommandForm(form commandForm) {
 	d.commandsErr = ""
 	d.commandResetCaret = true
 	d.blockInsertOpen = false
-	d.blockSecretPicker = false
+	d.closeModal(&d.blockSecretPicker)
 	d.blockSecretQuery = ""
 	if form.ID == "" {
 		d.commandSelStart, d.commandSelEnd = 0, 0
@@ -74,12 +74,12 @@ func (d *desk) commandsModalView() {
 	case strings.TrimSpace(d.commandForm.Command) == "":
 		status = L("尚未输入命令")
 	}
-	modalCard(modalOptions{
+	d.modalCard(modalOptions{
 		Open:     &d.commandsModal,
 		Width:    720,
 		Title:    ternary(editing, L("编辑代码块"), L("添加代码块")),
 		Subtitle: L("保存一条代码块；可用动作占位符描述回车、等待提示和加密内容"),
-		OnClose:  func() { d.blockSecretPicker = false },
+		OnClose:  func() { d.closeModal(&d.blockSecretPicker) },
 	}, func() {
 		ui.Field(L("名称"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.commandForm.Name in a *ui.Signal and pass it
@@ -111,7 +111,7 @@ func (d *desk) commandsModalView() {
 		ui.Text(status).Style(s.FontSize(10), s.TextColor(statusColor), s.SingleLine(true), s.Height(18)).Tooltip(status)
 	}, func() {
 		modalSpacer()
-		modalCancelButton(func() { d.commandsModal = false })
+		modalCancelButton(d, func() { d.closeModal(&d.commandsModal) })
 		ui.PrimaryButton(ternary(editing, L("保存修改"), L("添加"))).OnClick(func() {
 			d.saveCommandBlock()
 		})
@@ -126,7 +126,7 @@ func (d *desk) blockSecretPickerView() {
 		return
 	}
 	if !d.commandsModal {
-		d.blockSecretPicker = false
+		d.closeModal(&d.blockSecretPicker)
 		return
 	}
 
@@ -138,7 +138,7 @@ func (d *desk) blockSecretPickerView() {
 			filtered = append(filtered, name)
 		}
 	}
-	modalCard(modalOptions{
+	d.modalCard(modalOptions{
 		Open:     &d.blockSecretPicker,
 		Width:    440,
 		Title:    L("插入加密变量"),
@@ -164,7 +164,7 @@ func (d *desk) blockSecretPickerView() {
 						// TODO(mygo 1.0): this handler changes d.blockSecretPicker, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 						row.OnClick(func() {
 							d.insertBlockToken("{{secret."+name+"}}", false, true)
-							d.blockSecretPicker = false
+							d.closeModal(&d.blockSecretPicker)
 						})
 					}
 				})
@@ -174,12 +174,12 @@ func (d *desk) blockSecretPickerView() {
 		ui.Textf(L("已配置 %d 个加密变量"), len(names)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 		// TODO(mygo 1.0): this handler changes d.commandsModal, d.settingsTab, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		ui.Button(L("管理加密变量")).OnClick(func() {
-			d.blockSecretPicker = false
-			d.commandsModal = false
+			d.closeModal(&d.blockSecretPicker)
+			d.closeModal(&d.commandsModal)
 			d.openSettings()
 			d.settingsTab = "secrets"
 		})
-		modalCancelButton(func() { d.blockSecretPicker = false })
+		modalCancelButton(d, func() { d.closeModal(&d.blockSecretPicker) })
 	})
 }
 
@@ -431,7 +431,7 @@ func (d *desk) saveCommandBlock() {
 	}
 	d.commandForm = commandForm{}
 	d.commandsErr = ""
-	d.commandsModal = false
+	d.closeModal(&d.commandsModal)
 	d.toast(L("代码块已保存"))
 }
 
@@ -449,7 +449,7 @@ func (d *desk) deleteCommandBlock(id string) {
 	}
 	if d.commandForm.ID == id {
 		d.commandForm = commandForm{}
-		d.commandsModal = false
+		d.closeModal(&d.commandsModal)
 	}
 	d.commandsErr = ""
 	d.toast(L("代码块已删除"))

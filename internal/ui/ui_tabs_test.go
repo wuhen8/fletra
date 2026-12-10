@@ -783,3 +783,39 @@ func TestSidePanelIsPerHostTab(t *testing.T) {
 		t.Fatalf("stats state did not return with host B tab: %q", d.sidePanel)
 	}
 }
+
+// TestTabTitleClickSwitchesWithoutClosing guards the tab strip's press
+// routing: clicking a tab's title must activate that tab, not its close
+// button, and it must never open the close-session confirmation.
+func TestTabTitleClickSwitchesWithoutClosing(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "tab-click", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.screen = screenHost
+	d.current = h.ID
+	d.ensureHostTab(h.ID)
+	hostID := "host:" + h.ID
+	for i := range d.tabs {
+		if d.tabs[i].ID == hostID {
+			d.tabs[i].Title = "切换目标"
+		}
+	}
+	d.ensureTab(workTab{ID: "local:tab-click", Kind: "local", Title: "当前标签"})
+	d.activateTab(d.tabs[len(d.tabs)-1])
+
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	r, ok := tt.Find("切换目标")
+	if !ok {
+		t.Fatal("inactive tab title not shown")
+	}
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+	frameT(d, tt)
+	if d.activeTabID() != hostID {
+		t.Fatalf("clicking the tab title activated %q, want %q", d.activeTabID(), hostID)
+	}
+	if d.confirm.Open {
+		t.Fatalf("clicking the tab title opened %q", d.confirm.Title)
+	}
+}

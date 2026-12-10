@@ -21,20 +21,80 @@ type modalOptions struct {
 
 const modalDefaultWidth float32 = 560
 
-// modalCard draws the shared dialog frame and calls body and footer to fill
-// the two content slots. The footer starts on the left, so a caller that has
-// a hint line adds a growing text first and then the buttons; without one,
-// add a growing spacer so the buttons stay right aligned.
-func modalCard(o modalOptions, body func(), footer func()) {
+// modalBinding is one open form dialog's layer signal and the cleanup its
+// caller wants when the layer is dismissed from outside its footer.
+type modalBinding struct {
+	open    *ui.Signal[bool]
+	onClose func()
+}
+
+// modalCard draws the shared form dialog and records the signal that hides
+// it. Dialogs closed by a footer button or by a background save write only
+// the caller's open flag; the frame's visibility signal would stay true, so
+// the card remained on screen until the next input rebuilt the view. Keeping
+// every signal here lets viewContent close the layers whose flag turned off.
+func (d *desk) modalCard(o modalOptions, body func(), footer func()) {
 	if !*o.Open {
 		return
 	}
+	if d.modalSignals == nil {
+		d.modalSignals = make(map[*bool]modalBinding)
+	}
+	b, ok := d.modalSignals[o.Open]
+	if !ok || !b.open.Get() {
+		b = modalBinding{open: bindBool(o.Open), onClose: o.OnClose}
+		d.modalSignals[o.Open] = b
+	}
+	modalCardFrame(o, b.open, body, footer)
+}
 
+// closeModal turns a dialog's flag off and closes its layer in the same
+// event. A footer button that only wrote the flag left the layer on screen
+// until some later input rebuilt the view, which reads as a dead button.
+func (d *desk) closeModal(p *bool) {
+	if p == nil {
+		return
+	}
+	*p = false
+	if b, ok := d.modalSignals[p]; ok {
+		b.open.Set(false)
+		delete(d.modalSignals, p)
+	}
+}
+
+// syncModalSignals hides the layers whose dialog flag was turned off since
+// the previous build, including flags changed from a background callback.
+func (d *desk) syncModalSignals() {
+	for p, b := range d.modalSignals {
+		if *p {
+			// Escape and a press on the backdrop close the DialogBase layer
+			// by clearing its signal only. Mirror that into the caller's flag
+			// or the next build would see the flag still set and reopen it.
+			if !b.open.Get() {
+				*p = false
+				if b.onClose != nil {
+					b.onClose()
+				}
+				delete(d.modalSignals, p)
+			}
+			continue
+		}
+		if b.open.Get() {
+			b.open.Set(false)
+		}
+		delete(d.modalSignals, p)
+	}
+}
+
+// modalCardFrame draws the shared dialog frame and calls body and footer to
+// fill the two content slots. The footer starts on the left, so a caller that
+// has a hint line adds a growing text first and then the buttons; without
+// one, add a growing spacer so the buttons stay right aligned.
+func modalCardFrame(o modalOptions, open *ui.Signal[bool], body func(), footer func()) {
 	w := o.Width
 	if w <= 0 {
 		w = modalDefaultWidth
 	}
-	open := bindBool(o.Open)
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		backdrop.Style(s.Background(s.RGBA(8, 9, 12, 0.54)))
@@ -69,6 +129,9 @@ func modalCard(o modalOptions, body func(), footer func()) {
 					// TODO(mygo 1.0): this handler changes *o.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					iconButton(iconX, L("关闭")).OnClick(func() {
 						*o.Open = false
+						if o.OnClose != nil {
+							o.OnClose()
+						}
 						open.Set(false)
 					})
 				})
@@ -85,10 +148,14 @@ func modalSpacer() {
 	ui.Row().Style(s.Grow(1))
 }
 
-// modalCancelButton is the secondary action of every footer.
-func modalCancelButton(onClick func()) {
+// modalCancelButton is the secondary action of every footer. A form
+// dialog's flag is plain state, so closing it does not touch the layer's
+// visibility signal; the sync here closes that layer in the same event
+// instead of waiting for a frame that may not come.
+func modalCancelButton(d *desk, onClick func()) {
 	ui.Button(L("取消")).OnClick(func() {
 		onClick()
+		d.syncModalSignals()
 	})
 }
 

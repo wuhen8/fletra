@@ -77,7 +77,7 @@ func (d *desk) openPastePrompt(ts *termState, raw string) {
 }
 
 func (d *desk) closePastePrompt() {
-	d.pastePrompt.Open = false
+	d.closeModal(&d.pastePrompt.Open)
 	d.pastePrompt.Text = ""
 	d.pastePrompt.Target = nil
 }
@@ -96,7 +96,7 @@ func (d *desk) pastePromptView() {
 	if p.OriginalLength > 0 && len(p.Text) != p.OriginalLength {
 		subtitle += " · " + L("可编辑后粘贴")
 	}
-	modalCard(modalOptions{
+	d.modalCard(modalOptions{
 		Open:        &p.Open,
 		Width:       760,
 		Title:       L("粘贴多行文本"),
@@ -123,7 +123,7 @@ func (d *desk) pastePromptView() {
 			d.saveSettings(true)
 		})
 		ui.Row().Style(s.Grow(1))
-		modalCancelButton(d.closePastePrompt)
+		modalCancelButton(d, d.closePastePrompt)
 		ui.PrimaryButton(L("粘贴")).OnClick(func() {
 			d.confirmPastePrompt()
 		})
