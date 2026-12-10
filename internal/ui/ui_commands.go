@@ -50,8 +50,7 @@ func (d *desk) commandsModalView() {
 		return
 	}
 	t := c.Theme()
-	// TODO(mygo 1.0): c.Resolve(h) is gone: keep the ui.Element itself (.Ref(&el))
-	if editor := c.Resolve(d.commandEditor); editor.Valid() && d.commandEditor.Focused() {
+	if editor := d.commandEditor; editor != nil && editor.Focused() {
 		start, end := editor.TextSelection()
 		if start >= 0 && end >= start {
 			d.commandSelStart, d.commandSelEnd = start, end
@@ -90,18 +89,19 @@ func (d *desk) commandsModalView() {
 			ui.Text(L("命令与动作")).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 			ui.PopoverMenuButton(L("插入操作"), func(m *ui.Menu) {
 				d.blockInsertMenu(m)
-			}, ui.PopoverMenuButtonOptions{Open: &d.blockInsertOpen}).Tooltip(L("插入动作、按键、转义字面量或加密变量"))
+			}, ui.PopoverMenuButtonOptions{Open: bindBool(&d.blockInsertOpen)}).Tooltip(L("插入动作、按键、转义字面量或加密变量"))
 		})
 		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.commandForm.Command in a *ui.Signal and pass it
 		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		area := ui.TextArea(&d.commandForm.Command).
-			Placeholder(L("例如：ssh root@10.0.0.1")).
-			TextRanges(tokenRanges...).Bind(&d.commandEditor).
-			Style(s.Height(186), s.Font("monospace")).Label(L("命令内容"))
+		area := ui.TextArea(bindStr(&d.commandForm.Command))
+		area.Placeholder(L("例如：ssh root@10.0.0.1"))
+		area.TextRanges(tokenRanges)
+		area.Style(s.Height(186), s.Font("monospace")).Label(L("命令内容"))
+		d.commandEditor = area
 
 		if formatErr != nil || tokenInvalid {
 			// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			area.BorderColor(s.Palette.Danger)
+			area.Style(s.BorderWidth(1), s.BorderColor(s.Palette.Danger))
 		}
 		if d.commandResetCaret {
 			area.SetTextSelection(d.commandSelStart, d.commandSelEnd)
@@ -214,10 +214,13 @@ func (d *desk) blockInsertMenu(m *ui.Menu) {
 	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if len(names) == 0 {
 		m.Item(L("还没有加密变量")).Disabled(true).Subtitle(L("先在设置中配置"))
-	} else if m.Item(L("加密变量…")).Subtitle(L("搜索并选择")).Chosen() {
-		d.blockSecretPicker = true
-		d.blockSecretQuery = ""
-		d.blockInsertOpen = false
+	} else {
+		m.Item(L("加密变量…")).Subtitle(L("搜索并选择")).Checked(true).OnClick(func() {
+			d.blockSecretPicker = true
+			d.blockSecretQuery = ""
+			d.blockInsertOpen = false
+			d.invalidate()
+		})
 	}
 	m.Separator()
 	m.Item(L("插入字面量 {{")).OnClick(func() {

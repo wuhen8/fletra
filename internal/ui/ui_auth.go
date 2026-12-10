@@ -53,7 +53,10 @@ func (d *desk) authModalView() {
 		ui.Field(L("密码"), func() {
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.authPassword in a *ui.Signal and pass it
-				pw := ui.TextInput(bindStr(&d.authPassword)).Placeholder(L("输入 SSH 密码")).Style(s.Height(34), s.Grow(1)).AutoFocus().Label(L("密码"))
+				pw := ui.TextInput(bindStr(&d.authPassword))
+				pw.Placeholder(L("输入 SSH 密码"))
+				pw.Style(s.Height(34), s.Grow(1)).Label(L("密码"))
+				pw.AutoFocus()
 				if !d.authShow {
 					pw.Password(true)
 				}

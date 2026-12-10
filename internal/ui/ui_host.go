@@ -713,8 +713,9 @@ func (d *desk) hostModalView() {
 						ui.Field(L("密码"), func() {
 							ui.Row().Style(s.Gap(8)).Children(func() {
 								// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Password in a *ui.Signal and pass it
-								pw := ui.TextInput(bindStr(&d.hostForm.Password)).
-									Placeholder(d.passwordPlaceholder()).Style(s.Height(34), s.Grow(1)).Label(L("密码"))
+								pw := ui.TextInput(bindStr(&d.hostForm.Password))
+								pw.Placeholder(d.passwordPlaceholder())
+								pw.Style(s.Height(34), s.Grow(1)).Label(L("密码"))
 								if !d.hostForm.ShowPassword {
 									pw.Password(true)
 								}
@@ -788,8 +789,9 @@ func (d *desk) hostModalView() {
 
 					ui.Field(L("root 执行密码（编排 su 用）"), func() {
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.RootPassword in a *ui.Signal and pass it
-						pw := ui.TextInput(bindStr(&d.hostForm.RootPassword)).
-							Placeholder(ternary(d.hostForm.ID == "", L("输入 root 密码"), L("已保存的 root 密码不会显示；留空表示不修改"))).Style(s.Height(34)).
+						pw := ui.TextInput(bindStr(&d.hostForm.RootPassword))
+						pw.Placeholder(ternary(d.hostForm.ID == "", L("输入 root 密码"), L("已保存的 root 密码不会显示；留空表示不修改")))
+						pw.Style(s.Height(34)).
 							Label(L("root 执行密码"))
 						if !d.hostForm.ShowRootPassword {
 							pw.Password(true)
@@ -820,8 +822,9 @@ func (d *desk) hostModalView() {
 					ui.Field(L("密码"), func() {
 						ui.Row().Style(s.Gap(8)).Children(func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Password in a *ui.Signal and pass it
-							pw := ui.TextInput(bindStr(&d.hostForm.Password)).
-								Placeholder(d.passwordPlaceholder()).Style(s.Height(34), s.Grow(1)).Label(L("密码"))
+							pw := ui.TextInput(bindStr(&d.hostForm.Password))
+							pw.Placeholder(d.passwordPlaceholder())
+							pw.Style(s.Height(34), s.Grow(1)).Label(L("密码"))
 							if !d.hostForm.ShowPassword {
 								pw.Password(true)
 							}

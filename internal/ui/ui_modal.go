@@ -34,7 +34,8 @@ func modalCard(o modalOptions, body func(), footer func()) {
 	if w <= 0 {
 		w = modalDefaultWidth
 	}
-	ui.DialogBase(o.Open, func(backdrop, panel ui.Element) {
+	open := bindBool(o.Open)
+	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		backdrop.Style(s.Background(s.RGBA(8, 9, 12, 0.54)))
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
@@ -44,9 +45,11 @@ func modalCard(o modalOptions, body func(), footer func()) {
 		// TODO(mygo 1.0): .MaxHeightPercent is an attribute now: put s.MaxHeight(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .MaxWidthPercent is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		panel.Width(w).MaxWidthPercent(94).MaxHeightPercent(94).Radius(16).Background(s.Palette.Surface).Border(1, s.Palette.Border).
-			Shadow(0, 22, 60, 0, s.RGBA(12, 10, 16, 0.30)).
-			Role(ui.RoleDialog).Label(o.Title)
+		panel.Style(
+			s.Width(w), s.MaxWidth(s.Percent(94)), s.MaxHeight(s.Percent(94)), s.Radius(16),
+			s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Shadow(s.BoxShadow{Y: 22, Blur: 60, Color: s.RGBA(12, 10, 16, 0.30)}),
+		).Role(ui.RoleDialog).Label(o.Title)
 		if o.Description != "" {
 			panel.Description(o.Description)
 		}
@@ -56,11 +59,11 @@ func modalCard(o modalOptions, body func(), footer func()) {
 					ui.Column().Style(s.Gap(3), s.Grow(1)).Children(func() {
 						ui.Text(o.Title).Style(s.FontSize(18), s.FontWeight(s.Bold))
 						if o.Subtitle != "" {
-							sub := ui.Text(o.Subtitle).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
+							subAttrs := []s.Attr{s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.MaxLines(2)}
 							if o.SubtitleMono {
-								// TODO(mygo 1.0): .Font is an attribute now: put s.Font(…) in the element's Style, given a signal or a function of the state
-								sub.Font("monospace")
+								subAttrs = append(subAttrs, s.Font("monospace"))
 							}
+							ui.Text(o.Subtitle).Style(subAttrs...)
 						}
 					})
 					// TODO(mygo 1.0): this handler changes *o.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
@@ -127,7 +130,8 @@ func alertCard(o alertOptions) bool {
 		cancelLabel = L("取消")
 	}
 	confirmed := false
-	ui.DialogBase(o.Open, func(backdrop, panel ui.Element) {
+	open := bindBool(o.Open)
+	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		backdrop.Style(s.Background(s.RGBA(7, 8, 11, 0.64)))
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
@@ -137,10 +141,11 @@ func alertCard(o alertOptions) bool {
 		// TODO(mygo 1.0): .MaxHeightPercent is an attribute now: put s.MaxHeight(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .MaxWidthPercent is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		panel.Width(w).MaxWidthPercent(94).MaxHeightPercent(94).Radius(24).
-			Background(s.Palette.Surface.Alpha(0.88)).Border(1, s.Palette.Border.Alpha(0.75)).
-			Shadow(0, 28, 72, 0, s.RGBA(12, 10, 16, 0.38)).
-			Role(ui.RoleDialog).Label(o.Title).Description(o.Message)
+		panel.Style(
+			s.Width(w), s.MaxWidth(s.Percent(94)), s.MaxHeight(s.Percent(94)), s.Radius(24),
+			s.Background(s.Palette.Surface.Alpha(0.88)), s.BorderWidth(1), s.BorderColor(s.Palette.Border.Alpha(0.75)),
+			s.Shadow(s.BoxShadow{Y: 28, Blur: 72, Color: s.RGBA(12, 10, 16, 0.38)}),
+		).Role(ui.RoleDialog).Label(o.Title).Description(o.Message)
 		panel.Children(func() {
 			ui.Column().Style(s.Width(s.Fill)).Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(30, 28, 24, 28), s.Gap(12), s.Align(s.Center)).Children(func() {
@@ -159,7 +164,7 @@ func alertCard(o alertOptions) bool {
 					}
 					if o.CheckboxLabel != "" && o.Checkbox != nil {
 						ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(2, 0, 0, 0)).Children(func() {
-							ui.Checkbox(o.Checkbox, o.CheckboxLabel)
+							ui.Checkbox(bindBool(o.Checkbox), o.CheckboxLabel)
 						})
 					}
 				})

@@ -129,7 +129,6 @@ func (d *desk) askDeleteCredential(cv CredentialView) {
 }
 
 func (d *desk) credentialModalView() {
-	c := ui.Current()
 	if !d.credModal {
 		return
 	}
@@ -199,8 +198,9 @@ func (d *desk) credentialModalView() {
 			ui.Field(L("密码"), func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Password in a *ui.Signal and pass it
-					pw := ui.TextInput(bindStr(&f.Password)).
-						Placeholder(ternary(f.HasPassword, L("已保存的密码不会显示；留空表示不修改"), L("输入登录密码"))).Style(s.Height(34), s.Grow(1)).Label(L("密码"))
+					pw := ui.TextInput(bindStr(&f.Password))
+					pw.Placeholder(ternary(f.HasPassword, L("已保存的密码不会显示；留空表示不修改"), L("输入登录密码")))
+					pw.Style(s.Height(34), s.Grow(1)).Label(L("密码"))
 					if !f.ShowPassword {
 						pw.Password(true)
 					}

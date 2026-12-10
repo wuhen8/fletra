@@ -69,7 +69,7 @@ func (d *desk) taskSidebar() {
 			d.taskList.Key = func(i int) any { return saved[i].ID }
 			d.taskList.Label = func(i int) string { return saved[i].Name }
 			// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-			ui.List(&d.taskList, len(saved), func(i int) {
+			listView(&d.taskList, len(saved), func(i int) {
 				d.taskSidebarRow(saved[i])
 			}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
 		}
@@ -121,7 +121,7 @@ func (d *desk) taskSidebarRow(task TaskConfig) {
 	if active {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Style(s.Background(s.Palette.Accent.Alpha(0.12)).Border(1, s.Palette.Accent.Alpha(0.4)))
+		row.Style(s.Background(s.Palette.Accent.Alpha(0.12)), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.4)))
 	} else {
 		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
@@ -133,7 +133,7 @@ func (d *desk) taskSidebarRow(task TaskConfig) {
 			d.openTask(task.ID)
 		})
 		// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-		if m.Item(L("运行一次")).Chosen() {
+		if m.Item(L("运行一次")).Checked(true)() {
 			if d.taskRunning {
 				d.toastErr(L("任务正在运行，请先停止或等待完成"))
 				return
@@ -186,14 +186,14 @@ func (d *desk) taskView() {
 		return
 	}
 	ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip), s.Padding(16, 20, 18, 20), s.Gap(12)).Children(func() {
-		ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).TrackScroll(&d.taskScroll).Children(func() {
+		ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 			ui.Column().Style(s.Gap(12)).Children(func() {
 				d.taskSettingsCard()
 				d.taskFlowCard()
 			})
 		})
 		ui.Column().Style(s.Width(352), s.Height(s.Fill)).Children(func() {
-			ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).TrackScroll(&d.taskRightScroll).Children(func() {
+			ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 				ui.Column().Style(s.Gap(12)).Children(func() {
 					d.taskTargetsCard()
 					d.taskResultCard()
@@ -239,7 +239,7 @@ func (d *desk) taskSettingsCard() {
 		}).Style(s.Grow(1))
 		ui.Field(L("说明（可选）"), func() {
 			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.taskDraft.Description in a *ui.Signal and pass it
-			ui.TextArea(&d.taskDraft.Description).Placeholder(L("写清这个任务覆盖哪些主机、什么时候运行")).Style(s.Height(52)).Label(L("任务说明")).Disabled(d.taskRunning)
+			ui.TextArea(bindStr(&d.taskDraft.Description)).Placeholder(L("写清这个任务覆盖哪些主机、什么时候运行")).Style(s.Height(52)).Label(L("任务说明")).Disabled(d.taskRunning)
 		})
 		ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 			ui.Field(L("并发数"), func() {

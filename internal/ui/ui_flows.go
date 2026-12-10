@@ -86,7 +86,7 @@ func (d *desk) flowSidebar() {
 			d.flowList.Key = func(i int) any { return saved[i].ID }
 			d.flowList.Label = func(i int) string { return saved[i].Name }
 			// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-			ui.List(&d.flowList, len(saved), func(i int) {
+			listView(&d.flowList, len(saved), func(i int) {
 				d.flowSidebarRow(saved[i])
 			}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
 		}
@@ -122,7 +122,7 @@ func (d *desk) flowSidebarRow(o OrchestrationConfig) {
 	if active {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Style(s.Background(s.Palette.Accent.Alpha(0.12)).Border(1, s.Palette.Accent.Alpha(0.4)))
+		row.Style(s.Background(s.Palette.Accent.Alpha(0.12)), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.4)))
 	} else {
 		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
@@ -148,7 +148,7 @@ func (d *desk) flowSidebarRow(o OrchestrationConfig) {
 
 func (d *desk) flowView() {
 	ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip), s.Padding(16, 20, 18, 20), s.Gap(12)).Children(func() {
-		ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).TrackScroll(&d.flowScroll).Children(func() {
+		ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 			ui.Column().Style(s.Gap(12)).Children(func() {
 				d.flowSettingsCard()
 				d.flowScriptCard()
@@ -156,7 +156,7 @@ func (d *desk) flowView() {
 			})
 		})
 		ui.Column().Style(s.Width(352), s.Height(s.Fill)).Children(func() {
-			ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).TrackScroll(&d.flowRightScroll).Children(func() {
+			ui.ScrollView().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 				ui.Column().Style(s.Gap(12)).Children(func() {
 					d.flowResourceCard()
 					d.flowUsedByCard()
@@ -185,14 +185,11 @@ func (d *desk) flowSettingsCard() {
 				ui.TextInput(bindStr(&d.flowDraft.Name)).Placeholder(L("例如：巡检 Web 节点")).Style(s.Height(34)).Label(L("编排名称"))
 			}).Style(s.Grow(1))
 			ui.Field(L("脚本类型"), func() {
-				label := flowScriptLabel(d.flowDraft.ScriptType)
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
-				sel := ui.Select(bindStr(&label), []string{"Shell", "Python"}).Label(L("脚本类型")).Style(s.Width(126))
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				{
+				label := ui.NewSignal(flowScriptLabel(d.flowDraft.ScriptType))
+				ui.Select(label, []string{"Shell", "Python"}).Label(L("脚本类型")).Style(s.Width(126)).OnChange(func() {
 					oldKind := normalizeFlowScriptType(d.flowDraft.ScriptType)
 					oldDefault := d.flowDraft.Script == defaultFlowScript(oldKind)
-					if label == "Python" {
+					if label.Get() == "Python" {
 						d.flowDraft.ScriptType = FlowPython
 					} else {
 						d.flowDraft.ScriptType = FlowShell
@@ -200,21 +197,20 @@ func (d *desk) flowSettingsCard() {
 					if oldDefault {
 						d.flowDraft.Script = defaultFlowScript(d.flowDraft.ScriptType)
 					}
-				}
+					d.invalidate()
+				})
 			}).Style(s.Width(126))
 			ui.Field(L("执行身份"), func() {
-				label := flowRunAsLabel(d.flowDraft.RunAs)
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
-				sel := ui.Select(bindStr(&label), []string{L("普通用户"), L("root 执行")}).Label(L("执行身份")).Style(s.Width(136))
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				{
-					d.flowDraft.RunAs = flowRunAsFromLabel(label)
-				}
+				label := ui.NewSignal(flowRunAsLabel(d.flowDraft.RunAs))
+				ui.Select(label, []string{L("普通用户"), L("root 执行")}).Label(L("执行身份")).Style(s.Width(136)).OnChange(func() {
+					d.flowDraft.RunAs = flowRunAsFromLabel(label.Get())
+					d.invalidate()
+				})
 			}).Style(s.Width(136))
 		})
 		ui.Field(L("说明（可选）"), func() {
 			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.flowDraft.Description in a *ui.Signal and pass it
-			ui.TextArea(&d.flowDraft.Description).Placeholder(L("写清这条编排做什么、结果会放在哪里")).Style(s.Height(58)).Label(L("编排说明"))
+			ui.TextArea(bindStr(&d.flowDraft.Description)).Placeholder(L("写清这条编排做什么、结果会放在哪里")).Style(s.Height(58)).Label(L("编排说明"))
 		})
 		ui.Text(L("编排包只包含执行内容，不保存主机选择、并发数或运行结果。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 	})
@@ -234,7 +230,7 @@ func (d *desk) flowScriptCard() {
 			})
 		})
 		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.flowDraft.Script in a *ui.Signal and pass it
-		ui.TextArea(&d.flowDraft.Script).
+		ui.TextArea(bindStr(&d.flowDraft.Script)).
 			Placeholder(ternary(d.flowDraft.ScriptType == FlowPython, L("填写 Python 3 脚本"), L("填写 POSIX Shell 脚本"))).Style(s.Height(258), s.Font("monospace")).Label(L("编排脚本"))
 
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -294,7 +290,7 @@ func (d *desk) flowIOCard() {
 		divider()
 		ui.Field(L("输出文件或目录（可选，每行一个）"), func() {
 			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.flowArtifactText in a *ui.Signal and pass it
-			ui.TextArea(&d.flowArtifactText).
+			ui.TextArea(bindStr(&d.flowArtifactText)).
 				Placeholder(L("留空只执行\n示例：./dist/app.zip\n      ./reports/release.tar.gz")).Style(s.Height(78), s.Font("monospace"))
 
 		}).Description(L("留空只执行脚本，不生成结果物。填写后只收集这些文件或目录；脚本可自行打包成一个文件，单个结果会原样保留，多个结果会合并为 ZIP。stdout/stderr 只写入编排日志，不再放进结果。"))

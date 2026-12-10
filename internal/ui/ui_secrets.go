@@ -183,13 +183,13 @@ func (d *desk) secretModalView() {
 				if f.Mode == "overwrite" {
 					ui.Field(L("新的加密内容"), func() {
 						// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep f.Value in a *ui.Signal and pass it
-						ui.TextArea(&f.Value).Placeholder(L("整段覆盖原值")).Style(s.Height(90), s.Font("monospace")).Label(L("新的加密内容"))
+						ui.TextArea(bindStr(&f.Value)).Placeholder(L("整段覆盖原值")).Style(s.Height(90), s.Font("monospace")).Label(L("新的加密内容"))
 					})
 				}
 			} else {
 				ui.Field(L("加密内容"), func() {
 					// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep f.Value in a *ui.Signal and pass it
-					ui.TextArea(&f.Value).Placeholder(L("密码、Token 或密钥")).Style(s.Height(90), s.Font("monospace")).Label(L("加密内容"))
+					ui.TextArea(bindStr(&f.Value)).Placeholder(L("密码、Token 或密钥")).Style(s.Height(90), s.Font("monospace")).Label(L("加密内容"))
 				})
 			}
 		}

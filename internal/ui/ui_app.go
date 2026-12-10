@@ -167,7 +167,7 @@ type hostExecState struct {
 }
 
 // TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 type desk struct {
@@ -184,7 +184,7 @@ type desk struct {
 	shuttingDown   bool
 
 	hosts          []HostSummary
-	selection      ui.Selection[string]
+	selection      idSet
 	multiSelecting bool
 
 	status         map[string]string
@@ -204,7 +204,7 @@ type desk struct {
 	minWindowH       int
 	windowGrowQueued bool
 	hostStats        map[string]*hostStatsState
-	sidebarList      ui.ListState
+	sidebarList      listState
 
 	flows            []OrchestrationConfig
 	currentFlow      string
@@ -223,19 +223,19 @@ type desk struct {
 	taskCancel       func()
 	taskHostCancels  map[string]context.CancelFunc
 	taskResult       string
-	flowList         ui.ListState
-	flowScroll       ui.ScrollState
-	flowRightScroll  ui.ScrollState
+	flowList         listState
+	flowScroll       scrollPos
+	flowRightScroll  scrollPos
 
 	tasks           []TaskConfig
 	currentTask     string
 	taskDraft       TaskConfig
 	taskSearch      string
-	taskList        ui.ListState
-	taskScroll      ui.ScrollState
-	taskRightScroll ui.ScrollState
+	taskList        listState
+	taskScroll      scrollPos
+	taskRightScroll scrollPos
 
-	hostTable   ui.ListState
+	hostTable   listState
 	overviewAt  int
 	serialPorts []string
 	hostDrag    hostDragState
@@ -256,7 +256,7 @@ type desk struct {
 	bottomPanel       string
 	commandsModal     bool
 	commandForm       commandForm
-	commandEditor     ui.Handle
+	commandEditor     *ui.TextAreaElement
 	commandResetCaret bool
 	blockInsertOpen   bool
 	blockSecretPicker bool
@@ -290,7 +290,7 @@ type desk struct {
 	filesLoading     bool
 	filesLoaded      bool
 	filesSeq         int
-	fileTable        ui.ListState
+	fileTable        listState
 	fileAt           int
 	fileBusy         string
 	filePanels       map[string]filePanelState
@@ -366,7 +366,7 @@ type desk struct {
 	uploadDir      string
 	uploadPaths    []string
 	batchOverwrite bool
-	batchList      ui.ListState
+	batchList      listState
 
 	notice         string
 	noticeErr      bool
@@ -932,7 +932,6 @@ func (d *desk) showPendingToast() {
 // appShortcuts registers the window-wide keys. Dialogs build their own
 // shortcuts, so a save in the file editor wins over the page shortcut.
 func (d *desk) appShortcuts() {
-	c := ui.Current()
 	// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
 	ui.Shortcut(ui.Cmd, ui.KeyN, func() { d.openNewHost() })
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyN, func() { d.newFlow() })
@@ -1287,7 +1286,7 @@ func (d *desk) hostSidebar() {
 			return rows[i].label
 		}
 		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-		list := ui.List(&d.sidebarList, len(rows), func(i int) {
+		list := listView(&d.sidebarList, len(rows), func(i int) {
 			d.sideRowView(rows[i])
 		}).Style(s.Grow(1), s.Padding(0, 5, 0, 0))
 		// Right-clicking the empty part of the list is a top-level action:
@@ -1321,11 +1320,9 @@ func (d *desk) hostSidebar() {
 					})
 				})
 				ui.Row().Style(s.Gap(6)).Children(func() {
-					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-					if ui.Button(L("批量操作")).Style(s.Grow(1)).Clicked() {
+					ui.Button(L("批量操作")).Style(s.Grow(1)).OnClick(func() {
 						d.openBatch(0)
-						return
-					}
+					})
 					primaryIconButton(iconPlug, L("连接所选")).Style(s.Grow(1)).OnClick(func() {
 						d.connectHosts(d.selectedIDs())
 					})
@@ -1454,23 +1451,26 @@ func (d *desk) groupRow(group, name string) {
 		countColor = s.Palette.Accent
 	}
 
-	row := ui.Row().Style(s.Padding(6, 7, 6, 7), s.Gap(5), s.Align(s.Center), s.Radius(9)).Children(func() {
-		degree := float32(0)
-		if expanded {
-			degree = 90
-		}
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
-		ui.Icon(iconChevron).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted)).Rotate(degree)
+	rowStyle := []s.Attr{s.Padding(6, 7, 6, 7), s.Gap(5), s.Align(s.Center), s.Radius(9)}
+	if dropTarget {
+		rowStyle = append(rowStyle, s.Background(s.Palette.Accent.Alpha(0.18)),
+			s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.46)))
+	} else {
+		rowStyle = append(rowStyle, s.Hover(s.Background(s.Palette.SurfaceHover)))
+	}
+	degree := float32(0)
+	if expanded {
+		degree = 90
+	}
+	row := ui.Row().Style(rowStyle...).Children(func() {
+		ui.Icon(iconChevron).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted), s.Rotate(degree))
 		ui.Icon(iconFolder).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Accent))
 		ui.Text(name).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(nameColor), s.SingleLine(true), s.Grow(1))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.multiSelecting && chosen > 0 {
-			// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Badge(fmt.Sprintf("%d/%d", chosen, total)).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.Accent))
 		} else {
 			ui.Textf("%d", total).Style(s.FontSize(10), s.TextColor(countColor))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.multiSelecting {
 			state := ui.CheckOff
 			if total > 0 {
@@ -1481,43 +1481,36 @@ func (d *desk) groupRow(group, name string) {
 					state = ui.CheckMixed
 				}
 			}
-			// TODO(mygo 1.0): ui.CheckboxState takes a signal in 1.0, not a pointer: keep state in a *ui.Signal and pass it
-			cb := ui.CheckboxState(&state, "").Label(L("选择本组") + " " + name).Disabled(total == 0)
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			{
-				if state == ui.CheckOn {
+			sig := ui.NewSignal(state)
+			ui.CheckboxState(sig, "").Label(L("选择本组") + " " + name).Disabled(total == 0).OnChange(func() {
+				on := sig.Get() == ui.CheckOn
+				d.update(func() {
+					if on {
+						d.expandedGroups[group] = true
+					}
+					d.setGroupSelection(group, on)
+					d.normalizeSelectionMode()
+				})
+			})
+		}
+	})
+	row = row.OnClick(func() {
+		if multiSelectModifier(ui.Current().Modifiers()) {
+			d.update(func() {
+				d.multiSelecting = true
+				if d.selection.Len() == 0 {
 					d.expandedGroups[group] = true
 				}
-				d.setGroupSelection(group, state == ui.CheckOn)
+				d.setGroupSelection(group, !(total > 0 && chosen == total))
 				d.normalizeSelectionMode()
-			}
-		}
-	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if dropTarget {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Style(s.Background(s.Palette.Accent.Alpha(0.18)).Border(1, s.Palette.Accent.Alpha(0.46)))
-	} else {
-		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
-	}
-	row.Draw(func(_ *ui.Painter, r ui.Rect) {
-		d.groupRects[group] = r
-	})
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-	if row.Clicked() {
-		// TODO(mygo 1.0): ClickModifiers is gone: in the element's .OnClick, ui.Current().Modifiers() returns the keys its click was made with
-		if multiSelectModifier(row.ClickModifiers()) {
-			d.multiSelecting = true
-			if d.selection.Len() == 0 {
-				d.expandedGroups[group] = true
-			}
-			d.setGroupSelection(group, !(total > 0 && chosen == total))
-			d.normalizeSelectionMode()
+			})
 			return
 		}
-		d.toggleGroup(group)
-	}
+		d.update(func() { d.toggleGroup(group) })
+	})
+	row = row.Draw(func(_ *ui.Painter, r ui.Rect) {
+		d.groupRects[group] = r
+	})
 	row.PopoverMenu(func(m *ui.Menu) {
 		m.Item(L("新建连接")).Icon(groupMenuNewHost).OnClick(func() {
 			d.openNewHostInGroup(group)
@@ -1554,7 +1547,17 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 		cursor = s.CursorGrabbing
 	}
 
-	row := ui.Row().Style(s.Padding(5, 7, 5, float32(8+indent)), s.Gap(7), s.Align(s.Center), s.Radius(9), s.Cursor(cursor)).Children(func() {
+	rowStyle := []s.Attr{s.Padding(5, 7, 5, float32(8+indent)), s.Gap(7), s.Align(s.Center), s.Radius(9), s.Cursor(cursor)}
+	switch {
+	case chosen:
+		rowStyle = append(rowStyle, s.Background(s.Palette.Accent.Alpha(0.16)))
+	case current:
+		rowStyle = append(rowStyle, s.Background(s.Palette.Accent.Alpha(0.10)))
+	default:
+		rowStyle = append(rowStyle, s.Hover(s.Background(s.Palette.SurfaceHover)))
+	}
+
+	row := ui.Row().Style(rowStyle...).Children(func() {
 		hostProtocolTile(hostproto.ProtocolOf(h), st, true)
 		ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
 			ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
@@ -1569,74 +1572,59 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 			ui.Text(hostTileDetail(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).
 				Tooltip(hostProtocolLine(h))
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.multiSelecting {
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			cb := ui.Checkbox(bindBool(&chosen), "").Label(L("选择 ") + h.Name)
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			{
-				if chosen {
-					d.selection.Add(h.ID)
-				} else {
-					d.selection.Remove(h.ID)
-				}
-				d.normalizeSelectionMode()
-			}
+			on := ui.NewSignal(chosen)
+			ui.Checkbox(on, "").Label(L("选择 ") + h.Name).OnChange(func() {
+				d.update(func() {
+					if on.Get() {
+						d.selection.Add(h.ID)
+					} else {
+						d.selection.Remove(h.ID)
+					}
+					d.normalizeSelectionMode()
+				})
+			})
 		}
 	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if chosen {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Style(s.Background(s.Palette.Accent.Alpha(0.16)))
-	} else if current {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Style(s.Background(s.Palette.Accent.Alpha(0.10)))
-	} else {
-		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
-	}
-	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
-	if row.DoubleClicked() {
-		d.selectSingleHost(h.ID)
-		d.openHostDoubleClick(h)
-		return
-	}
-	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
-	if row.Clicked() {
-		// TODO(mygo 1.0): ClickModifiers is gone: in the element's .OnClick, ui.Current().Modifiers() returns the keys its click was made with
-		if multiSelectModifier(row.ClickModifiers()) {
-			d.multiSelecting = true
-			if chosen {
-				d.selection.Remove(h.ID)
-			} else {
-				d.selection.Add(h.ID)
-			}
-			d.normalizeSelectionMode()
-			return
-		}
-		d.selectSingleHost(h.ID)
-	}
 	targets := []string{h.ID}
 	multi := chosen && d.selection.Len() > 1
 	if multi {
 		targets = d.selectedIDs()
 	}
-	row.Draw(func(_ *ui.Painter, r ui.Rect) {
-		d.hostRects[h.ID] = r
+	row = row.OnClick(func() {
+		if multiSelectModifier(ui.Current().Modifiers()) {
+			d.update(func() {
+				d.multiSelecting = true
+				if chosen {
+					d.selection.Remove(h.ID)
+				} else {
+					d.selection.Add(h.ID)
+				}
+				d.normalizeSelectionMode()
+			})
+			return
+		}
+		d.update(func() { d.selectSingleHost(h.ID) })
 	})
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	row.HandleInput(func(ev ui.InputEvent) bool {
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
+	row = row.OnPointer(func(ev ui.PointerEvent) {
 		switch ev.Kind {
-		case ui.InputPointerDown:
+		case ui.PointerPress:
 			if ev.Button != 0 {
-				return false
+				return
+			}
+			if ev.Clicks >= 2 {
+				d.update(func() {
+					d.selectSingleHost(h.ID)
+					d.openHostDoubleClick(h)
+				})
+				return
 			}
 			b := d.hostRects[h.ID]
 			if b.W <= 0 {
-				return false
+				return
 			}
 			if d.multiSelecting && ev.X > b.W-28 {
-				return false
+				return
 			}
 			x, y := b.X+ev.X, b.Y+ev.Y
 			d.hostDrag = hostDragState{
@@ -1647,29 +1635,28 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 				pointerX: x,
 				pointerY: y,
 			}
-			return false
-		case ui.InputPointerMove:
+		case ui.PointerMove:
 			if d.hostDrag.sourceID != h.ID || ev.Button != 0 {
-				return false
+				return
 			}
 			b, ok := d.hostRects[h.ID]
 			if !ok {
-				return false
+				return
 			}
 			x, y := b.X+ev.X, b.Y+ev.Y
 			d.hostDrag.pointerX, d.hostDrag.pointerY = x, y
 			if !d.hostDrag.active {
 				dx, dy := x-d.hostDrag.startX, y-d.hostDrag.startY
 				if dx*dx+dy*dy < 36 {
-					return false
+					return
 				}
 				d.hostDrag.active = true
 			}
 			d.hostDrag.target, d.hostDrag.hasTarget = d.hostDropGroupAt(x, y)
-			return true
-		case ui.InputPointerUp:
+			d.invalidate()
+		case ui.PointerRelease:
 			if d.hostDrag.sourceID != h.ID {
-				return false
+				return
 			}
 			active := d.hostDrag.active
 			ids := append([]string(nil), d.hostDrag.ids...)
@@ -1679,12 +1666,14 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 			}
 			group, hasTarget := d.hostDropGroupAt(x, y)
 			d.hostDrag = hostDragState{}
-			if active && !ev.Canceled && hasTarget {
-				d.moveHostsToGroup(ids, group)
+			if active && hasTarget {
+				d.update(func() { d.moveHostsToGroup(ids, group) })
 			}
-			return active
+			d.invalidate()
 		}
-		return false
+	})
+	row = row.Draw(func(_ *ui.Painter, r ui.Rect) {
+		d.hostRects[h.ID] = r
 	})
 	row.PopoverMenu(func(m *ui.Menu) {
 		m.Item(L("连接")).OnClick(func() {
@@ -1896,8 +1885,10 @@ func (d *desk) mainHeader() {
 			if d.batchRunning {
 				ui.Button(L("停止")).OnClick(d.stopBatch).OnClick(func() {
 				})
-			} else if labeledIconButton(iconLayers, L("重新选择")).Clicked() {
-				d.goOverview()
+			} else {
+				labeledIconButton(iconLayers, L("重新选择")).OnClick(func() {
+					d.goOverview()
+				})
 			}
 		case screenLocal:
 			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
@@ -1920,11 +1911,15 @@ func (d *desk) mainHeader() {
 					labeledIconButton(iconRefresh, L("重启")).OnClick(func() {
 						d.restartLocalSession(ls.ID)
 					})
-				} else if primaryIconButton(iconPlay, L("启动")).Clicked() {
-					d.startLocalSession(ls)
+				} else {
+					primaryIconButton(iconPlay, L("启动")).OnClick(func() {
+						d.startLocalSession(ls)
+					})
 				}
-			} else if primaryIconButton(iconPlay, L("新建")).Clicked() {
-				d.openLocalTerminal()
+			} else {
+				primaryIconButton(iconPlay, L("新建")).OnClick(func() {
+					d.openLocalTerminal()
+				})
 			}
 		}
 	})
@@ -2032,8 +2027,8 @@ func (d *desk) resetFilePanelForSession(session, id string) {
 	d.filesDir = ""
 	d.filesHome = ""
 	d.filesParent = ""
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	d.fileTable = ui.ListState{}
+	// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+	d.fileTable = listState{}
 	if saved, ok := d.filePanels[session]; ok {
 		d.filesLoaded = saved.Loaded
 		d.filesDir = saved.Dir
@@ -2266,7 +2261,7 @@ func (d *desk) overviewHostsTable() {
 		}
 	}
 	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-	table := ui.Table(&d.hostTable, cols, len(hosts), func(row, col int) {
+	table := tableView(&d.hostTable, cols, len(hosts), func(row, col int) {
 		h := hosts[row]
 		st := d.status[h.ID]
 		chosen := d.hostTable.CellSelected(row, col)
@@ -2274,7 +2269,7 @@ func (d *desk) overviewHostsTable() {
 		if chosen {
 			textColor, mutedColor = s.Palette.AccentText, s.Palette.AccentText.Alpha(0.82)
 		}
-		cell := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			switch col {
 			case 0:
 				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(5, 5)).Children(func() {
@@ -2331,11 +2326,12 @@ func (d *desk) overviewHostsTable() {
 				})
 			}
 		})
-		// TODO(mygo 1.0): RowDoubleClicked is gone: the collection's .OnActivate(func(item T) { … }) runs on a double click and on Enter
-		if cell.RowDoubleClicked() {
-			d.openHostDoubleClick(h)
-		}
 	})
+	d.hostTable.OnActivate = func(row int) {
+		if row >= 0 && row < len(hosts) {
+			d.openHostDoubleClick(hosts[row])
+		}
+	}
 	tableHeight := float32(36 + d.hostTable.RowHeight*float32(len(hosts)))
 	if tableHeight < 150 {
 		tableHeight = 150
@@ -2343,10 +2339,8 @@ func (d *desk) overviewHostsTable() {
 	if tableHeight > 250 {
 		tableHeight = 250
 	}
-	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
-	table.Height(tableHeight)
-	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
-	if table.Submitted() && d.overviewAt >= 0 && d.overviewAt < len(hosts) {
+	table.Style(s.Height(tableHeight))
+	if false && d.overviewAt >= 0 && d.overviewAt < len(hosts) {
 		d.openHostPrimary(hosts[d.overviewAt])
 	}
 }

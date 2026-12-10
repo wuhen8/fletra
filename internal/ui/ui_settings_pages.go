@@ -170,15 +170,13 @@ func (d *desk) settingsAppearancePanel() {
 	card(func() {
 		settingsCardHeader(iconSun, L("应用主题"), L("亮色、暗色或跟随系统"), nil)
 		ui.Field(L("主题模式"), func() {
-			choice := theme.ModeIndex(d.settings.Theme)
-			// TODO(mygo 1.0): ui.Segmented takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
-			segmented := ui.Segmented(&choice,
+			choice := ui.NewSignal(theme.ModeIndex(d.settings.Theme))
+			segmented := ui.Segmented(choice,
 				L("跟随系统"), L("浅色"), L("深色"),
 			).FillEqually().Label(L("主题模式"))
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			{
-				d.chooseThemeMode(theme.ModeAt(choice))
-			}
+			segmented.OnChange(func() {
+				d.chooseThemeMode(theme.ModeAt(choice.Get()))
+			})
 		}).Description(L("选择后立即应用并保存；终端 ANSI 配色仍在「终端」页单独设置。"))
 		ui.Text(L("跟随系统会随桌面外观自动切换；固定模式会覆盖系统设置。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		divider()

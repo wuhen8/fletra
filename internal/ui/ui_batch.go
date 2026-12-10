@@ -39,8 +39,8 @@ func (d *desk) prepareBatch(ids []string, kind string) {
 	}
 	d.batchDone = 0
 	d.batchTotal = len(ids)
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	d.batchList = ui.ListState{}
+	// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+	d.batchList = listState{}
 	d.batchStarted = time.Now()
 	if kind == "exec" {
 		d.batchRunID = "batch-" + nextExecLogID()
@@ -57,8 +57,9 @@ func (d *desk) batchView() {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(18, 22, 16, 22), style.Gap(12)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			// TODO(mygo 1.0): ui.Segmented takes a signal in 1.0, not a pointer: keep d.batchTab in a *ui.Signal and pass it
-			seg := ui.Segmented(&d.batchTab, L("批量登录"), L("批量执行"), L("批量上传")).Label(L("批量操作"))
+			seg := ui.Segmented(bindInt(&d.batchTab), L("批量登录"), L("批量执行"), L("批量上传")).Label(L("批量操作"))
 			seg.Disabled(d.batchRunning)
+			seg.OnChange(func() { d.invalidate() })
 			d.batchGroupPicker(180)
 			ui.Row().Style(style.Grow(1))
 			ui.Textf(L("%d 台主机"), len(d.batchOrder)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
@@ -103,7 +104,7 @@ func (d *desk) batchView() {
 			d.batchList.Label = func(i int) string { return hostSummaryOr(d, d.batchOrder[i]).Name }
 			d.batchList.FollowEnd = true
 			// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
-			ui.List(&d.batchList, len(d.batchOrder), func(i int) {
+			listView(&d.batchList, len(d.batchOrder), func(i int) {
 				d.batchRow(d.batchOrder[i])
 			}).Style(style.Grow(1), style.Gap(8), style.Padding(2))
 		}).Style(style.Grow(1))
@@ -284,7 +285,7 @@ func (d *desk) batchExecForm() {
 			ui.Text(L("登录用户是 root 时直接执行；普通用户需要已保存 root 执行密码，用 su 提权")).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 		})
 		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.execCommand in a *ui.Signal and pass it
-		ui.TextArea(&d.execCommand).Placeholder(L("例如：uname -a && df -h")).Style(style.Height(86), style.Font("monospace")).Label(L("命令"))
+		ui.TextArea(bindStr(&d.execCommand)).Placeholder(L("例如：uname -a && df -h")).Style(style.Height(86), style.Font("monospace")).Label(L("命令"))
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if groups := d.hostGroups(); len(groups) > 0 && !d.batchRunning {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {

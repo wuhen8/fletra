@@ -180,15 +180,13 @@ func hostPresenceColor(status string) style.Color {
 
 func hostPresenceDot(status string) ui.Element {
 	color, filled := hostPresence(status)
-	dot := ui.Box().Style(style.Width(7), style.Height(7), style.Radius(3.5))
+	attrs := []style.Attr{style.Width(7), style.Height(7), style.Radius(3.5)}
 	if filled {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		dot.Style(s.Background(color))
+		attrs = append(attrs, style.Background(color))
 	} else {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		dot.Border(1, color.Alpha(0.55))
+		attrs = append(attrs, style.BorderWidth(1), style.BorderColor(color.Alpha(0.55)))
 	}
-	return dot
+	return ui.Box().Style(attrs...)
 }
 
 // hostProtocolTile is the compact protocol identity used by host lists. A
@@ -197,39 +195,39 @@ func hostPresenceDot(status string) ui.Element {
 // badge because they already have a dedicated status column.
 func hostProtocolTile(protocol, status string, withStatus bool) ui.Element {
 	accent := hostProtocolAccent(protocol)
-	// TODO(mygo 1.0): .Background(accent.Alpha(0.11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(accent.Alpha(0.22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	tile := ui.Box().Style(style.Width(22), style.Height(22), style.Radius(7), style.Background(accent.Alpha(0.11)), style.BorderWidth(1), style.BorderColor(accent.Alpha(0.22))).
-		Label(hostproto.Label(protocol)).Tooltip(hostproto.Label(protocol))
+	attrs := []style.Attr{
+		style.Width(22), style.Height(22), style.Radius(7),
+		style.Background(accent.Alpha(0.11)),
+		style.BorderWidth(1), style.BorderColor(accent.Alpha(0.22)),
+	}
+	label := hostproto.Label(protocol)
 	if withStatus {
-		tile = tile.Label(hostproto.Label(protocol) + " · " + statusText(status)).
-			Tooltip(hostproto.Label(protocol) + " · " + statusText(status))
+		label += " · " + statusText(status)
 		if status == "connected" || status == "online" {
 			presence := hostPresenceColor(status)
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			tile.Border(1.35, presence.Alpha(0.62)).Shadow(0, 0, 7, 0, presence.Alpha(0.14))
+			attrs = append(attrs,
+				style.BorderWidth(1.35), style.BorderColor(presence.Alpha(0.62)),
+				style.Shadow(style.BoxShadow{Blur: 7, Color: presence.Alpha(0.14)}))
 		}
 	}
+	tile := ui.Box().Style(attrs...).Label(label).Tooltip(label)
 	return tile.Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(hostProtocolIcon(protocol)).Style(style.Width(12), style.Height(12), style.TextColor(accent))
 		})
 		if !withStatus {
 			return
 		}
 		color, filled := hostPresence(status)
-		badge := ui.Box().Style(style.Width(9), style.Height(9), style.Radius(4.5), style.Position(style.Absolute), style.Right(-2), style.Bottom(-2), style.BorderWidth(1.5), style.BorderColor(style.Palette.Surface))
+		badgeAttrs := []style.Attr{style.Width(9), style.Height(9), style.Radius(4.5), style.Position(style.Absolute),
+			style.Right(-2), style.Bottom(-2), style.BorderWidth(1.5), style.BorderColor(style.Palette.Surface)}
 		if filled {
-			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			badge.Style(s.Background(color).Shadow(0, 0, 6, 0, color.Alpha(0.42)))
+			badgeAttrs = append(badgeAttrs, style.Background(color), style.Shadow(style.BoxShadow{Blur: 6, Color: color.Alpha(0.42)}))
 		} else {
-			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			badge.Style(s.Background(style.Palette.Surface).Border(1.5, style.Palette.TextMuted.Alpha(0.50)))
+			badgeAttrs = append(badgeAttrs, style.Background(style.Palette.Surface),
+				style.BorderWidth(1.5), style.BorderColor(style.Palette.TextMuted.Alpha(0.50)))
 		}
+		ui.Box().Style(badgeAttrs...)
 	})
 }
 

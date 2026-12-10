@@ -69,12 +69,12 @@ func (d *desk) hostRail(h HostSummary) ui.Element {
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					b.Style(s.Background(s.Palette.Accent.Alpha(0.14)).Border(1, s.Palette.Accent.Alpha(0.4)).TextColor(s.Palette.Accent))
+					b.Style(s.Background(s.Palette.Accent.Alpha(0.14)), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.4)), s.TextColor(s.Palette.Accent))
 				} else {
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					b.Style(s.Background(s.Palette.Background).Border(1, s.Palette.Border).TextColor(s.Palette.TextMuted))
+					b.Style(s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.TextColor(s.Palette.TextMuted))
 				}
 				b.Children(func() {
 					ui.Icon(icon).Style(s.Width(15), s.Height(15))

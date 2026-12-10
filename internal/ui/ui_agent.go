@@ -138,7 +138,6 @@ func (d *desk) agentInfoCard(title string, rows []agentInfoRow) {
 }
 
 func (d *desk) agentHostModalView() {
-	c := ui.Current()
 	modalCard(modalOptions{
 		Open:     &d.hostModal,
 		Width:    560,

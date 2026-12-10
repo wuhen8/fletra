@@ -21,7 +21,7 @@ type directoryCacheEntry struct {
 	At  time.Time
 }
 
-// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // filePanelState is the part of one host's SFTP panel worth keeping while the
 // user looks at another tab. Hiding the panel or switching tabs must not make
 // the next visit jump back to the login directory.
@@ -35,7 +35,7 @@ type filePanelState struct {
 	Err     string
 	Loaded  bool
 	At      int
-	Table   ui.ListState
+	Table   listState
 }
 
 // editorDragState tracks a press on the editor's title bar. Buttons inside the
@@ -322,7 +322,7 @@ func (d *desk) filesTab(h HostSummary) {
 				{Title: L("修改"), Width: 96},
 			}
 			// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
-			table := ui.Table(&d.fileTable, cols, len(d.files), func(row, col int) {
+			table := tableView(&d.fileTable, cols, len(d.files), func(row, col int) {
 				e := d.files[row]
 				chosen := d.fileTable.CellSelected(row, col)
 				textColor, mutedColor := s.Palette.Text, s.Palette.TextMuted
@@ -441,8 +441,8 @@ func (d *desk) dropFilePanel(session string) {
 	d.filesHome = ""
 	d.filesParent = ""
 	d.fileAt = -1
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	d.fileTable = ui.ListState{}
+	// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+	d.fileTable = listState{}
 }
 
 func (d *desk) dropFilePanelsForHost(hostID string) {
@@ -471,8 +471,8 @@ func (d *desk) applyDirectory(hostID string, out Directory) {
 	d.filesParent = out.Parent
 	d.files = out.Entries
 	d.fileAt = -1
-	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-	d.fileTable = ui.ListState{}
+	// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+	d.fileTable = listState{}
 }
 
 func (d *desk) cachedDirectory(hostID, dir string) (Directory, bool) {
