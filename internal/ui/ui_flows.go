@@ -58,7 +58,7 @@ func (d *desk) flowSidebar() {
 			})
 		})
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.flowSearch in a *ui.Signal and pass it
-		ui.TextInput(&d.flowSearch).Placeholder(L("搜索编排名称、说明")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索编排"))
+		ui.TextInput(bindStr(&d.flowSearch)).Placeholder(L("搜索编排名称、说明")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索编排"))
 
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(L("资源包")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
@@ -122,10 +122,9 @@ func (d *desk) flowSidebarRow(o OrchestrationConfig) {
 	if active {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(s.Palette.Accent.Alpha(0.12)).Border(1, s.Palette.Accent.Alpha(0.4))
-	} else if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(s.Palette.SurfaceHover)
+		row.Style(s.Background(s.Palette.Accent.Alpha(0.12)).Border(1, s.Palette.Accent.Alpha(0.4)))
+	} else {
+		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
 	row.OnClick(func() {
 		d.openFlow(o.ID)
@@ -183,14 +182,14 @@ func (d *desk) flowSettingsCard() {
 		ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 			ui.Field(L("名称"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.flowDraft.Name in a *ui.Signal and pass it
-				ui.TextInput(&d.flowDraft.Name).Placeholder(L("例如：巡检 Web 节点")).Style(s.Height(34)).Label(L("编排名称"))
+				ui.TextInput(bindStr(&d.flowDraft.Name)).Placeholder(L("例如：巡检 Web 节点")).Style(s.Height(34)).Label(L("编排名称"))
 			}).Style(s.Grow(1))
 			ui.Field(L("脚本类型"), func() {
 				label := flowScriptLabel(d.flowDraft.ScriptType)
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
-				sel := ui.Select(&label, []string{"Shell", "Python"}).Label(L("脚本类型")).Style(s.Width(126))
+				sel := ui.Select(bindStr(&label), []string{"Shell", "Python"}).Label(L("脚本类型")).Style(s.Width(126))
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if sel.Changed() {
+				{
 					oldKind := normalizeFlowScriptType(d.flowDraft.ScriptType)
 					oldDefault := d.flowDraft.Script == defaultFlowScript(oldKind)
 					if label == "Python" {
@@ -206,9 +205,9 @@ func (d *desk) flowSettingsCard() {
 			ui.Field(L("执行身份"), func() {
 				label := flowRunAsLabel(d.flowDraft.RunAs)
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
-				sel := ui.Select(&label, []string{L("普通用户"), L("root 执行")}).Label(L("执行身份")).Style(s.Width(136))
+				sel := ui.Select(bindStr(&label), []string{L("普通用户"), L("root 执行")}).Label(L("执行身份")).Style(s.Width(136))
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if sel.Changed() {
+				{
 					d.flowDraft.RunAs = flowRunAsFromLabel(label)
 				}
 			}).Style(s.Width(136))
@@ -257,7 +256,7 @@ func (d *desk) flowIOCard() {
 		})
 		ui.Field(L("远端工作目录"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.flowDraft.RemoteDir in a *ui.Signal and pass it
-			ui.TextInput(&d.flowDraft.RemoteDir).Placeholder("/tmp/fletra-orchestrate").Style(s.Height(34), s.Font("monospace")).Label(L("远端工作目录"))
+			ui.TextInput(bindStr(&d.flowDraft.RemoteDir)).Placeholder("/tmp/fletra-orchestrate").Style(s.Height(34), s.Font("monospace")).Label(L("远端工作目录"))
 		}).Description(L("每次运行会在该目录下创建一个独立子目录；留空使用 /tmp/fletra-orchestrate。"))
 		divider()
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -400,10 +399,7 @@ func (d *desk) flowUsedByCard() {
 				})
 			})
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if row.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				row.Background(s.Palette.SurfaceHover)
-			}
+			row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 			row.OnClick(func() {
 				d.openTask(task.ID)
 			})

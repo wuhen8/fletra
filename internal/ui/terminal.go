@@ -825,10 +825,18 @@ func paintTerminalRow(p *ui.Painter, ts *termState, appearance terminalAppearanc
 	flushBg(cols)
 
 	// Text.
+	type spanKey struct {
+		fg        s.Color
+		bold      bool
+		italic    bool
+		underline bool
+		strike    bool
+	}
 	type run struct {
 		x     int
 		text  string
-		style ui.Span
+		key   spanKey
+		style s.Attr
 	}
 	var runs []run
 	var cur *run
@@ -842,7 +850,7 @@ func paintTerminalRow(p *ui.Painter, ts *termState, appearance terminalAppearanc
 		cell := termCellAt(ts.emu, history, line, x)
 		w := 1
 		text := " "
-		span := ui.Span{Style: s.Of(s.Font(appearance.font), s.FontSize(fontSize), s.TextColor(fg))}
+		key := spanKey{fg: fg}
 		if cell != nil {
 			if cell.Width > 1 {
 				w = cell.Width
@@ -851,39 +859,32 @@ func paintTerminalRow(p *ui.Painter, ts *termState, appearance terminalAppearanc
 				text = cell.Content
 			}
 			cellFG, _ := termCellColors(cell.Style, fg, bg)
-			span.Color = cellFG
+			key.fg = cellFG
 			if _, selected := ts.searchAt(line, x); selected {
-				span.Color = searchSelectedFg
+				key.fg = searchSelectedFg
 			}
-			if cell.Style.Attrs&term.AttrBold != 0 {
-				span.Weight = 700
-			}
-			if cell.Style.Attrs&term.AttrItalic != 0 {
-				span.Italic = true
-			}
-			if s.Resolve(cell.Style).Underline() != 0 {
-				span.Underline = true
-			}
-			if cell.Style.Attrs&term.AttrStrikethrough != 0 {
-				span.Strikethrough = true
-			}
+			key.bold = cell.Style.Attrs&term.AttrBold != 0
+			key.italic = cell.Style.Attrs&term.AttrItalic != 0
+			key.underline = cell.Style.Underline != 0
+			key.strike = cell.Style.Attrs&term.AttrStrikethrough != 0
 		}
 		if cell != nil && term.IsPlaceholder(cell.Content) {
 			flush()
 			x += w
 			continue
 		}
-		if cur != nil && cur.style != span {
+		if cur != nil && cur.key != key {
 			flush()
 		}
 		if w > 1 {
 			flush()
-			runs = append(runs, run{x: x, text: text, style: span})
+			runs = append(runs, run{x: x, text: text, key: key,
+				style: termSpanStyle(appearance.font, fontSize, key)})
 			x += w
 			continue
 		}
 		if cur == nil {
-			cur = &run{x: x, style: span}
+			cur = &run{x: x, key: key, style: termSpanStyle(appearance.font, fontSize, key)}
 		}
 		cur.text += text
 		x += w
@@ -891,10 +892,34 @@ func paintTerminalRow(p *ui.Painter, ts *termState, appearance terminalAppearanc
 	flush()
 	textY := (cellH - probeH) / 2
 	for _, rn := range runs {
-		st := rn.style
-		st.Text = rn.text
-		p.RichText(float32(rn.x)*cellW, textY, 0, st)
+		p.RichText(float32(rn.x)*cellW, textY, 0, ui.Span{Text: rn.text, Style: rn.style})
 	}
+}
+
+// termSpanStyle is the look of one run of a terminal row: the appearance's
+// font at that size, the run's color, and the cell's bold, italic, underline
+// and strike through.
+func termSpanStyle(font string, size float32, key struct {
+	fg        s.Color
+	bold      bool
+	italic    bool
+	underline bool
+	strike    bool
+}) s.Attr {
+	attrs := []s.Attr{s.Font(font), s.FontSize(size), s.TextColor(key.fg)}
+	if key.bold {
+		attrs = append(attrs, s.FontWeight(s.Bold))
+	}
+	if key.italic {
+		attrs = append(attrs, s.Italic(true))
+	}
+	if key.underline {
+		attrs = append(attrs, s.Underline(true))
+	}
+	if key.strike {
+		attrs = append(attrs, s.Strikethrough(true))
+	}
+	return s.Of(attrs...)
 }
 
 // drawTerminal paints the VT screen into r with a monospaced cell grid. The
@@ -938,9 +963,8 @@ func drawTerminal(p *ui.Painter, r ui.Rect, ts *termState, focused bool, appeara
 	if inner.W < 2 || inner.H < 2 {
 		inner = r
 	}
-	probe := ui.Span{Text: "M", Style: s.Of(s.Font(appearance.font), s.FontSize(appearance.size))}
-	// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
-	cellW, probeH := p.MeasureText(0, probe)
+	probe := p.ShapeText("M", s.Of(s.Font(appearance.font), s.FontSize(appearance.size)), 0)
+	cellW, probeH := probe.Width, probe.Height
 	if cellW < 1 {
 		cellW = 8
 	}
@@ -1312,8 +1336,10 @@ func drawTerminal(p *ui.Painter, r ui.Rect, ts *termState, focused bool, appeara
 
 	// Scroll indicator.
 	if ts.scroll > 0 {
-		label := ui.Span{Text: L("回看 ") + itoa(ts.scroll) + L(" 行"), Style: s.Of(s.Font(appearance.font), s.FontSize(10), s.TextColor(fg))}
-		w, h := p.MeasureText(0, label)
+		labelText := L("回看 ") + itoa(ts.scroll) + L(" 行")
+		label := ui.Span{Text: labelText, Style: s.Of(s.Font(appearance.font), s.FontSize(10), s.TextColor(fg))}
+		layout := p.ShapeText(labelText, label.Style, 0)
+		w, h := layout.Width, layout.Height
 		x := inner.X + inner.W - w - 10
 		y := inner.Y + 8
 		p.Fill(ui.Rect{X: x - 6, Y: y - 3, W: w + 12, H: h + 6}, fg.Alpha(0.14), 4)

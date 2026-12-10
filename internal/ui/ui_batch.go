@@ -146,7 +146,8 @@ func (d *desk) batchGroupPicker(width float32) {
 	// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
 	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if ui.Select(&choice, opts).Label(L("分组")).Style(style.Width(width)).Disabled(d.batchRunning).Changed() {
+	ui.Select(bindStr(&choice), opts).Label(L("分组")).Style(style.Width(width)).Disabled(d.batchRunning)
+	{
 		if choice == opts[0] {
 			return
 		}
@@ -199,13 +200,14 @@ func (d *desk) batchLoginForm() {
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Select(&opt, []string{L("按主机配置"), L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}).Label(L("本次认证方式")).Changed() {
+				ui.Select(bindStr(&opt), []string{L("按主机配置"), L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}).Label(L("本次认证方式"))
+				{
 					d.batchAuthMode = authModeChoice(opt)
 				}
 			}).Style(style.Width(220))
 			ui.Field(L("本次密码（可选）"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.batchPassword in a *ui.Signal and pass it
-				ui.TextInput(&d.batchPassword).Password(true).
+				ui.TextInput(bindStr(&d.batchPassword)).Password(true).
 					Placeholder(L("输入一个密码，统一用于这批主机")).Style(style.Height(34)).
 					Label(L("本次密码"))
 			}).Style(style.Grow(1))
@@ -270,7 +272,8 @@ func (d *desk) batchExecForm() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep mode in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&mode, []string{L("普通用户执行"), L("root 执行")}).Label(L("批量执行身份")).Style(style.Width(180)).Changed() {
+			ui.Select(bindStr(&mode), []string{L("普通用户执行"), L("root 执行")}).Label(L("批量执行身份")).Style(style.Width(180))
+			{
 				if mode == L("root 执行") {
 					d.batchExecAs = ExecAsRoot
 				} else {
@@ -293,7 +296,8 @@ func (d *desk) batchExecForm() {
 				}
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if ui.Select(&opt, append([]string{placeholder}, groups...)).Label(L("按分组选择")).Style(style.Width(180)).Changed() {
+				ui.Select(bindStr(&opt), append([]string{placeholder}, groups...)).Label(L("按分组选择")).Style(style.Width(180))
+				{
 					if opt == placeholder {
 						d.groupPick = ""
 					} else {
@@ -349,10 +353,10 @@ func (d *desk) batchUploadForm() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Text(L("远端目录")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Width(64))
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.uploadDir in a *ui.Signal and pass it
-			ui.TextInput(&d.uploadDir).Placeholder(".").Style(style.Height(34), style.Font("monospace"), style.Grow(1)).Label(L("远端目录"))
+			ui.TextInput(bindStr(&d.uploadDir)).Placeholder(".").Style(style.Height(34), style.Font("monospace"), style.Grow(1)).Label(L("远端目录"))
 		})
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.batchOverwrite in a *ui.Signal and pass it
-		ui.Checkbox(&d.batchOverwrite, L("覆盖远端同名文件")).Disabled(d.batchRunning)
+		ui.Checkbox(bindBool(&d.batchOverwrite), L("覆盖远端同名文件")).Disabled(d.batchRunning)
 		ui.Text(L("不勾选时，远端已存在同名目标的主机会停止上传并标错，不会覆盖。")).
 			Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 		ui.Row().Style(style.Gap(6)).Children(func() {

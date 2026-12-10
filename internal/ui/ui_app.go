@@ -934,10 +934,10 @@ func (d *desk) showPendingToast() {
 func (d *desk) appShortcuts() {
 	c := ui.Current()
 	// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
-	c.OnWindowShortcut(ui.Cmd, ui.KeyN, func() { d.openNewHost() })
-	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyN, func() { d.newFlow() })
-	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyT, func() { d.newTask() })
-	c.OnWindowShortcut(ui.Cmd, ui.KeyS, func() {
+	ui.Shortcut(ui.Cmd, ui.KeyN, func() { d.openNewHost() })
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyN, func() { d.newFlow() })
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyT, func() { d.newTask() })
+	ui.Shortcut(ui.Cmd, ui.KeyS, func() {
 		switch d.screen {
 		case screenSettings:
 			d.saveSettings(false)
@@ -980,12 +980,12 @@ func (d *desk) appShortcuts() {
 		}
 		d.reconnectHost(d.current)
 	}
-	c.OnWindowShortcut(ui.Cmd, ui.KeyR, reconnectShortcut)
+	ui.Shortcut(ui.Cmd, ui.KeyR, reconnectShortcut)
 	if ui.Ctrl != ui.Cmd {
 		// On macOS Cmd+R is the app shortcut. Also accept the literal Ctrl+R
 		// asked for by keyboard users, but leave it to a focused live shell so
 		// readline's reverse search still works.
-		c.OnWindowShortcut(ui.Ctrl, ui.KeyR, func() {
+		ui.Shortcut(ui.Ctrl, ui.KeyR, func() {
 			if ts := d.terms[d.sessionForHost(d.current)]; ts != nil && ts.shellWriter() != nil {
 				return
 			}
@@ -1172,7 +1172,7 @@ func (d *desk) leftNav() {
 				Border))
 			if active {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				btn.Background(s.Palette.Accent.Alpha(0.10))
+				btn.Style(s.Background(s.Palette.Accent.Alpha(0.10)))
 			}
 			btn.Children(func() {
 				// TODO(mygo 1.0): .TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -1219,9 +1219,8 @@ func (d *desk) leftNav() {
 				}
 			})
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if btn.Hovered() && !active {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				btn.Background(s.Palette.SurfaceHover)
+			if !active {
+				btn.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 			}
 		}
 		nav(iconServer, L("主机"), "hosts")
@@ -1235,10 +1234,7 @@ func (d *desk) leftNav() {
 		})
 		btn.OnClick(func() { d.openSettings() })
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if btn.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			btn.Background(s.Palette.SurfaceHover)
-		}
+		btn.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	})
 }
 
@@ -1269,7 +1265,7 @@ func (d *desk) hostSidebar() {
 			})
 		})
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.search in a *ui.Signal and pass it
-		ui.TextInput(&d.search).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机"))
+		ui.TextInput(bindStr(&d.search)).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机"))
 
 		groups := d.hostGroups()
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
@@ -1488,7 +1484,7 @@ func (d *desk) groupRow(group, name string) {
 			// TODO(mygo 1.0): ui.CheckboxState takes a signal in 1.0, not a pointer: keep state in a *ui.Signal and pass it
 			cb := ui.CheckboxState(&state, "").Label(L("选择本组") + " " + name).Disabled(total == 0)
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if cb.Changed() {
+			{
 				if state == ui.CheckOn {
 					d.expandedGroups[group] = true
 				}
@@ -1501,10 +1497,9 @@ func (d *desk) groupRow(group, name string) {
 	if dropTarget {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(s.Palette.Accent.Alpha(0.18)).Border(1, s.Palette.Accent.Alpha(0.46))
-	} else if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(s.Palette.SurfaceHover)
+		row.Style(s.Background(s.Palette.Accent.Alpha(0.18)).Border(1, s.Palette.Accent.Alpha(0.46)))
+	} else {
+		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
 	row.Draw(func(_ *ui.Painter, r ui.Rect) {
 		d.groupRects[group] = r
@@ -1577,9 +1572,9 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.multiSelecting {
 			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
-			cb := ui.Checkbox(&chosen, "").Label(L("选择 ") + h.Name)
+			cb := ui.Checkbox(bindBool(&chosen), "").Label(L("选择 ") + h.Name)
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if cb.Changed() {
+			{
 				if chosen {
 					d.selection.Add(h.ID)
 				} else {
@@ -1592,13 +1587,12 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if chosen {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(s.Palette.Accent.Alpha(0.16))
+		row.Style(s.Background(s.Palette.Accent.Alpha(0.16)))
 	} else if current {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(s.Palette.Accent.Alpha(0.10))
-	} else if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(s.Palette.SurfaceHover)
+		row.Style(s.Background(s.Palette.Accent.Alpha(0.10)))
+	} else {
+		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
 	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 	if row.DoubleClicked() {
@@ -2261,7 +2255,7 @@ func (d *desk) overviewHostsTable() {
 		{Title: L("操作"), Width: 110},
 	}
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	if w, _ := c.Size(); w < 1250 {
+	if w := c.Size().Get().Width; w < 1250 {
 		cols = []ui.TableColumn{
 			{Title: L("主机")},
 			{Title: L("分组"), Width: 86},

@@ -44,7 +44,7 @@ func (d *desk) taskSidebar() {
 			})
 		})
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.taskSearch in a *ui.Signal and pass it
-		ui.TextInput(&d.taskSearch).Placeholder(L("搜索任务、编排包、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索任务"))
+		ui.TextInput(bindStr(&d.taskSearch)).Placeholder(L("搜索任务、编排包、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索任务"))
 
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(L("已保存")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
@@ -121,10 +121,9 @@ func (d *desk) taskSidebarRow(task TaskConfig) {
 	if active {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(s.Palette.Accent.Alpha(0.12)).Border(1, s.Palette.Accent.Alpha(0.4))
-	} else if row.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(s.Palette.SurfaceHover)
+		row.Style(s.Background(s.Palette.Accent.Alpha(0.12)).Border(1, s.Palette.Accent.Alpha(0.4)))
+	} else {
+		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
 	row.OnClick(func() {
 		d.openTask(task.ID)
@@ -236,7 +235,7 @@ func (d *desk) taskSettingsCard() {
 		})
 		ui.Field(L("名称"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.taskDraft.Name in a *ui.Signal and pass it
-			ui.TextInput(&d.taskDraft.Name).Placeholder(L("例如：生产 Web 发布")).Style(s.Height(34)).Label(L("任务名称")).Disabled(d.taskRunning)
+			ui.TextInput(bindStr(&d.taskDraft.Name)).Placeholder(L("例如：生产 Web 发布")).Style(s.Height(34)).Label(L("任务名称")).Disabled(d.taskRunning)
 		}).Style(s.Grow(1))
 		ui.Field(L("说明（可选）"), func() {
 			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.taskDraft.Description in a *ui.Signal and pass it
@@ -246,10 +245,10 @@ func (d *desk) taskSettingsCard() {
 			ui.Field(L("并发数"), func() {
 				n := fmt.Sprintf("%d", taskConcurrency(d.taskDraft.Concurrency))
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep n in a *ui.Signal and pass it
-				sel := ui.Select(&n, []string{"8", "16", "32", "64", "128"}).Label(L("任务并发数")).Style(s.Width(90))
+				sel := ui.Select(bindStr(&n), []string{"8", "16", "32", "64", "128"}).Label(L("任务并发数")).Style(s.Width(90))
 				sel.Disabled(d.taskRunning)
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if sel.Changed() {
+				{
 					if v, err := strconv.Atoi(n); err == nil {
 						d.taskDraft.Concurrency = taskConcurrency(v)
 					}
@@ -264,10 +263,10 @@ func (d *desk) taskSettingsCard() {
 				minutes = fmt.Sprintf("%d", d.taskDraft.TimeoutMinutes)
 			}
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep minutes in a *ui.Signal and pass it
-			sel := ui.Select(&minutes, taskTimeoutChoices).Label(L("任务超时")).Style(s.Width(110))
+			sel := ui.Select(bindStr(&minutes), taskTimeoutChoices).Label(L("任务超时")).Style(s.Width(110))
 			sel.Disabled(d.taskRunning)
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if sel.Changed() {
+			{
 				if v, err := strconv.Atoi(minutes); err == nil {
 					d.taskDraft.TimeoutMinutes = v
 				}
@@ -323,10 +322,10 @@ func (d *desk) taskFlowCard() {
 			}
 		}
 		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
-		sel := ui.Select(&label, labels).Label(L("选择编排包"))
+		sel := ui.Select(bindStr(&label), labels).Label(L("选择编排包"))
 		sel.Disabled(d.taskRunning)
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if sel.Changed() {
+		{
 			d.taskDraft.FlowID = ids[label]
 		}
 		flow, ok := d.flowByID(d.taskDraft.FlowID)
@@ -387,9 +386,9 @@ func (d *desk) taskTargetsCard() {
 			on := taskGroupChecked(d.taskDraft, group)
 			ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
 				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-				cb := ui.Checkbox(&on, "").Label(L("选择分组 ") + groupDisplayName(group)).Disabled(d.taskRunning)
+				cb := ui.Checkbox(bindBool(&on), "").Label(L("选择分组 ") + groupDisplayName(group)).Disabled(d.taskRunning)
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				if cb.Changed() {
+				{
 					d.setTaskGroup(group, on)
 				}
 				ui.Text(groupDisplayName(group)).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
@@ -426,7 +425,7 @@ func (d *desk) taskTargetsCard() {
 							off := false
 							ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
 								// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep off in a *ui.Signal and pass it
-								ui.Checkbox(&off, "").Label(h.Name).Disabled(true)
+								ui.Checkbox(bindBool(&off), "").Label(h.Name).Disabled(true)
 								ui.Text(h.Name).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
 								// TODO(mygo 1.0): .Background(s.Palette.TextMuted.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								ui.Badge(ternary(hostproto.IsFTP(h.Protocol), L("仅文件"), ternary(hostproto.IsAgent(h.Protocol), L("Agent"), L("仅终端")))).Style(s.Background(s.Palette.TextMuted.Alpha(0.08)), s.TextColor(s.Palette.TextMuted))
@@ -439,7 +438,7 @@ func (d *desk) taskTargetsCard() {
 						if covered {
 							ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
 								// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-								ui.Checkbox(&on, "").Label(L("分组已包含 ") + h.Name).Disabled(true)
+								ui.Checkbox(bindBool(&on), "").Label(L("分组已包含 ") + h.Name).Disabled(true)
 								ui.Text(h.Name).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
 								// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								ui.Badge(L("组内")).Style(s.Background(s.Palette.Accent.Alpha(0.08)), s.TextColor(s.Palette.Accent))
@@ -448,9 +447,9 @@ func (d *desk) taskTargetsCard() {
 						}
 						ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
 							// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-							cb := ui.Checkbox(&on, "").Label(L("单独选择 ") + h.Name).Disabled(d.taskRunning)
+							cb := ui.Checkbox(bindBool(&on), "").Label(L("单独选择 ") + h.Name).Disabled(d.taskRunning)
 							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-							if cb.Changed() {
+							{
 								if on {
 									d.taskDraft.HostIDs = append(d.taskDraft.HostIDs, h.ID)
 									d.taskDraft.HostIDs = uniqueNonEmptyIDs(d.taskDraft.HostIDs)
@@ -722,20 +721,14 @@ func (d *desk) taskRunHostRow(h HostSummary, bs *taskHostState) {
 	if hasLog {
 		if bs.LogOpen {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if header.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				header.Background(s.Palette.SurfaceHover)
-			}
+			header.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 			// TODO(mygo 1.0): this handler changes bs.LogOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			header.OnClick(func() {
 				bs.LogOpen = false
 			})
 		} else {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if cardEl.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				cardEl.Background(s.Palette.SurfaceHover)
-			}
+			cardEl.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 			cardEl.OnClick(func() {
 				bs.LogOpen = true
 			})

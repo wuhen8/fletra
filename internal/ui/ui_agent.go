@@ -146,11 +146,11 @@ func (d *desk) agentHostModalView() {
 		Subtitle: L("Agent 主机由 MQTT 自动发现。这里只修改显示名称和分组，不改变 Agent ID 或 MQTT 连接。"),
 	}, func() {
 		// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
-		c.OnWindowShortcut(ui.Cmd, ui.KeyS, func() { d.saveHost() })
+		ui.Shortcut(ui.Cmd, ui.KeyS, func() { d.saveHost() })
 		ui.Row().Style(s.Gap(10)).Children(func() {
 			ui.Field(L("名称"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Name in a *ui.Signal and pass it
-				ui.TextInput(&d.hostForm.Name).Placeholder(L("Agent 名称")).Style(s.Height(34)).Label(L("名称"))
+				ui.TextInput(bindStr(&d.hostForm.Name)).Placeholder(L("Agent 名称")).Style(s.Height(34)).Label(L("名称"))
 			}).Style(s.Grow(1))
 			ui.Field(L("分组"), func() {
 				group := d.hostForm.Group
@@ -164,7 +164,8 @@ func (d *desk) agentHostModalView() {
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep group in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if ui.Select(&group, opts).Label(L("分组")).Changed() {
+				ui.Select(bindStr(&group), opts).Label(L("分组"))
+				{
 					if group == L("未分组") {
 						d.hostForm.Group = ""
 					} else {

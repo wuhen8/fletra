@@ -309,7 +309,7 @@ func (d *desk) termSearchBar(ts *termState) {
 		Border)).Children(func() {
 		ui.Icon(iconSearch).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ts.search.query in a *ui.Signal and pass it
-		input := ui.TextInput(&ts.search.query).
+		input := ui.TextInput(bindStr(&ts.search.query)).
 			Placeholder(L("在终端中搜索…")).Style(style.Height(28), style.Grow(1), style.Font("monospace"), style.FontSize(11)).Label(L("终端搜索"))
 		input.OnChange(func() {
 			ts.rebuildSearch()

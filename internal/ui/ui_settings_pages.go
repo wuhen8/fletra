@@ -100,7 +100,7 @@ func (d *desk) settingsNav() {
 			row := ui.Row().Style(s.Width(s.Fill), s.Padding(9, 10, 9, 10), s.Gap(9), s.Radius(8), s.Align(s.Center))
 			if active {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				row.Background(s.Palette.Accent.Alpha(0.10))
+				row.Style(s.Background(s.Palette.Accent.Alpha(0.10)))
 			}
 			row.Children(func() {
 				// TODO(mygo 1.0): .TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -113,9 +113,8 @@ func (d *desk) settingsNav() {
 			})
 			row.Tooltip(L(item.Label))
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if row.Hovered() && !active {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				row.Background(s.Palette.SurfaceHover)
+			if !active {
+				row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 			}
 			row.OnClick(func() {
 				d.settingsTab = item.Key
@@ -177,7 +176,7 @@ func (d *desk) settingsAppearancePanel() {
 				L("跟随系统"), L("浅色"), L("深色"),
 			).FillEqually().Label(L("主题模式"))
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			if segmented.Changed() {
+			{
 				d.chooseThemeMode(theme.ModeAt(choice))
 			}
 		}).Description(L("选择后立即应用并保存；终端 ANSI 配色仍在「终端」页单独设置。"))
@@ -202,7 +201,8 @@ func (d *desk) settingsLanguagePanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&label, opts).Label(L("界面语言")).Changed() {
+			ui.Select(bindStr(&label), opts).Label(L("界面语言"))
+			{
 				d.settings.Language = languageCode(label)
 			}
 		}).Description(L("当前支持简体中文和 English。语言偏好保存在配置中，下次启动继续使用。"))
@@ -221,7 +221,7 @@ func (d *desk) settingsTerminalPanel() {
 		settingsCardHeader(iconSettings, L("终端外观"), L("字体、配色、光标与回滚缓冲；修改立即预览，保存后持久化"), nil)
 		ui.Field(L("终端字体"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.TerminalFontFamily in a *ui.Signal and pass it
-			ui.TextInput(&d.settings.TerminalFontFamily).Placeholder("monospace").Style(s.Height(32)).Label(L("终端字体"))
+			ui.TextInput(bindStr(&d.settings.TerminalFontFamily)).Placeholder("monospace").Style(s.Height(32)).Label(L("终端字体"))
 		}).Description(L("填写系统已安装的等宽字体；留空或字体不可用时回退到系统等宽字体。"))
 		ui.Field(L("字号"), func() {
 			label := terminalFontSizeLabel(d.settings.TerminalFontSize)
@@ -232,7 +232,8 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&label, opts).Label(L("字号")).Changed() {
+			ui.Select(bindStr(&label), opts).Label(L("字号"))
+			{
 				d.settings.TerminalFontSize = terminalFontSizeValue(label)
 			}
 		}).Description(L("终端字符大小；修改后列数和行数会按窗口重新计算。"))
@@ -245,7 +246,8 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&label, opts).Label(L("行高")).Changed() {
+			ui.Select(bindStr(&label), opts).Label(L("行高"))
+			{
 				d.settings.TerminalLineHeight = terminalLineHeightValue(label)
 			}
 		}).Description(L("行高倍数，默认 1.22；调大后每屏显示的行数会减少。"))
@@ -258,7 +260,8 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&label, opts).Label(L("内边距")).Changed() {
+			ui.Select(bindStr(&label), opts).Label(L("内边距"))
+			{
 				d.settings.TerminalPadding = terminalPaddingValue(label)
 			}
 		}).Description(L("终端内容与画布边缘之间的留白，单位像素。"))
@@ -268,7 +271,8 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&label, opts).Label(L("配色")).Changed() {
+			ui.Select(bindStr(&label), opts).Label(L("配色"))
+			{
 				d.settings.TerminalTheme = terminalThemeValue(label)
 			}
 		}).Description(L("配色同时决定背景、默认前景、光标和选区颜色。"))
@@ -278,12 +282,13 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&label, opts).Label(L("光标")).Changed() {
+			ui.Select(bindStr(&label), opts).Label(L("光标"))
+			{
 				d.settings.TerminalCursorStyle = terminalCursorValue(label)
 			}
 		}).Description(L("光标形状只影响显示，不改变输入或程序行为。"))
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.settings.TerminalDisableIME in a *ui.Signal and pass it
-		ui.Checkbox(&d.settings.TerminalDisableIME, L("关闭输入法组合（适合 Vim 普通模式）"))
+		ui.Checkbox(bindBool(&d.settings.TerminalDisableIME), L("关闭输入法组合（适合 Vim 普通模式）"))
 		ui.Text(L("默认不勾选，由系统输入法组合中文再发送；勾选后键盘按键直接发送，不经过输入法。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		ui.Field(L("回滚缓冲"), func() {
 			label := terminalScrollbackLabel(d.settings.TerminalScrollback)
@@ -294,7 +299,8 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&label, opts).Label(L("回滚缓冲")).Changed() {
+			ui.Select(bindStr(&label), opts).Label(L("回滚缓冲"))
+			{
 				d.settings.TerminalScrollback = terminalScrollbackValue(label)
 			}
 		}).Description(L("向上回看保留的最大行数；保存后应用到已打开终端，缓冲越大占用内存越多。"))
@@ -308,7 +314,8 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep viewLabel in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&viewLabel, opts).Label(L("默认终端视图")).Changed() {
+			ui.Select(bindStr(&viewLabel), opts).Label(L("默认终端视图"))
+			{
 				if viewLabel == L("平铺视图") {
 					d.settings.TerminalView = "tiles"
 				} else {
@@ -321,14 +328,15 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&label, localShellOptions()).Label(L("本地终端 Shell")).Changed() {
+			ui.Select(bindStr(&label), localShellOptions()).Label(L("本地终端 Shell"))
+			{
 				d.settings.LocalShell = localShellValue(label)
 			}
 		}).Description(localShellDescription())
 		ui.Text(L("同步输入只在平铺视图的终端菜单中提供；标签视图不广播输入；平铺时已打开的所有终端（含本地终端）一起同步。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		divider()
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.settings.AutoCopySelection in a *ui.Signal and pass it
-		ui.Checkbox(&d.settings.AutoCopySelection, L("选中文本后自动复制到剪贴板"))
+		ui.Checkbox(bindBool(&d.settings.AutoCopySelection), L("选中文本后自动复制到剪贴板"))
 		ui.Text(L("开启后鼠标抬起即复制并清除选区；关闭后拖选保留高亮，用 ⌘/Ctrl+C 或右键菜单复制。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		ui.Field(L("右键行为"), func() {
 			rightClick := L("显示终端菜单")
@@ -339,20 +347,21 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep rightClick in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&rightClick, opts).Label(L("终端右键行为")).Changed() {
+			ui.Select(bindStr(&rightClick), opts).Label(L("终端右键行为"))
+			{
 				d.settings.RightClickPaste = rightClick == L("直接粘贴")
 			}
 		}).Description(L("直接粘贴只在终端已连接时生效；未连接时右键仍会显示菜单。"))
 		pasteConfirm := !d.settings.SkipMultilinePasteConfirm
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep pasteConfirm in a *ui.Signal and pass it
-		ui.Checkbox(&pasteConfirm, L("粘贴多行文本前先确认"))
+		ui.Checkbox(bindBool(&pasteConfirm), L("粘贴多行文本前先确认"))
 		if pasteConfirm == d.settings.SkipMultilinePasteConfirm {
 			d.settings.SkipMultilinePasteConfirm = !pasteConfirm
 		}
 		ui.Text(L("多行内容会先打开预览，可编辑、去掉代码围栏后再发送；单行文本始终直接粘贴。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		alwaysAsk := !d.settings.SkipCloseConfirm
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep alwaysAsk in a *ui.Signal and pass it
-		ui.Checkbox(&alwaysAsk, L("关闭连接中的终端前先确认"))
+		ui.Checkbox(bindBool(&alwaysAsk), L("关闭连接中的终端前先确认"))
 		d.settings.SkipCloseConfirm = !alwaysAsk
 		ui.Text(L("关闭确认弹窗里的「下次不再询问」会关闭这项提醒，可随时在这里重新开启。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		divider()
@@ -366,11 +375,11 @@ func (d *desk) settingsTerminalPanel() {
 	card(func() {
 		settingsCardHeader(iconFile, L("终端执行日志"), L("记录单机与批量终端命令，默认关闭"), nil)
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.settings.LogEnabled in a *ui.Signal and pass it
-		ui.Checkbox(&d.settings.LogEnabled, L("启用终端执行日志"))
+		ui.Checkbox(bindBool(&d.settings.LogEnabled), L("启用终端执行日志"))
 		ui.Field(L("日志目录"), func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.LogDir in a *ui.Signal and pass it
-				ui.TextInput(&d.settings.LogDir).Placeholder("~/Fletra/Logs").Style(s.Height(34), s.Grow(1)).Label(L("终端日志目录"))
+				ui.TextInput(bindStr(&d.settings.LogDir)).Placeholder("~/Fletra/Logs").Style(s.Height(34), s.Grow(1)).Label(L("终端日志目录"))
 				ui.Button(L("浏览…")).OnClick(func() {
 					d.pickDirectory(&d.settings.LogDir)
 				})
@@ -378,7 +387,7 @@ func (d *desk) settingsTerminalPanel() {
 		}).Description(L("只记录单机与批量终端命令，不包含任务日志；目录必须可创建。"))
 		ui.Field(L("文件名"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.LogFileName in a *ui.Signal and pass it
-			ui.TextInput(&d.settings.LogFileName).Placeholder("fletra-${date}.log").Style(s.Height(34)).Label(L("终端日志文件名"))
+			ui.TextInput(bindStr(&d.settings.LogFileName)).Placeholder("fletra-${date}.log").Style(s.Height(34)).Label(L("终端日志文件名"))
 		}).Description(L("支持 ${date}、${time}、${datetime}、${host}、${hostid}、${address}、${group}、${user}、${runas}、${kind}、${runid}。"))
 	})
 }
@@ -389,7 +398,7 @@ func (d *desk) settingsSSHPanel() {
 		ui.Field(L("配置文件"), func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.SSHConfigPath in a *ui.Signal and pass it
-				ui.TextInput(&d.settings.SSHConfigPath).Placeholder(defaultSSHConfigPath()).Style(s.Height(34), s.Grow(1)).Label(L("SSH 配置文件"))
+				ui.TextInput(bindStr(&d.settings.SSHConfigPath)).Placeholder(defaultSSHConfigPath()).Style(s.Height(34), s.Grow(1)).Label(L("SSH 配置文件"))
 				ui.Button(L("浏览…")).OnClick(func() {
 					d.pickFile(&d.settings.SSHConfigPath, L("选择 SSH 配置文件"))
 				})
@@ -407,7 +416,8 @@ func (d *desk) settingsSSHPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ui.Select(&label, opts).Label(L("SSH 同步目标分组")).Changed() {
+			ui.Select(bindStr(&label), opts).Label(L("SSH 同步目标分组"))
+			{
 				d.settings.SSHConfigGroup = label
 			}
 		}).Description(L("默认同步到「ssh_config」，分组不存在时会自动创建；改选分组后，之前由 SSH 配置同步的主机会跟着移动。"))
@@ -425,11 +435,11 @@ func (d *desk) settingsLogPanel() {
 		settingsCardHeader(iconFile, L("任务日志"), L("按脚本是否实际开始执行分流成功与失败，默认关闭"), nil)
 		ui.Text(L("成功日志记录已经连上主机并开始执行脚本的记录，包含主机 IP、开始时间、stdout/stderr 和退出码；脚本退出码非 0、有 stderr 或结果物收集失败仍归成功日志。失败日志只记录还没开始执行的情况，例如密码/密钥错误、网络不通、连接或上传脚本失败。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.settings.TaskLogEnabled in a *ui.Signal and pass it
-		ui.Checkbox(&d.settings.TaskLogEnabled, L("启用任务日志"))
+		ui.Checkbox(bindBool(&d.settings.TaskLogEnabled), L("启用任务日志"))
 		ui.Field(L("成功日志目录"), func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.TaskLogSuccessDir in a *ui.Signal and pass it
-				ui.TextInput(&d.settings.TaskLogSuccessDir).Placeholder("~/Fletra/Logs/Tasks").Style(s.Height(34), s.Grow(1)).Label(L("成功日志目录"))
+				ui.TextInput(bindStr(&d.settings.TaskLogSuccessDir)).Placeholder("~/Fletra/Logs/Tasks").Style(s.Height(34), s.Grow(1)).Label(L("成功日志目录"))
 				ui.Button(L("浏览…")).OnClick(func() {
 					d.pickDirectory(&d.settings.TaskLogSuccessDir)
 				})
@@ -437,12 +447,12 @@ func (d *desk) settingsLogPanel() {
 		})
 		ui.Field(L("成功日志文件名"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.TaskLogSuccessName in a *ui.Signal and pass it
-			ui.TextInput(&d.settings.TaskLogSuccessName).Placeholder("task-success-${date}.log").Style(s.Height(34)).Label(L("成功日志文件名"))
+			ui.TextInput(bindStr(&d.settings.TaskLogSuccessName)).Placeholder("task-success-${date}.log").Style(s.Height(34)).Label(L("成功日志文件名"))
 		})
 		ui.Field(L("失败日志目录"), func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.TaskLogFailureDir in a *ui.Signal and pass it
-				ui.TextInput(&d.settings.TaskLogFailureDir).Placeholder("~/Fletra/Logs/Tasks").Style(s.Height(34), s.Grow(1)).Label(L("失败日志目录"))
+				ui.TextInput(bindStr(&d.settings.TaskLogFailureDir)).Placeholder("~/Fletra/Logs/Tasks").Style(s.Height(34), s.Grow(1)).Label(L("失败日志目录"))
 				ui.Button(L("浏览…")).OnClick(func() {
 					d.pickDirectory(&d.settings.TaskLogFailureDir)
 				})
@@ -450,7 +460,7 @@ func (d *desk) settingsLogPanel() {
 		})
 		ui.Field(L("失败日志文件名"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.TaskLogFailureName in a *ui.Signal and pass it
-			ui.TextInput(&d.settings.TaskLogFailureName).Placeholder("task-failure-${date}.log").Style(s.Height(34)).Label(L("失败日志文件名"))
+			ui.TextInput(bindStr(&d.settings.TaskLogFailureName)).Placeholder("task-failure-${date}.log").Style(s.Height(34)).Label(L("失败日志文件名"))
 		}).Description(L("支持 ${date}、${time}、${datetime}、${host}、${hostid}、${address}、${group}、${user}、${runas}、${kind}、${runid}、${task}、${taskid}、${flow}、${flowid}、${status}。成功与失败可以放在同一目录，也可以分开。"))
 	})
 }
@@ -507,10 +517,7 @@ func (d *desk) settingsCredentialsPanel() {
 				})
 			})
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if row.Hovered() {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				row.Background(s.Palette.SurfaceHover)
-			}
+			row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 		}
 	})
 }

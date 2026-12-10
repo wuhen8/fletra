@@ -183,7 +183,7 @@ func hostPresenceDot(status string) ui.Element {
 	dot := ui.Box().Style(style.Width(7), style.Height(7), style.Radius(3.5))
 	if filled {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		dot.Background(color)
+		dot.Style(s.Background(color))
 	} else {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		dot.Border(1, color.Alpha(0.55))
@@ -224,11 +224,11 @@ func hostProtocolTile(protocol, status string, withStatus bool) ui.Element {
 		if filled {
 			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			badge.Background(color).Shadow(0, 0, 6, 0, color.Alpha(0.42))
+			badge.Style(s.Background(color).Shadow(0, 0, 6, 0, color.Alpha(0.42)))
 		} else {
 			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			badge.Background(style.Palette.Surface).Border(1.5, style.Palette.TextMuted.Alpha(0.50))
+			badge.Style(s.Background(style.Palette.Surface).Border(1.5, style.Palette.TextMuted.Alpha(0.50)))
 		}
 	})
 }

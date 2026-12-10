@@ -120,7 +120,7 @@ func (d *desk) pastePromptView() {
 	}, func() {
 		alwaysAsk := !d.settings.SkipMultilinePasteConfirm
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep alwaysAsk in a *ui.Signal and pass it
-		ui.Checkbox(&alwaysAsk, L("粘贴多行时先确认"))
+		ui.Checkbox(bindBool(&alwaysAsk), L("粘贴多行时先确认"))
 		if alwaysAsk == d.settings.SkipMultilinePasteConfirm {
 			d.settings.SkipMultilinePasteConfirm = !alwaysAsk
 			d.saveSettings(true)

@@ -507,10 +507,7 @@ func (d *desk) commandBlocksPanel(activeID string) {
 							})
 						})
 						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-						if row.Hovered() {
-							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-							row.Background(s.Palette.Accent.Alpha(0.08))
-						}
+						row.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.08))))
 						row.OnClick(func() {
 							d.sendCommand(b.Command, activeID, false)
 						})
@@ -536,7 +533,7 @@ func (d *desk) commandTargetSegmented() {
 	// TODO(mygo 1.0): ui.Segmented takes a signal in 1.0, not a pointer: keep index in a *ui.Signal and pass it
 	seg := ui.Segmented(&index, L("激活窗口"), L("全部窗口")).Label(L("发送目标"))
 	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	if !seg.Changed() {
+	{
 		return
 	}
 	if index == 1 {
@@ -577,14 +574,11 @@ func (d *desk) commandDock(activeID string) {
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if active {
 			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(activeBG)
+			b.Style(s.Background(activeBG))
 			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			glyph.TextColor(activeFG)
-		} else if b.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(barHover)
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			glyph.TextColor(iconHot)
+		} else {
+			b.Style(s.Hover(s.Background(barHover)))
 		}
 		b.OnClick(func() {
 			d.toggleBottomPanel(panel)
@@ -608,7 +602,7 @@ func (d *desk) commandDock(activeID string) {
 			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if handle.Hovered() {
 				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-				grip.Background(s.Palette.Accent.Alpha(0.55))
+				grip.Style(s.Background(s.Palette.Accent.Alpha(0.55)))
 			}
 			// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 			if _, dy, dragging := handle.Dragged(); dragging {

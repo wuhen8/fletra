@@ -36,7 +36,7 @@ func modalCard(o modalOptions, body func(), footer func()) {
 	}
 	ui.DialogBase(o.Open, func(backdrop, panel ui.Element) {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		backdrop.Background(s.RGBA(8, 9, 12, 0.54))
+		backdrop.Style(s.Background(s.RGBA(8, 9, 12, 0.54)))
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
@@ -129,7 +129,7 @@ func alertCard(o alertOptions) bool {
 	confirmed := false
 	ui.DialogBase(o.Open, func(backdrop, panel ui.Element) {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		backdrop.Background(s.RGBA(7, 8, 11, 0.64))
+		backdrop.Style(s.Background(s.RGBA(7, 8, 11, 0.64)))
 		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
 		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
@@ -171,10 +171,7 @@ func alertCard(o alertOptions) bool {
 						cancel.AutoFocus()
 					}
 					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					if cancel.Hovered() {
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						cancel.Background(s.Palette.SurfaceHover.Alpha(0.62))
-					}
+					cancel.Style(s.Hover(s.Background(s.Palette.SurfaceHover.Alpha(0.62))))
 					// TODO(mygo 1.0): this handler changes *o.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					cancel.OnClick(func() {
 						*o.Open = false
@@ -186,10 +183,7 @@ func alertCard(o alertOptions) bool {
 						confirm.AutoFocus()
 					}
 					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-					if confirm.Hovered() {
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						confirm.Background(accent.Alpha(0.09))
-					}
+					confirm.Style(s.Hover(s.Background(accent.Alpha(0.09))))
 					// TODO(mygo 1.0): this handler changes confirmed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					confirm.OnClick(func() {
 						confirmed = true

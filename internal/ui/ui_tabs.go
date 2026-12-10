@@ -729,10 +729,7 @@ func (d *desk) tabBar() {
 			ui.Icon(iconPlus).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent))
 		})
 		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if add.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			add.Background(s.Palette.SurfaceHover)
-		}
+		add.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 		add.OnClick(func() {
 			d.openLocalTerminal()
 		})
@@ -914,10 +911,7 @@ func (d *desk) tabChipBody(tab workTab, fg s.Color, t *ui.Theme, interactive boo
 		ui.Icon(iconX).Style(s.Width(10), s.Height(10), s.TextColor(t.TextMuted))
 	})
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if close.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		close.Background(t.SurfaceHover)
-	}
+	close.Style(s.Hover(s.Background(t.SurfaceHover)))
 	close.OnClick(func() {
 		d.requestCloseTabs([]workTab{tab})
 	})
@@ -1023,9 +1017,8 @@ func (d *desk) tabChip(tab workTab) {
 		})
 	}
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if row.Hovered() && !active && !dragging && !d.tabDrag.active {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		row.Background(s.Palette.SurfaceHover)
+	if !active && !dragging && !d.tabDrag.active {
+		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
 	row.OnClick(func() {
 		d.activateTab(tab)

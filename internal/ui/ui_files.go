@@ -99,7 +99,7 @@ func (d *desk) remoteDownloadDrop(h HostSummary) {
 	if _, over := ui.DragOver[remoteDragPayload](shelf); over {
 		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		shelf.Background(s.Palette.Accent.Alpha(0.08)).BorderColor(s.Palette.Accent.Alpha(0.55))
+		shelf.Style(s.Background(s.Palette.Accent.Alpha(0.08)).BorderColor(s.Palette.Accent.Alpha(0.55)))
 	}
 	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
 	payload, dropped := ui.Drop[remoteDragPayload](shelf)
@@ -162,7 +162,7 @@ func (d *desk) filesTab(h HostSummary) {
 			var input ui.Element
 			ui.Column().Style(s.Grow(1)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.filesDir in a *ui.Signal and pass it
-				input = ui.TextInput(&d.filesDir).Placeholder("/var/www").Style(s.Height(34), s.Font("monospace"), s.Width(s.Fill)).Label(L("远程目录"))
+				input = ui.TextInput(bindStr(&d.filesDir)).Placeholder("/var/www").Style(s.Height(34), s.Font("monospace"), s.Width(s.Fill)).Label(L("远程目录"))
 			})
 			input.OnSubmit(func() {
 				d.loadFiles(h.ID, d.filesDir)
@@ -990,10 +990,10 @@ func (d *desk) editorTabChip(ed *remoteEditor, active bool) (ui.Element, bool) {
 	if active {
 		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		chip.Background(s.Palette.Accent.Alpha(0.14)).BorderColor(s.Palette.Accent.Alpha(0.42))
+		chip.Style(s.Background(s.Palette.Accent.Alpha(0.14)).BorderColor(s.Palette.Accent.Alpha(0.42)))
 	} else {
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		chip.Background(s.Palette.Background)
+		chip.Style(s.Background(s.Palette.Background))
 	}
 	var closeBtn ui.Element
 	chip.Children(func() {
@@ -1055,7 +1055,7 @@ func (d *desk) drawFileEditor() {
 	native := w.Win != nil
 	viewW, viewH := float32(1360), float32(855)
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	if vw, vh := c.Size(); vw > 0 && vh > 0 {
+	if sz := c.Size().Get(); sz.Width > 0 && sz.Height > 0 {
 		viewW, viewH = vw, vh
 	}
 	winW, winH := editorWindowSize(viewW, viewH)
@@ -1399,7 +1399,7 @@ func (d *desk) promptView() {
 	modalCard(modalOptions{Open: &d.prompt.Open, Width: 440, Title: d.prompt.Title}, func() {
 		ui.Field(d.prompt.Label, func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.prompt.Value in a *ui.Signal and pass it
-			input := ui.TextInput(&d.prompt.Value).Placeholder(d.prompt.Label).Style(s.Height(34)).AutoFocus().Label(d.prompt.Label)
+			input := ui.TextInput(bindStr(&d.prompt.Value)).Placeholder(d.prompt.Label).Style(s.Height(34)).AutoFocus().Label(d.prompt.Label)
 			input.OnSubmit(func() {
 				d.runPrompt()
 			})

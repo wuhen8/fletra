@@ -138,7 +138,7 @@ func (d *desk) csvImportView() {
 		ui.Row().Style(s.Gap(8), s.Align(s.End)).Children(func() {
 			ui.Field(L("主机清单文件"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.csvPath in a *ui.Signal and pass it
-				ui.TextInput(&d.csvPath).Placeholder("/path/to/hosts.csv").Style(s.Height(34)).Label(L("主机清单文件"))
+				ui.TextInput(bindStr(&d.csvPath)).Placeholder("/path/to/hosts.csv").Style(s.Height(34)).Label(L("主机清单文件"))
 			}).Style(s.Grow(1))
 			ui.Button(L("浏览…")).OnClick(func() {
 				d.pickCSV()
@@ -154,7 +154,7 @@ func (d *desk) csvImportView() {
 		ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 			ui.Field(L("默认分组"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.csvGroup in a *ui.Signal and pass it
-				ui.TextInput(&d.csvGroup).Placeholder(L("未分组")).Style(s.Height(34)).Label(L("默认分组"))
+				ui.TextInput(bindStr(&d.csvGroup)).Placeholder(L("未分组")).Style(s.Height(34)).Label(L("默认分组"))
 			}).Style(s.Width(260))
 		})
 		ui.Text(L("空分组使用上面的默认值。用户名为 root 时直接以 root 执行；普通用户需要 root 执行时，由编排用 root 执行密码 su 提权。认证凭据按名称匹配；列顺序不限，按表头识别。「是否信任」填 yes/是/true 时，该主机首次连接会自动接受并保存指纹；不填或 no 时仍需首次确认。")).
@@ -229,9 +229,9 @@ func (d *desk) csvHostRow(idx int, h hostimport.ImportedHost) {
 		Background), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Border)).Children(func() {
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
-		cb := ui.Checkbox(&on, "").Label(L("导入 ") + h.Name).Disabled(h.Err != "" || exists)
+		cb := ui.Checkbox(bindBool(&on), "").Label(L("导入 ") + h.Name).Disabled(h.Err != "" || exists)
 		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if cb.Changed() {
+		{
 			d.csvSel[idx] = on
 		}
 		ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {

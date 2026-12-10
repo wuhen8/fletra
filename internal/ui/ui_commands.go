@@ -84,7 +84,7 @@ func (d *desk) commandsModalView() {
 	}, func() {
 		ui.Field(L("名称"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.commandForm.Name in a *ui.Signal and pass it
-			ui.TextInput(&d.commandForm.Name).Placeholder(L("例如：登录跳板机")).Style(s.Height(34)).Label(L("代码块名称"))
+			ui.TextInput(bindStr(&d.commandForm.Name)).Placeholder(L("例如：登录跳板机")).Style(s.Height(34)).Label(L("代码块名称"))
 		})
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(L("命令与动作")).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
@@ -145,7 +145,7 @@ func (d *desk) blockSecretPickerView() {
 		Subtitle: L("单独一行作为输入发送；写在命令行内作为参数替换"),
 	}, func() {
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.blockSecretQuery in a *ui.Signal and pass it
-		ui.TextInput(&d.blockSecretQuery).Placeholder(L("搜索加密变量")).Style(s.Height(32)).Label(L("搜索加密变量"))
+		ui.TextInput(bindStr(&d.blockSecretQuery)).Placeholder(L("搜索加密变量")).Style(s.Height(32)).Label(L("搜索加密变量"))
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(filtered) == 0 {
 			ui.Text(ternary(len(names) == 0, L("还没有加密变量"), L("没有匹配的加密变量"))).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
@@ -160,10 +160,7 @@ func (d *desk) blockSecretPickerView() {
 							ui.Text(L("插入")).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted))
 						})
 						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-						if row.Hovered() {
-							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-							row.Background(s.Palette.Accent.Alpha(0.08))
-						}
+						row.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.08))))
 						// TODO(mygo 1.0): this handler changes d.blockSecretPicker, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 						row.OnClick(func() {
 							d.insertBlockToken("{{secret."+name+"}}", false, true)
