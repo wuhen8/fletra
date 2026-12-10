@@ -71,8 +71,10 @@ type editorWindow struct {
 	// Win is the native window when the editor runs separately from the
 	// main window. It is nil in headless tests and while the in-app fallback
 	// is being rendered.
-	Win     *mygo.Window
-	Closing bool
+	Win      *mygo.Window
+	Closing  bool
+	Ver      *ui.Signal[int]
+	ThemeKey string
 }
 
 // remoteDragPayload is an in-app drag of remote rows, taken by the
@@ -1124,7 +1126,9 @@ func (d *desk) fileEditorView() {
 }
 
 func (d *desk) editorNativeView() {
-	applyModernTheme(d.settings.Theme)
+	if w := d.editor; w != nil {
+		applyModernTheme(d.settings.Theme, &w.ThemeKey)
+	}
 	d.drawFileEditor()
 	d.confirmView()
 }

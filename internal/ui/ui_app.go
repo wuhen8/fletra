@@ -200,6 +200,7 @@ type desk struct {
 	sidePanelByTab   map[string]string
 	sidePanelWidth   float32
 	ver              *ui.Signal[int]
+	themeKey         string
 	modalSignals     map[*bool]modalBinding
 	minWindowW       int
 	minWindowH       int
@@ -694,28 +695,29 @@ func (d *desk) update(fn func()) {
 }
 
 // refreshAuxWindows asks the editor and detached terminal windows to build
-// again after shared state changed. Only the main window runs update
-// callbacks; auxiliary windows just repaint from the state it changed.
+// again after shared state changed. Each auxiliary window has its own version
+// signal, bumped on that window's main thread so MyGo rebuilds its view.
 func (d *desk) refreshAuxWindows() {
 	if d.shuttingDown {
 		return
 	}
-	invalidate := func(w *mygo.Window, where string) {
-		if w == nil || w.IsDestroyed() {
+	bump := func(w *mygo.Window, ver *ui.Signal[int], where string) {
+		if w == nil || w.IsDestroyed() || ver == nil {
 			return
 		}
 		// A window can be closed between the check and the native call, and
 		// a stale surface must never take the whole app down with it.
 		defer d.recoverCrash(where)
-		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-		w.Invalidate()
+		w.Update(func() {
+			ver.Set(ver.Get() + 1)
+		})
 	}
 	if w := d.editor; w != nil {
-		invalidate(w.Win, "window.editor.invalidate")
+		bump(w.Win, w.Ver, "window.editor.refresh")
 	}
 	for _, dw := range d.detachedTabs {
 		if dw != nil {
-			invalidate(dw.Win, "window.detached.invalidate")
+			bump(dw.Win, dw.Ver, "window.detached.refresh")
 		}
 	}
 }
@@ -1204,7 +1206,7 @@ func (d *desk) view() {
 }
 
 func (d *desk) viewContent() {
-	applyModernTheme(d.settings.Theme)
+	applyModernTheme(d.settings.Theme, &d.themeKey)
 	d.syncWindowMinimum()
 	d.showPendingToast()
 	d.appShortcuts()
@@ -2491,18 +2493,15 @@ func (d *desk) emptyHosts() {
 	})
 }
 
-// watchView ties an auxiliary window's tree to the same version signal the
-// main window rebuilds on. MyGo 1.0 runs a view once, so a native window that
-// built its content without reading the signal would keep showing the state
-// captured when it opened (for example, the editor's loading placeholder
-// forever). d.invalidate and every d.update bump the signal, which rebuilds
-// the tree in place for that window.
-func (d *desk) watchView(build func()) {
-	if d.ver == nil {
-		d.ver = ui.NewSignal(0)
-	}
+// auxView ties an auxiliary native window to its own version signal. MyGo 1.0
+// runs a view once, so a window that built its content without reading a
+// signal would keep the state it opened with (for example, the editor's
+// loading placeholder). Each window has its own signal: a signal belongs to
+// the window that reads it, and rebuilding one window must not re-enter
+// another window's engine.
+func auxView(ver *ui.Signal[int], build func()) {
 	ui.Dynamic(func() {
-		d.ver.Get()
+		ver.Get()
 		build()
 	})
 }

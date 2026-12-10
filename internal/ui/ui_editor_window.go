@@ -46,6 +46,11 @@ func (d *desk) showEditorNativeWindow() {
 			y = r.Y + 54
 		}
 	}
+	ver := w.Ver
+	if ver == nil {
+		ver = ui.NewSignal(0)
+		w.Ver = ver
+	}
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title:     editorNativeTitle(w),
 		Width:     width,
@@ -55,7 +60,7 @@ func (d *desk) showEditorNativeWindow() {
 		MinWidth:  520,
 		MinHeight: 340,
 		StateKey:  "editor",
-		Content:   ui.View(func() { d.watchView(d.editorNativeView) }),
+		Content:   ui.View(func() { auxView(ver, d.editorNativeView) }),
 	})
 	w.Win = win
 	w.Closing = false

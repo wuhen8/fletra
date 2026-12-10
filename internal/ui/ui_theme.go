@@ -59,19 +59,28 @@ func modernTheme(base ui.Theme, dark bool) ui.Theme {
 }
 
 // applyModernTheme resolves the app's theme mode against the system base and
-// installs the resulting palette for this frame. A pinned mode wins over the
-// desktop appearance; system mode keeps following c.Theme().
-func applyModernTheme(mode string) {
+// installs the resulting palette. A pinned mode wins over the desktop
+// appearance; system mode keeps following c.Theme().
+//
+// SetThemes starts a native theme transition, so calling it from every view
+// build makes MyGo rebuild the window, which builds the view again: an
+// endless transition that freezes the main thread. applied is the key this
+// window last installed; it is updated before SetThemes, because MyGo can
+// rebuild the view synchronously from inside SetThemes and would otherwise
+// re-enter with the old key.
+func applyModernTheme(mode string, applied *string) {
 	c := ui.Current()
 	base := c.Theme()
 	mode = theme.NormalizeMode(mode)
 	prefs := c.Preferences()
 	prefs.Accent = s.Transparent
-	key := mode + "|" + fmt.Sprint(base, prefs)
-	if key == appliedThemeKey {
-		return
+	key := mode + "|" + fmt.Sprint(prefs.TextScale, prefs.HighContrast, prefs.ReduceTransparency, prefs.ReduceMotion)
+	if applied != nil {
+		if key == *applied {
+			return
+		}
+		*applied = key
 	}
-	appliedThemeKey = key
 
 	light := modernTheme(*base, false)
 	dark := modernTheme(*base, true)
@@ -92,10 +101,6 @@ func applyModernTheme(mode string) {
 		c.SetThemes(&light, &dark)
 	}
 }
-
-// appliedThemeKey is the theme last handed to the window: setting the same
-// theme again notifies every view bound to it, a rebuild would set it again.
-var appliedThemeKey string
 
 // applyThemeSource synchronizes the native window appearance with the app
 // preference. Headless tests have no window, and their colors come from

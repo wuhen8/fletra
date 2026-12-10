@@ -55,6 +55,10 @@ func (d *desk) chooseThemeMode(mode string) {
 	}
 	d.settingsMsg = L("主题已切换")
 	d.toast(d.settingsMsg)
+	// The new palette is installed by the next view build; bump the version so
+	// the main and auxiliary windows rebuild even if the click had no other
+	// visible effect.
+	d.invalidate()
 }
 
 func shortcutRow(label, keys, note string) {

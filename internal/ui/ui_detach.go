@@ -18,6 +18,8 @@ type detachedTabWindow struct {
 	Closing  bool
 	MergeSeq int
 	ReadyAt  time.Time
+	Ver      *ui.Signal[int]
+	ThemeKey string
 }
 
 // detachTabAt detaches a host or local terminal. x and y are pointer
@@ -61,7 +63,7 @@ func (d *desk) createDetachedTabWindow(tab workTab, x, y float32) *detachedTabWi
 	title := "Fletra — " + d.tabDisplayTitle(tab)
 	winW, winH := 980, 680
 	px, py := detachedWindowPosition(d, x, y, winW, winH)
-	dw := &detachedTabWindow{TabID: tab.ID, Title: title, ReadyAt: time.Now().Add(600 * time.Millisecond)}
+	dw := &detachedTabWindow{TabID: tab.ID, Title: title, ReadyAt: time.Now().Add(600 * time.Millisecond), Ver: ui.NewSignal(0)}
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title:     title,
 		Width:     winW,
@@ -71,7 +73,7 @@ func (d *desk) createDetachedTabWindow(tab workTab, x, y float32) *detachedTabWi
 		X:         px,
 		Y:         py,
 		Opacity:   0.01,
-		Content:   ui.View(func() { d.watchView(func() { d.detachedTabView(tab.ID) }) }),
+		Content:   ui.View(func() { auxView(dw.Ver, func() { d.detachedTabView(tab.ID) }) }),
 	})
 	dw.Win = win
 	d.detachedTabs[tab.ID] = dw
@@ -479,7 +481,6 @@ func (d *desk) detachedOverMainTabs(dw *detachedTabWindow) bool {
 }
 
 func (d *desk) detachedTabView(tabID string) {
-	applyModernTheme(d.settings.Theme)
 	d.showPendingToast()
 	i := d.tabIndex(tabID)
 	if i < 0 || !d.tabs[i].Detached {
@@ -487,6 +488,9 @@ func (d *desk) detachedTabView(tabID string) {
 	}
 	tab := d.tabs[i]
 	dw := d.detachedTabs[tabID]
+	if dw != nil {
+		applyModernTheme(d.settings.Theme, &dw.ThemeKey)
+	}
 	if dw != nil && dw.Win != nil {
 		title := "Fletra — " + d.tabDisplayTitle(tab)
 		if title != dw.Title {
