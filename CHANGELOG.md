@@ -2,6 +2,8 @@
 
 按版本倒序排列。
 
+0.3.7 修复关闭终端提醒弹窗里确认按钮外圈多出一圈框线。弹窗底栏是左右各占一半的平铺按钮，默认焦点环正好描在「关闭终端」这半个矩形上，看起来像一条多余的边框。现在确认和取消都关闭默认焦点环，保留键盘焦点与 Enter/Space 触发；底部仍只有一条分隔线和按钮文字，外观干净。`go test ./...`、`go vet ./...` 通过。
+
 0.3.6 修复 macOS 0.3.5 双击 SFTP 文件后编辑器一直转圈、整个应用卡死。SIGQUIT 堆栈显示主线程停在 `engine.themeTransition`：0.3.5 让辅助窗口每次重建都调用 `applyModernTheme`，而该函数每次都执行 `Context.SetThemes`；`SetThemes` 会启动原生主题过渡并触发视图重建，于是编辑器窗口反复进入主题过渡，主线程被占满，加载占位永远停住。现在 `applyModernTheme` 只在主题模式或文字缩放等偏好真正变化时应用，并在调用 `SetThemes` 前写入已应用键，避免 MyGo 同步重建时重入；主窗口、编辑器窗口、独立终端窗口各自记录自己的主题键。辅助窗口也从共享的 `d.ver` 改为各自的版本信号，由 `refreshAuxWindows` 在对应窗口主线程内递增，窗口之间不再互相触发重建。macOS arm64 真机验证：SFTP 双击 `1.txt` 能显示 `hello 777`，主进程回到休眠（约 3.9% CPU），关闭编辑器后主窗口正常；外观设置连续切换浅色、深色、跟随系统均立即生效且不冻结。新增 `TestAuxiliaryViewRebuildsWithItsVersion`；`go test ./...`、`go vet ./...` 通过。
 
 0.3.5 修复「点编辑文件后一直停在正在读取远端文件」和独立窗口内容不刷新。编辑器与拖出的终端各自是原生窗口，MyGo 1.0 的视图只构建一次；它们的内容没有订阅应用版本信号，所以远端文件读完、`Loading` 已置 false 后，窗口仍显示打开时的加载占位，独立终端里的状态文字也会停在旧值。现在两个辅助窗口的视图都通过 `watchView` 绑定版本信号，主窗口每次 `update`/`invalidate` 会一起重建它们的树；新增回归测试 `TestAuxiliaryViewRebuildsWithAppVersion`。在 Linux 真机从 SFTP 双击 `.bash_logout` 验证编辑器能显示行号和文件内容，拖动文件列表滚动条到底后松手停在底部。`go test ./...`、`go vet ./...` 通过。

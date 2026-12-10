@@ -243,8 +243,13 @@ func alertCard(o alertOptions) bool {
 				})
 				divider()
 				ui.Row().Style(s.Width(s.Fill), s.Height(52)).Children(func() {
+					// The footer buttons each fill half the card, so the
+					// default focus ring reads as a stray border around one
+					// half of the split footer. Keep the keyboard focus and
+					// its Enter/Space handling, but not the ring.
 					cancel := ui.Button(cancelLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(s.Palette.
-						TextMuted), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 0, 24))
+						TextMuted), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 0, 24)).
+						FocusRing(false)
 					if o.FocusCancel {
 						cancel.AutoFocus()
 					}
@@ -260,7 +265,8 @@ func alertCard(o alertOptions) bool {
 					})
 					// TODO(mygo 1.0): .Background(s.Palette.Border.Alpha(0.9)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(s.Width(1), s.Height(52), s.Background(s.Palette.Border.Alpha(0.9)))
-					confirm := ui.Button(o.ConfirmLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(accent), s.FontWeight(s.Bold), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 24, 0))
+					confirm := ui.Button(o.ConfirmLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(accent), s.FontWeight(s.Bold), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 24, 0)).
+						FocusRing(false)
 					if !o.FocusCancel {
 						confirm.AutoFocus()
 					}
