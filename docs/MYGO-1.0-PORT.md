@@ -46,4 +46,4 @@ MyGo 0.11.1 在 Linux 上有一个首帧时序 bug：视图画在 GTK 分配出�
 
 ## 分支
 
-`mygo-v1`。`main` 保留 0.2.5 的兜底，直到移植能跑起来再合并；合并时一并删除 `internal/ui/first_frame_*.go`（本分支已删）。
+`mygo-v1`，已合并进 `main`，版本升到 0.3.0。
