@@ -8,7 +8,7 @@ require (
 	github.com/aymanbagabas/go-pty v0.2.3
 	github.com/creack/pty v1.1.24
 	github.com/eclipse/paho.mqtt.golang v1.5.1
-	github.com/egoist/mygo v0.11.1
+	github.com/egoist/mygo v1.0.0-beta.9
 	github.com/goftp/file-driver v0.0.0-20180502053751-5d604a0fc0c9
 	github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42
 	github.com/jlaffaye/ftp v0.2.4

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/theme"
 )
@@ -15,41 +16,41 @@ func modernTheme(base ui.Theme, dark bool) ui.Theme {
 	t := base
 	t.Dark = dark
 	if dark {
-		t.Background = ui.Hex("#17161A")
-		t.Surface = ui.Hex("#211F25")
-		t.SurfaceHover = ui.Hex("#2C2931")
-		t.SurfacePressed = ui.Hex("#38343D")
-		t.Border = ui.Hex("#3A3640")
-		t.Text = ui.Hex("#F2EFF5")
-		t.TextMuted = ui.Hex("#A49EAC")
-		t.Accent = ui.Hex("#C4A7E7")
-		t.AccentHover = ui.Hex("#D2BCF0")
-		t.AccentPressed = ui.Hex("#B18EDC")
-		t.AccentText = ui.Hex("#1D1424")
-		t.Danger = ui.Hex("#E06A63")
-		t.Warning = ui.Hex("#DFAE55")
-		t.Success = ui.Hex("#7FB081")
-		t.Selection = ui.RGBA(196, 167, 231, 0.24)
-		t.Focus = ui.RGBA(196, 167, 231, 0.52)
-		t.Scrollbar = ui.RGBA(245, 240, 255, 0.20)
+		t.Background = s.Hex("#17161A")
+		t.Surface = s.Hex("#211F25")
+		t.SurfaceHover = s.Hex("#2C2931")
+		t.SurfacePressed = s.Hex("#38343D")
+		t.Border = s.Hex("#3A3640")
+		t.Text = s.Hex("#F2EFF5")
+		t.TextMuted = s.Hex("#A49EAC")
+		t.Accent = s.Hex("#C4A7E7")
+		t.AccentHover = s.Hex("#D2BCF0")
+		t.AccentPressed = s.Hex("#B18EDC")
+		t.AccentText = s.Hex("#1D1424")
+		t.Danger = s.Hex("#E06A63")
+		t.Warning = s.Hex("#DFAE55")
+		t.Success = s.Hex("#7FB081")
+		t.Selection = s.RGBA(196, 167, 231, 0.24)
+		t.Focus = s.RGBA(196, 167, 231, 0.52)
+		t.Scrollbar = s.RGBA(245, 240, 255, 0.20)
 	} else {
-		t.Background = ui.Hex("#F1F2F4")
-		t.Surface = ui.Hex("#FCFCFD")
-		t.SurfaceHover = ui.Hex("#F1EFF4")
-		t.SurfacePressed = ui.Hex("#E7E4EC")
-		t.Border = ui.Hex("#DEDDE3")
-		t.Text = ui.Hex("#1D1C21")
-		t.TextMuted = ui.Hex("#75727D")
-		t.Accent = ui.Hex("#6E5A83")
-		t.AccentHover = ui.Hex("#5E4C71")
-		t.AccentPressed = ui.Hex("#4E3E5E")
-		t.AccentText = ui.Hex("#FFFFFF")
-		t.Danger = ui.Hex("#B84747")
-		t.Warning = ui.Hex("#A97A1F")
-		t.Success = ui.Hex("#4E7A52")
-		t.Selection = ui.RGBA(110, 90, 131, 0.18)
-		t.Focus = ui.RGBA(110, 90, 131, 0.48)
-		t.Scrollbar = ui.RGBA(35, 32, 40, 0.16)
+		t.Background = s.Hex("#F1F2F4")
+		t.Surface = s.Hex("#FCFCFD")
+		t.SurfaceHover = s.Hex("#F1EFF4")
+		t.SurfacePressed = s.Hex("#E7E4EC")
+		t.Border = s.Hex("#DEDDE3")
+		t.Text = s.Hex("#1D1C21")
+		t.TextMuted = s.Hex("#75727D")
+		t.Accent = s.Hex("#6E5A83")
+		t.AccentHover = s.Hex("#5E4C71")
+		t.AccentPressed = s.Hex("#4E3E5E")
+		t.AccentText = s.Hex("#FFFFFF")
+		t.Danger = s.Hex("#B84747")
+		t.Warning = s.Hex("#A97A1F")
+		t.Success = s.Hex("#4E7A52")
+		t.Selection = s.RGBA(110, 90, 131, 0.18)
+		t.Focus = s.RGBA(110, 90, 131, 0.48)
+		t.Scrollbar = s.RGBA(35, 32, 40, 0.16)
 	}
 	t.Radius = 10
 	return t
@@ -58,7 +59,8 @@ func modernTheme(base ui.Theme, dark bool) ui.Theme {
 // applyModernTheme resolves the app's theme mode against the system base and
 // installs the resulting palette for this frame. A pinned mode wins over the
 // desktop appearance; system mode keeps following c.Theme().
-func applyModernTheme(c *ui.Context, mode string) {
+func applyModernTheme(mode string) {
+	c := ui.Current()
 	base := c.Theme()
 	dark := base.Dark
 	switch theme.NormalizeMode(mode) {
@@ -71,7 +73,7 @@ func applyModernTheme(c *ui.Context, mode string) {
 	// Keep the system's text scale/contrast preferences without replacing
 	// the app's own background, surface and accent palette.
 	prefs := c.Preferences()
-	prefs.Accent = ui.Transparent
+	prefs.Accent = s.Transparent
 	if prefs.TextScale > 0 {
 		t.FontSize = base.FontSize * prefs.TextScale
 	}

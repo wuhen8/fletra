@@ -9,7 +9,7 @@ import (
 	"github.com/wuhen8/fletra/internal/theme"
 )
 
-func writeThemeShot(t *testing.T, path string, v func(*ui.Context), w, h int, systemDark bool) {
+func writeThemeShot(t *testing.T, path string, v func(), w, h int, systemDark bool) {
 	t.Helper()
 	tt := ui.NewTesterWith(v, w, h, ui.TesterOptions{Dark: systemDark})
 	tt.Frame()

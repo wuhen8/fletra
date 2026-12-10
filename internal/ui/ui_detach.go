@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -65,7 +66,7 @@ func (d *desk) createDetachedTabWindow(tab workTab, x, y float32) *detachedTabWi
 		X:         px,
 		Y:         py,
 		Opacity:   0.01,
-		Content:   ui.View(func(c *ui.Context) { d.detachedTabView(c, tab.ID) }),
+		Content:   ui.View(func() { d.detachedTabView(tab.ID) }),
 	})
 	dw.Win = win
 	d.detachedTabs[tab.ID] = dw
@@ -486,9 +487,9 @@ func (d *desk) detachedOverMainTabs(dw *detachedTabWindow) bool {
 	return b.X < main.X+main.Width-48 && b.X+b.Width > main.X+48
 }
 
-func (d *desk) detachedTabView(c *ui.Context, tabID string) {
-	applyModernTheme(c, d.settings.Theme)
-	d.showPendingToast(c)
+func (d *desk) detachedTabView(tabID string) {
+	applyModernTheme(d.settings.Theme)
+	d.showPendingToast()
 	i := d.tabIndex(tabID)
 	if i < 0 || !d.tabs[i].Detached {
 		return
@@ -502,66 +503,77 @@ func (d *desk) detachedTabView(c *ui.Context, tabID string) {
 			dw.Win.SetTitle(title)
 		}
 	}
-	t := c.Theme()
-	ui.Column(c).Fill().Background(t.Background).Children(func() {
-		ui.Column(c).Grow(1).FillWidth().Children(func() {
-			d.detachedTerminalBody(c, tab)
+
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
+			d.detachedTerminalBody(tab)
 		})
 	})
-	d.pastePromptView(c)
-	d.confirmView(c)
+	d.pastePromptView()
+	d.confirmView()
 }
 
-func (d *desk) detachedTerminalBody(c *ui.Context, tab workTab) {
-	t := c.Theme()
+func (d *desk) detachedTerminalBody(tab workTab) {
 	switch tab.Kind {
 	case "host":
 		ts := d.terms[tabSession(tab)]
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if ts == nil {
-			ui.Column(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Text(c, L("终端尚未打开")).FontSize(12).TextColor(t.TextMuted)
+			ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Text(L("终端尚未打开")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			})
 			return
 		}
-		ui.Column(c).Fill().Gap(6).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(6)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if ts.err != "" {
-				ui.Row(c).Padding(7, 9).Gap(7).AlignItems(ui.Center).Radius(8).
-					Background(t.Danger.Alpha(0.08)).Border(1, t.Danger.Alpha(0.25)).Children(func() {
-					ui.Icon(c, iconAlert).Size(13, 13).TextColor(t.Danger)
-					ui.Text(c, ts.err).FontSize(10).TextColor(t.Danger).Grow(1).MaxLines(2)
-					if ui.Button(c, L("重连")).Clicked() {
+				// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Border(s.Palette.Danger.Alpha(0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(s.Padding(7, 9), s.Gap(7), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
+					Danger.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(s.Palette.
+					Danger.Alpha(0.25))).Children(func() {
+					ui.Icon(iconAlert).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Danger))
+					ui.Text(ts.err).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.Grow(1), s.MaxLines(2))
+					ui.Button(L("重连")).OnClick(func() {
 						d.reconnectTab(tab)
-					}
+					})
 				})
 			}
-			canvas := d.detachedHostCanvas(c, tab, ts)
+			canvas := d.detachedHostCanvas(tab, ts)
 			if ts.wantFocus && ts.shellWriter() != nil {
 				ts.wantFocus = false
+				// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 				canvas.Focus()
 			}
 		})
 	case "local":
 		ls := d.locals[tab.HostID]
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if ls == nil || ls.Term == nil {
-			ui.Column(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Text(c, L("本地终端尚未启动")).FontSize(12).TextColor(t.TextMuted)
+			ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Text(L("本地终端尚未启动")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			})
 			return
 		}
-		ui.Column(c).Fill().Gap(6).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(6)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if ls.Err != "" {
-				ui.Row(c).Padding(7, 9).Gap(7).AlignItems(ui.Center).Radius(8).
-					Background(t.Danger.Alpha(0.08)).Border(1, t.Danger.Alpha(0.25)).Children(func() {
-					ui.Icon(c, iconAlert).Size(13, 13).TextColor(t.Danger)
-					ui.Text(c, ls.Err).FontSize(10).TextColor(t.Danger).Grow(1).MaxLines(2)
-					if ui.Button(c, L("重试")).Clicked() {
+				// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Border(s.Palette.Danger.Alpha(0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(s.Padding(7, 9), s.Gap(7), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
+					Danger.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(s.Palette.
+					Danger.Alpha(0.25))).Children(func() {
+					ui.Icon(iconAlert).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Danger))
+					ui.Text(ls.Err).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.Grow(1), s.MaxLines(2))
+					ui.Button(L("重试")).OnClick(func() {
 						d.startLocalSession(ls)
-					}
+					})
 				})
 			}
-			canvas := d.detachedLocalCanvas(c, tab, ls, ls.Term)
+			canvas := d.detachedLocalCanvas(tab, ls, ls.Term)
 			if ls.Term.wantFocus && d.localSessionRunning(ls) {
 				ls.Term.wantFocus = false
+				// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 				canvas.Focus()
 			}
 		})
@@ -571,39 +583,42 @@ func (d *desk) detachedTerminalBody(c *ui.Context, tab workTab) {
 // detachedHostMenuFor puts the merge action first: a detached window has no
 // custom title bar, so its terminal context menu is where the tab goes home.
 func (d *desk) detachedHostMenuFor(m *ui.Menu, tab workTab) {
-	if m.Item(L("合并回主窗口")).Chosen() {
+	m.Item(L("合并回主窗口")).OnClick(func() {
 		d.reattachDetached(tab.ID)
-	}
+	})
 	m.Separator()
 	d.terminalOptionsMenuFor(m, tab.HostID, tabSession(tab))
 }
 
 func (d *desk) detachedLocalMenuFor(m *ui.Menu, tab workTab, ls *localSession) {
-	if m.Item(L("合并回主窗口")).Chosen() {
+	m.Item(L("合并回主窗口")).OnClick(func() {
 		d.reattachDetached(tab.ID)
-	}
+	})
 	m.Separator()
 	d.localTerminalMenuFor(m, ls)
 }
 
-func (d *desk) detachedHostCanvas(c *ui.Context, tab workTab, ts *termState) ui.Element {
+func (d *desk) detachedHostCanvas(tab workTab, ts *termState) ui.Element {
 	hostID := tab.HostID
-	canvas := ui.Box(c).Grow(1).FillWidth().FillHeight().Focusable().FocusRing(false).
-		Label(L("主机终端 ") + hostSummaryOr(d, hostID).Name).Cursor(ui.CursorText).
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
+	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+	// TODO(mygo 1.0): InputMethod is gone: el.TextInputClient(client), or el.TextClient(tc)
+	// TODO(mygo 1.0): TextCaret is gone: the text client reports its caret (el.TextInputClient, el.TextClient)
+	canvas := ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText), s.Background(terminalSurface)).Focusable().FocusRing(false).
+		Label(L("主机终端 ") + hostSummaryOr(d, hostID).Name).
 		TextCaret(ts.inputCaret()).InputMethod(!d.settings.TerminalDisableIME).
 		Bind(&ts.handle).
-		Background(terminalSurface).
 		Draw(func(p *ui.Painter, r ui.Rect) {
-			d.drawTerminalLocked(p, r, ts, ts.handle.Focused(c))
+			d.drawTerminalLocked(p, r, ts, ts.handle.Focused())
 		}).
 		OnClick(func() {
-			ts.handle.Focus(c)
+			ts.handle.Focus()
 		}).
 		HandleInput(func(ev ui.InputEvent) bool {
 			if ev.Kind == ui.InputPointerDown {
 				if ev.Button == 1 {
 					if d.settings.RightClickPaste && ts.shellWriter() != nil {
-						ts.handle.Focus(c)
+						ts.handle.Focus()
 						d.pasteTerminal(ts)
 						return true
 					}
@@ -612,33 +627,36 @@ func (d *desk) detachedHostCanvas(c *ui.Context, tab workTab, ts *termState) ui.
 				if ev.Button != 0 {
 					return false
 				}
-				ts.handle.Focus(c)
+				ts.handle.Focus()
 			}
-			d.terminalInput(c, ts, ev)
+			d.terminalInput(ts, ev)
 			return true
 		})
 	canvas.PopoverMenu(func(m *ui.Menu) { d.detachedHostMenuFor(m, tab) })
 	return canvas
 }
 
-func (d *desk) detachedLocalCanvas(c *ui.Context, tab workTab, ls *localSession, ts *termState) ui.Element {
+func (d *desk) detachedLocalCanvas(tab workTab, ls *localSession, ts *termState) ui.Element {
 	running := d.localSessionRunning(ls)
-	canvas := ui.Box(c).Grow(1).FillWidth().FillHeight().Focusable().FocusRing(false).
-		Label(L("本地终端 ") + filepathBase(ls.ShellPath)).Cursor(ui.CursorText).
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
+	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+	// TODO(mygo 1.0): InputMethod is gone: el.TextInputClient(client), or el.TextClient(tc)
+	// TODO(mygo 1.0): TextCaret is gone: the text client reports its caret (el.TextInputClient, el.TextClient)
+	canvas := ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText), s.Background(terminalSurface)).Focusable().FocusRing(false).
+		Label(L("本地终端 ") + filepathBase(ls.ShellPath)).
 		TextCaret(ts.inputCaret()).InputMethod(!d.settings.TerminalDisableIME).
 		Bind(&ts.handle).
-		Background(terminalSurface).
 		Draw(func(p *ui.Painter, r ui.Rect) {
-			d.drawTerminalLocked(p, r, ts, ts.handle.Focused(c))
+			d.drawTerminalLocked(p, r, ts, ts.handle.Focused())
 		}).
 		OnClick(func() {
-			ts.handle.Focus(c)
+			ts.handle.Focus()
 		}).
 		HandleInput(func(ev ui.InputEvent) bool {
 			if ev.Kind == ui.InputPointerDown {
 				if ev.Button == 1 {
 					if d.settings.RightClickPaste && running {
-						ts.handle.Focus(c)
+						ts.handle.Focus()
 						d.pasteTerminal(ts)
 						return true
 					}
@@ -647,9 +665,9 @@ func (d *desk) detachedLocalCanvas(c *ui.Context, tab workTab, ls *localSession,
 				if ev.Button != 0 {
 					return false
 				}
-				ts.handle.Focus(c)
+				ts.handle.Focus()
 			}
-			d.localTerminalInput(c, ls, ts, ev)
+			d.localTerminalInput(ls, ts, ev)
 			return true
 		})
 	canvas.PopoverMenu(func(m *ui.Menu) { d.detachedLocalMenuFor(m, tab, ls) })

@@ -15,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/term"
@@ -164,6 +165,7 @@ func (m *termRemoteModes) apply(seq []byte) {
 	}
 }
 
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // termState is one terminal (SSH or local). The emulator owns the visible
 // screen; bytes are written to it only on the UI thread so drawing never races
 // with the shell's read loop.
@@ -241,9 +243,9 @@ type termState struct {
 	geom            termGeom
 	caret           ui.Rect
 	defaultsSet     bool
-	defaultFG       ui.Color
-	defaultBG       ui.Color
-	defaultCursor   ui.Color
+	defaultFG       s.Color
+	defaultBG       s.Color
+	defaultCursor   s.Color
 	handle          ui.Handle
 
 	sizeMu     sync.Mutex
@@ -452,16 +454,16 @@ func (ts *termState) resizeLoop() {
 
 // termColor converts an emulator color to the UI palette. A nil color means
 // the terminal's default.
-func uiColorRGBA(c ui.Color) color.RGBA {
+func uiColorRGBA(c s.Color) color.RGBA {
 	return color.RGBA{R: c.R, G: c.G, B: c.B, A: 0xff}
 }
 
-func termColor(c color.Color, fallback ui.Color) ui.Color {
+func termColor(c color.Color, fallback s.Color) s.Color {
 	if c == nil {
 		return fallback
 	}
 	r, g, b, _ := c.RGBA()
-	return ui.RGB(uint8(r>>8), uint8(g>>8), uint8(b>>8))
+	return s.RGB(uint8(r>>8), uint8(g>>8), uint8(b>>8))
 }
 
 // termCellColors resolves a cell's foreground and background, including
@@ -469,7 +471,7 @@ func termColor(c color.Color, fallback ui.Color) ui.Color {
 // color it must fall back to the opposite terminal default, otherwise white
 // text ends up painted on the white background (nano's shortcut bar does
 // exactly this with reverse video and no explicit colors).
-func termCellColors(style term.Style, defaultFG, defaultBG ui.Color) (text, background ui.Color) {
+func termCellColors(style term.Style, defaultFG, defaultBG s.Color) (text, background s.Color) {
 	fg, bg := style.Fg, style.Bg
 	fgFallback, bgFallback := defaultFG, defaultBG
 	if style.Attrs&term.AttrReverse != 0 {
@@ -774,11 +776,11 @@ func (ts *termState) releaseFrameCache() {
 // paintTerminalRow paints one row into a row canvas. Coordinates are canvas
 // pixels: the caller passes a device-scaled cell grid so retina text stays
 // sharp when the canvas is composited back into the window.
-func paintTerminalRow(p *ui.Painter, ts *termState, appearance terminalAppearance, line, history, cols int, cellW, cellH, fontSize, probeH float32, fg, bg, selBg ui.Color) {
+func paintTerminalRow(p *ui.Painter, ts *termState, appearance terminalAppearance, line, history, cols int, cellW, cellH, fontSize, probeH float32, fg, bg, selBg s.Color) {
 	p.Fill(ui.Rect{W: float32(cols) * cellW, H: cellH}, bg, 0)
 
 	// Backgrounds.
-	runStart, runColor := -1, ui.Color{}
+	runStart, runColor := -1, s.Color{}
 	flushBg := func(end int) {
 		if runStart >= 0 && end > runStart {
 			p.Fill(ui.Rect{
@@ -793,7 +795,7 @@ func paintTerminalRow(p *ui.Painter, ts *termState, appearance terminalAppearanc
 	for x := 0; x < cols; {
 		cell := termCellAt(ts.emu, history, line, x)
 		w := 1
-		var c ui.Color
+		var c s.Color
 		if cell != nil {
 			if cell.Width > 1 {
 				w = cell.Width
@@ -840,7 +842,7 @@ func paintTerminalRow(p *ui.Painter, ts *termState, appearance terminalAppearanc
 		cell := termCellAt(ts.emu, history, line, x)
 		w := 1
 		text := " "
-		span := ui.Span{Font: appearance.font, Size: fontSize, Color: fg}
+		span := ui.Span{Style: s.Of(s.Font(appearance.font), s.FontSize(fontSize), s.TextColor(fg))}
 		if cell != nil {
 			if cell.Width > 1 {
 				w = cell.Width
@@ -859,7 +861,7 @@ func paintTerminalRow(p *ui.Painter, ts *termState, appearance terminalAppearanc
 			if cell.Style.Attrs&term.AttrItalic != 0 {
 				span.Italic = true
 			}
-			if cell.Style.Underline != 0 {
+			if s.Resolve(cell.Style).Underline() != 0 {
 				span.Underline = true
 			}
 			if cell.Style.Attrs&term.AttrStrikethrough != 0 {
@@ -936,7 +938,8 @@ func drawTerminal(p *ui.Painter, r ui.Rect, ts *termState, focused bool, appeara
 	if inner.W < 2 || inner.H < 2 {
 		inner = r
 	}
-	probe := ui.Span{Text: "M", Font: appearance.font, Size: appearance.size}
+	probe := ui.Span{Text: "M", Style: s.Of(s.Font(appearance.font), s.FontSize(appearance.size))}
+	// TODO(mygo 1.0): MeasureText is gone: lay the text out with ui.ShapeText (p.ShapeText in a Draw), or its spans with ui.ShapeRichText, and read its Width and Height
 	cellW, probeH := p.MeasureText(0, probe)
 	if cellW < 1 {
 		cellW = 8
@@ -1309,7 +1312,7 @@ func drawTerminal(p *ui.Painter, r ui.Rect, ts *termState, focused bool, appeara
 
 	// Scroll indicator.
 	if ts.scroll > 0 {
-		label := ui.Span{Text: L("回看 ") + itoa(ts.scroll) + L(" 行"), Font: appearance.font, Size: 10, Color: fg}
+		label := ui.Span{Text: L("回看 ") + itoa(ts.scroll) + L(" 行"), Style: s.Of(s.Font(appearance.font), s.FontSize(10), s.TextColor(fg))}
 		w, h := p.MeasureText(0, label)
 		x := inner.X + inner.W - w - 10
 		y := inner.Y + 8
@@ -2787,13 +2790,16 @@ func terminalInputCopies(ts *termState, ev ui.InputEvent) bool {
 // terminalInput translates native key events to the byte sequences an xterm
 // expects. Text events carry printable characters; control combinations and
 // navigation keys are mapped explicitly.
-func (d *desk) terminalInput(c *ui.Context, ts *termState, ev ui.InputEvent) {
+func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
+	c := ui.Current()
 	if ts.scroll > 0 && terminalInputGoesLive(ev) && !terminalInputCopies(ts, ev) {
 		// Typing while scrolled back means the user is done reading; keeping
 		// the offset would hide the echo of what they type. Shortcuts that
 		// only copy or select keep the viewport, so the selection stays put.
 		ts.scroll = 0
 	}
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
+	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch ev.Kind {
 	case ui.InputCommand:
 		d.terminalCommand(ts, ev.Text)
@@ -2808,6 +2814,7 @@ func (d *desk) terminalInput(c *ui.Context, ts *termState, ev ui.InputEvent) {
 			if pos, ok := ts.pointerPos(ev.X, ev.Y); ok {
 				if link := termLinkAt(ts, pos); link != "" {
 					if ui.SafeToOpen(link) {
+						// TODO(mygo 1.0): c.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
 						c.Services().OpenURL(link)
 					} else {
 						d.toastErr(L("不打开不安全的链接：") + link)

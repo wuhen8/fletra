@@ -437,9 +437,9 @@ func trackLocalCommand(ls *localSession, ev ui.InputEvent) (string, bool) {
 	return "", false
 }
 
-func (d *desk) localTerminalInput(c *ui.Context, ls *localSession, ts *termState, ev ui.InputEvent) {
+func (d *desk) localTerminalInput(ls *localSession, ts *termState, ev ui.InputEvent) {
 	line, submitted := trackLocalCommand(ls, ev)
-	d.terminalInput(c, ts, ev)
+	d.terminalInput(ts, ev)
 	if submitted && line != "" {
 		d.applyLocalSSHCommand(ls, line)
 	}

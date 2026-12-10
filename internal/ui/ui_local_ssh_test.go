@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -172,7 +173,7 @@ func TestLocalSSHViewAndKeyboard(t *testing.T) {
 	tt := ui.NewTester(d.view, 1200, 800)
 	tt.Frame()
 	tt.Move(700, 350)
-	if tt.Cursor() != ui.CursorText {
+	if tt.Cursor() != s.CursorText {
 		t.Fatalf("terminal cursor = %v, want text cursor", tt.Cursor())
 	}
 	tt.Type("ssh -p 2200 deploy@db.example.com")

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
@@ -136,27 +137,28 @@ func gridShape(n int) (int, int) {
 	}
 }
 
-func gridTracks(n int) []ui.Track {
-	tracks := make([]ui.Track, n)
+func gridTracks(n int) []s.Track {
+	tracks := make([]s.Track, n)
 	for i := range tracks {
-		tracks[i] = ui.Fr(1)
+		tracks[i] = s.Fr(1)
 	}
 	return tracks
 }
 
-func (d *desk) termsView(c *ui.Context) {
-	t := c.Theme()
+func (d *desk) termsView() {
 	tabs := d.terminalTabs()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(tabs) == 0 {
-		ui.Column(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Gap(10).Children(func() {
-			ui.Row(c).Size(48, 48).Radius(24).Background(t.Accent.Alpha(0.1)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Icon(c, iconLayers).Size(24, 24).TextColor(t.Accent)
+		ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10)).Children(func() {
+			// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(s.Width(48), s.Height(48), s.Radius(24), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Icon(iconLayers).Style(s.Width(24), s.Height(24), s.TextColor(s.Palette.Accent))
 			})
-			ui.Text(c, L("还没有已打开的终端")).FontSize(15).Bold()
-			ui.Text(c, L("打开主机或本地终端后，可以在这里平铺显示。")).FontSize(11).TextColor(t.TextMuted)
-			if ui.Button(c, L("返回总览")).Clicked() {
+			ui.Text(L("还没有已打开的终端")).Style(s.FontSize(15), s.FontWeight(s.Bold))
+			ui.Text(L("打开主机或本地终端后，可以在这里平铺显示。")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+			ui.Button(L("返回总览")).OnClick(func() {
 				d.goOverview()
-			}
+			})
 		})
 		return
 	}
@@ -181,97 +183,104 @@ func (d *desk) termsView(c *ui.Context) {
 		}
 	}
 	cols, rows := gridShape(len(tabs))
-	ui.Column(c).Grow(1).Fill().Padding(10, 12, 8, 12).Gap(8).Children(func() {
-		ui.Grid(c).Grow(1).FillWidth().ColumnTracks(gridTracks(cols)...).RowTracks(gridTracks(rows)...).Gap(8).Children(func() {
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Padding(10, 12, 8, 12), s.Gap(8)).Children(func() {
+		// TODO(mygo 1.0): .RowTracks is an attribute now: put s.Rows(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .ColumnTracks is an attribute now: put s.Columns(…) in the element's Style, given a signal or a function of the state
+		ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Gap(8)).ColumnTracks(gridTracks(cols)...).RowTracks(gridTracks(rows)...).Children(func() {
 			for _, tab := range tabs {
-				d.termTile(c, tab)
+				d.termTile(tab)
 			}
 		})
-		d.commandDock(c, d.current)
+		d.commandDock(d.current)
 	})
 }
 
-func (d *desk) localTermTile(c *ui.Context, tab workTab) {
-	t := c.Theme()
+func (d *desk) localTermTile(tab workTab) {
 	ls := d.locals[tab.HostID]
 	if ls == nil {
 		return
 	}
 	focused := d.termFocus == "local" && d.currentLocal == tab.HostID
-	border := t.Border
+	border := s.Palette.Border
 	if focused {
-		border = t.Accent.Alpha(0.55)
+		border = s.Palette.Accent.Alpha(0.55)
 	}
-	tile := ui.Column(c).Fill().Gap(0).Radius(14).Background(t.Surface).
-		Border(1, border).Clip().Children(func() {
-		row := ui.Row(c).Padding(5, 8).Gap(6).AlignItems(ui.Center).Background(t.SurfaceHover).Radius(13, 13, 0, 0).Children(func() {
-			statusDot(c, localStatusKeyFor(ls), 6)
-			ui.Icon(c, iconTerminal).Size(13, 13).TextColor(t.Accent)
-			ui.Text(c, ls.Title).FontSize(11).Bold().SingleLine().Grow(1)
-			ui.Text(c, localStatusTextFor(ls)).FontSize(10).TextColor(statusColor(c, localStatusKeyFor(ls)))
-			if d.localSessionRunning(ls) && iconButton(c, iconRefresh, L("重启")).Clicked() {
+	tile := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(border), s.Overflow(s.Clip)).Children(func() {
+		row := ui.Row().Style(s.Padding(5, 8), s.Gap(6), s.Align(s.Center), s.Background(s.Palette.SurfaceHover), s.Radius(13, 13, 0, 0)).Children(func() {
+			statusDot(localStatusKeyFor(ls), 6)
+			ui.Icon(iconTerminal).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent))
+			ui.Text(ls.Title).Style(s.FontSize(11), s.FontWeight(s.Bold), s.SingleLine(true), s.Grow(1))
+			// TODO(mygo 1.0): .TextColor(statusColor(localStatusKeyFor(ls))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(localStatusTextFor(ls)).Style(s.FontSize(10), s.TextColor(statusColor(localStatusKeyFor(ls))))
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+			if d.localSessionRunning(ls) && iconButton(iconRefresh, L("重启")).Clicked() {
 				d.restartLocalSession(ls.ID)
 			}
-			if iconButton(c, iconX, L("关闭终端")).Clicked() {
+			iconButton(iconX, L("关闭终端")).OnClick(func() {
 				d.requestCloseTabs([]workTab{tab})
-			}
+			})
 		})
-		if row.Clicked() {
+		// TODO(mygo 1.0): this handler changes d.termFocus, d.currentLocal, ls.Term.wantFocus, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		row.OnClick(func() {
 			d.termFocus = "local"
 			d.currentLocal = tab.HostID
 			if ls.Term != nil {
 				ls.Term.wantFocus = true
 			}
-		}
+		})
 		screenText := ""
 		if ls.Term != nil && ls.Term.emu != nil {
 			screenText = strings.TrimSpace(ls.Term.emu.String())
 		}
-		ui.Column(c).Grow(1).FillWidth().Children(func() {
+		ui.Column().Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case ls.Err != "":
-				ui.Column(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Gap(6).Padding(10).Children(func() {
-					ui.Text(c, L("本地终端启动失败")).FontSize(11).Bold().TextColor(t.Danger)
-					ui.Text(c, ls.Err).FontSize(10).TextColor(t.TextMuted).MaxLines(2).Selectable()
-					if ui.Button(c, L("重试")).Clicked() {
+				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6), s.Padding(10)).Children(func() {
+					ui.Text(L("本地终端启动失败")).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.Danger))
+					ui.Text(ls.Err).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.MaxLines(2)).Selectable()
+					ui.Button(L("重试")).OnClick(func() {
 						d.startLocalSession(ls)
-					}
+					})
 				})
 			case ls.Starting:
-				ui.Column(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Gap(6).Children(func() {
-					ui.Spinner(c)
-					ui.Text(c, L("正在启动本地 Shell…")).FontSize(10).TextColor(t.TextMuted)
+				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).Children(func() {
+					ui.Spinner()
+					ui.Text(L("正在启动本地 Shell…")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				})
 			case !d.localSessionRunning(ls) && screenText == "":
-				ui.Column(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Gap(6).Children(func() {
-					ui.Text(c, L("本地 Shell 已结束")).FontSize(10).TextColor(t.TextMuted)
-					if ui.Button(c, L("重新启动")).Clicked() {
+				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).Children(func() {
+					ui.Text(L("本地 Shell 已结束")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+					ui.Button(L("重新启动")).OnClick(func() {
 						d.startLocalSession(ls)
-					}
+					})
 				})
 			default:
 				if focused {
-					d.termSearchBar(c, ls.Term)
+					d.termSearchBar(ls.Term)
 				}
-				canvas := d.localTerminalCanvas(c, ls, ls.Term, focused)
+				canvas := d.localTerminalCanvas(ls, ls.Term, focused)
 				if focused && d.localSessionRunning(ls) && ls.Term.wantFocus && !ls.Term.search.active {
+					// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 					canvas.Focus()
 					ls.Term.wantFocus = false
 				}
 			}
 		})
 	})
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if tile.Hovered() && !focused {
-		tile.BorderColor(t.Accent.Alpha(0.25))
+		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		tile.BorderColor(s.Palette.Accent.Alpha(0.25))
 	}
 }
 
-func (d *desk) termTile(c *ui.Context, tab workTab) {
+func (d *desk) termTile(tab workTab) {
 	if tab.Kind == "local" {
-		d.localTermTile(c, tab)
+		d.localTermTile(tab)
 		return
 	}
-	t := c.Theme()
+
 	h := hostSummaryOr(d, tab.HostID)
 	ts := d.termForSession(tabSession(tab))
 	st := d.status[tab.HostID]
@@ -279,91 +288,100 @@ func (d *desk) termTile(c *ui.Context, tab workTab) {
 		st = "connecting"
 	}
 	focused := d.termFocus != "local" && d.current == tab.HostID
-	border := t.Border
+	border := s.Palette.Border
 	if focused {
-		border = t.Accent.Alpha(0.55)
+		border = s.Palette.Accent.Alpha(0.55)
 	}
-	tile := ui.Column(c).Fill().Gap(0).Radius(14).Background(t.Surface).
-		Border(1, border).Clip().Children(func() {
-		row := ui.Row(c).Padding(5, 8).Gap(6).AlignItems(ui.Center).Background(t.SurfaceHover).Radius(13, 13, 0, 0).Children(func() {
-			statusDot(c, st, 6)
-			ui.Text(c, h.Name).FontSize(11).Bold().SingleLine().Grow(1)
-			ui.Text(c, statusText(st)).FontSize(10).TextColor(statusColor(c, st))
-			if iconButton(c, iconEdit, ternary(hostproto.IsAgent(h.Protocol), L("Agent 概况"), L("打开主机概况"))).Clicked() {
+	tile := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(border), s.Overflow(s.Clip)).Children(func() {
+		row := ui.Row().Style(s.Padding(5, 8), s.Gap(6), s.Align(s.Center), s.Background(s.Palette.SurfaceHover), s.Radius(13, 13, 0, 0)).Children(func() {
+			statusDot(st, 6)
+			ui.Text(h.Name).Style(s.FontSize(11), s.FontWeight(s.Bold), s.SingleLine(true), s.Grow(1))
+			// TODO(mygo 1.0): .TextColor(statusColor(st)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(statusText(st)).Style(s.FontSize(10), s.TextColor(statusColor(st)))
+			// TODO(mygo 1.0): this handler changes d.sidePanel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			iconButton(iconEdit, ternary(hostproto.IsAgent(h.Protocol), L("Agent 概况"), L("打开主机概况"))).OnClick(func() {
 				d.openHost(tab.HostID)
 				d.sidePanel = sidePanelStats
 				if !hostproto.IsAgent(h.Protocol) {
 					d.loadHostStats(h, true)
 				}
-			}
-			if iconButton(c, iconX, L("关闭终端")).Clicked() {
+			})
+			iconButton(iconX, L("关闭终端")).OnClick(func() {
 				d.requestCloseTabs([]workTab{tab})
-			}
+			})
 		})
-		if row.Clicked() {
+		// TODO(mygo 1.0): this handler changes d.termFocus, d.current, d.currentSession, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		row.OnClick(func() {
 			d.termFocus = "host"
 			d.current = tab.HostID
 			d.currentSession = tabSession(tab)
 			if ts := d.terms[tabSession(tab)]; ts != nil {
 				ts.wantFocus = true
 			}
-		}
-		ui.Column(c).Grow(1).FillWidth().Children(func() {
+		})
+		ui.Column().Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case ts.err != "":
-				ui.Column(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Gap(6).Padding(10).Children(func() {
-					ui.Text(c, L("连接失败")).FontSize(11).Bold().TextColor(t.Danger)
-					ui.Text(c, ts.err).FontSize(10).TextColor(t.TextMuted).MaxLines(2).Selectable()
-					if ui.Button(c, L("重试")).Clicked() {
+				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6), s.Padding(10)).Children(func() {
+					ui.Text(L("连接失败")).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.Danger))
+					ui.Text(ts.err).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.MaxLines(2)).Selectable()
+					ui.Button(L("重试")).OnClick(func() {
 						d.openTerminalInSession(tab.HostID, tabSession(tab))
-					}
+					})
 				})
 			case ts.connecting.Load():
-				ui.Column(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Gap(6).Children(func() {
-					ui.Spinner(c)
-					ui.Text(c, L("正在连接…")).FontSize(10).TextColor(t.TextMuted)
+				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).Children(func() {
+					ui.Spinner()
+					ui.Text(L("正在连接…")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				})
 			case ts.shellWriter() == nil && strings.TrimSpace(ts.emu.String()) == "":
-				ui.Column(c).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Gap(6).Children(func() {
-					ui.Text(c, L("终端未连接")).FontSize(10).TextColor(t.TextMuted)
-					if ui.Button(c, L("连接")).Clicked() {
+				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).Children(func() {
+					ui.Text(L("终端未连接")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+					ui.Button(L("连接")).OnClick(func() {
 						d.openTerminal(tab.HostID)
-					}
+					})
 				})
 			default:
 				d.current = tab.HostID
 				d.currentSession = tabSession(tab)
 				d.termFocus = "host"
 				if focused {
-					d.termSearchBar(c, ts)
+					d.termSearchBar(ts)
 				}
-				canvas := d.terminalCanvas(c, tab.HostID, tabSession(tab), ts, focused)
+				canvas := d.terminalCanvas(tab.HostID, tabSession(tab), ts, focused)
 				if focused && ts.shellWriter() != nil && ts.wantFocus {
+					// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 					canvas.Focus()
 					ts.wantFocus = false
 				}
 			}
 		})
 	})
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if tile.Hovered() && !focused {
-		tile.BorderColor(t.Accent.Alpha(0.25))
+		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		tile.BorderColor(s.Palette.Accent.Alpha(0.25))
 	}
 }
 
-func (d *desk) terminalCanvas(c *ui.Context, hostID, session string, ts *termState, focused bool) ui.Element {
-	canvas := ui.Box(c).Grow(1).FillWidth().FillHeight().Focusable().FocusRing(false).
-		Label(L("主机终端 ") + hostSummaryOr(d, hostID).Name).Cursor(ui.CursorText).
+func (d *desk) terminalCanvas(hostID, session string, ts *termState, focused bool) ui.Element {
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
+	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+	// TODO(mygo 1.0): InputMethod is gone: el.TextInputClient(client), or el.TextClient(tc)
+	// TODO(mygo 1.0): TextCaret is gone: the text client reports its caret (el.TextInputClient, el.TextClient)
+	canvas := ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText), s.Background(terminalSurface)).Focusable().FocusRing(false).
+		Label(L("主机终端 ") + hostSummaryOr(d, hostID).Name).
 		TextCaret(ts.inputCaret()).InputMethod(!d.settings.TerminalDisableIME).
 		Bind(&ts.handle).
-		Background(terminalSurface).
 		Draw(func(p *ui.Painter, r ui.Rect) {
-			d.drawTerminalLocked(p, r, ts, ts.handle.Focused(c))
+			d.drawTerminalLocked(p, r, ts, ts.handle.Focused())
 		}).
 		OnClick(func() {
 			d.termFocus = "host"
 			d.current = hostID
 			d.currentSession = session
-			ts.handle.Focus(c)
+			ts.handle.Focus()
 		}).
 		HandleInput(func(ev ui.InputEvent) bool {
 			if ev.Kind == ui.InputPointerDown {
@@ -371,7 +389,7 @@ func (d *desk) terminalCanvas(c *ui.Context, hostID, session string, ts *termSta
 					if d.settings.RightClickPaste && ts.shellWriter() != nil {
 						d.current = hostID
 						d.currentSession = session
-						ts.handle.Focus(c)
+						ts.handle.Focus()
 						d.pasteTerminal(ts)
 						return true
 					}
@@ -383,9 +401,9 @@ func (d *desk) terminalCanvas(c *ui.Context, hostID, session string, ts *termSta
 				d.termFocus = "host"
 				d.current = hostID
 				d.currentSession = session
-				ts.handle.Focus(c)
+				ts.handle.Focus()
 			}
-			d.terminalInput(c, ts, ev)
+			d.terminalInput(ts, ev)
 			return true
 		})
 	canvas.PopoverMenu(func(m *ui.Menu) { d.terminalOptionsMenuFor(m, hostID, session) })
@@ -412,13 +430,13 @@ func (d *desk) dockAreaHeight() float32 {
 	return h
 }
 
-func (d *desk) commandInputPanel(c *ui.Context, activeID string) {
-	t := c.Theme()
-	ui.Column(c).Grow(1).FillWidth().Gap(6).Padding(8, 10, 8, 10).Radius(14).Background(t.Surface).
-		Border(1, t.Border).Label(L("底栏面板")).Children(func() {
-		area := ui.TextArea(c, &d.commandText).Grow(1).MinHeight(72).
-			Placeholder(L("输入命令，Enter 发送，Shift+Enter 换行；加密变量发送时替换，输出显示 ***")).Label(L("命令输入框")).
-			Font("monospace").FontSize(12).FillWidth()
+func (d *desk) commandInputPanel(activeID string) {
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Gap(6), s.Padding(8, 10, 8, 10), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Border)).Label(L("底栏面板")).Children(func() {
+		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.commandText in a *ui.Signal and pass it
+		area := ui.TextArea(&d.commandText).
+			Placeholder(L("输入命令，Enter 发送，Shift+Enter 换行；加密变量发送时替换，输出显示 ***")).Style(s.Grow(1), s.MinHeight(72), s.Font("monospace"), s.FontSize(12), s.Width(s.Fill)).Label(L("命令输入框"))
+
 		area.OnTextKey(func(k ui.TextKey) bool {
 			if k.Key != ui.KeyEnter || k.Mods != 0 {
 				return false
@@ -430,88 +448,94 @@ func (d *desk) commandInputPanel(c *ui.Context, activeID string) {
 		})
 		area.PopoverMenu(d.commandBarMenu)
 
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, L("发送目标")).FontSize(10).TextColor(t.TextMuted)
-			d.commandTargetSegmented(c)
-			ui.Row(c).Grow(1)
-			if primaryIconButton(c, iconPlay, L("发送")).Clicked() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Text(L("发送目标")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+			d.commandTargetSegmented()
+			ui.Row().Style(s.Grow(1))
+			primaryIconButton(iconPlay, L("发送")).OnClick(func() {
 				d.sendCommandLine(d.commandText, activeID)
-			}
+			})
 		})
 	})
 }
 
-func (d *desk) commandBlocksPanel(c *ui.Context, activeID string) {
-	t := c.Theme()
+func (d *desk) commandBlocksPanel(activeID string) {
 	blocks := d.settings.CommandBlocks
-	ui.Column(c).Grow(1).FillWidth().Gap(6).Padding(8, 10, 8, 10).Radius(14).Background(t.Surface).
-		Border(1, t.Border).Label(L("底栏面板")).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, L("代码块")).FontSize(10).Bold().TextColor(t.TextMuted)
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Gap(6), s.Padding(8, 10, 8, 10), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Border)).Label(L("底栏面板")).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Text(L("代码块")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(blocks) > 0 {
-				ui.Text(c, fmt.Sprintf("%d", len(blocks))).FontSize(10).TextColor(t.TextMuted)
+				ui.Textf("%d", len(blocks)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			}
-			ui.Row(c).Grow(1)
+			ui.Row().Style(s.Grow(1))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(blocks) == 0 {
-				ui.Text(c, L("还没有代码块，点右侧加号添加")).FontSize(10).TextColor(t.TextMuted)
+				ui.Text(L("还没有代码块，点右侧加号添加")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			}
-			if iconButton(c, iconPlus, L("添加代码块")).Clicked() {
+			iconButton(iconPlus, L("添加代码块")).OnClick(func() {
 				d.openCommands()
-			}
+			})
 		})
 
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(blocks) > 0 {
-			ui.Scroll(c).Grow(1).FillWidth().Children(func() {
-				ui.Column(c).Gap(4).Children(func() {
+			ui.ScrollView().Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Gap(4)).Children(func() {
 					for i := range blocks {
 						b := blocks[i]
-						row := ui.Row(c).FillWidth().Gap(9).AlignItems(ui.Center).Padding(7, 9, 7, 9).
-							Background(t.SurfaceHover).Radius(8).Tooltip(b.Command).PopoverMenu(func(m *ui.Menu) {
-							if m.Item(L("编辑代码块")).Chosen() {
+						row := ui.Row().Style(s.Width(s.Fill), s.Gap(9), s.Align(s.Center), s.Padding(7, 9, 7, 9), s.Background(s.Palette.
+							SurfaceHover), s.Radius(8)).Tooltip(b.Command).PopoverMenu(func(m *ui.Menu) {
+							m.Item(L("编辑代码块")).OnClick(func() {
 								d.openCommandEdit(b.ID)
-							}
+							})
 							m.Separator()
-							if m.Item(L("删除代码块")).Danger().Chosen() {
+							m.Item(L("删除代码块")).Danger().OnClick(func() {
 								d.deleteCommandBlock(b.ID)
-							}
+							})
 						}).Children(func() {
-							ui.Icon(c, iconCode).Size(14, 14).TextColor(t.Accent)
-							ui.Column(c).Gap(2).Grow(1).Children(func() {
-								ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-									ui.Text(c, b.Name).FontSize(11).Bold().SingleLine()
+							ui.Icon(iconCode).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Accent))
+							ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+								ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+									ui.Text(b.Name).Style(s.FontSize(11), s.FontWeight(s.Bold), s.SingleLine(true))
 									if _, interactive, err := parseInteractiveBlock(b.Command); err == nil && interactive {
-										ui.Text(c, L("含动作")).FontSize(8).TextColor(t.Accent)
+										ui.Text(L("含动作")).Style(s.FontSize(8), s.TextColor(s.Palette.Accent))
 									}
 								})
-								ui.Text(c, b.Command).Font("monospace").FontSize(9).TextColor(t.TextMuted).SingleLine()
+								ui.Text(b.Command).Style(s.Font("monospace"), s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 							})
 						})
+						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 						if row.Hovered() {
-							row.Background(t.Accent.Alpha(0.08))
+							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+							row.Background(s.Palette.Accent.Alpha(0.08))
 						}
-						if row.Clicked() {
+						row.OnClick(func() {
 							d.sendCommand(b.Command, activeID, false)
-						}
+						})
 					}
 				})
 			})
 		}
 
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, L("发送目标")).FontSize(10).TextColor(t.TextMuted)
-			d.commandTargetSegmented(c)
-			ui.Row(c).Grow(1)
-			ui.Text(c, L("点击执行；含动作的代码块只发送到当前激活窗口")).FontSize(9).TextColor(t.TextMuted)
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Text(L("发送目标")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+			d.commandTargetSegmented()
+			ui.Row().Style(s.Grow(1))
+			ui.Text(L("点击执行；含动作的代码块只发送到当前激活窗口")).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted))
 		})
 	})
 }
 
-func (d *desk) commandTargetSegmented(c *ui.Context) {
+func (d *desk) commandTargetSegmented() {
 	index := 0
 	if d.commandTarget == "all" {
 		index = 1
 	}
-	seg := ui.Segmented(c, &index, L("激活窗口"), L("全部窗口")).Label(L("发送目标"))
+	// TODO(mygo 1.0): ui.Segmented takes a signal in 1.0, not a pointer: keep index in a *ui.Signal and pass it
+	seg := ui.Segmented(&index, L("激活窗口"), L("全部窗口")).Label(L("发送目标"))
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	if !seg.Changed() {
 		return
 	}
@@ -530,56 +554,63 @@ func (d *desk) toggleBottomPanel(panel string) {
 	d.bottomPanel = panel
 }
 
-func (d *desk) commandDock(c *ui.Context, activeID string) {
-	t := c.Theme()
+func (d *desk) commandDock(activeID string) {
 	commandsActive := d.bottomPanel == bottomPanelCommands
 	blocksActive := d.bottomPanel == bottomPanelBlocks
 	expanded := d.bottomPanel != ""
 	// The dock is a row of feature icons, right to left. The selected icon
 	// owns the panel below it; opening one panel closes the other.
-	barBG := ui.RGBA(14, 17, 22, 1)
-	barEdge := ui.RGBA(40, 44, 50, 1)
-	barHover := ui.RGBA(29, 34, 41, 1)
-	iconFG := ui.RGBA(151, 157, 166, 1)
-	iconHot := ui.RGBA(241, 243, 246, 1)
-	activeBG := ui.RGBA(196, 167, 231, 0.14)
-	activeFG := ui.RGBA(196, 167, 231, 1)
+	barBG := s.RGBA(14, 17, 22, 1)
+	barEdge := s.RGBA(40, 44, 50, 1)
+	barHover := s.RGBA(29, 34, 41, 1)
+	iconFG := s.RGBA(151, 157, 166, 1)
+	iconHot := s.RGBA(241, 243, 246, 1)
+	activeBG := s.RGBA(196, 167, 231, 0.14)
+	activeFG := s.RGBA(196, 167, 231, 1)
 
 	dockButton := func(icon *ui.SVG, active bool, label, tip string, panel string) {
 		var glyph ui.Element
-		b := ui.Button(c, "").Label(label).Tooltip(tip).
-			Size(24, 24).Padding(0).Radius(6).
-			Background(barBG).Border(0, barBG).TextColor(iconFG).
-			AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			glyph = ui.Icon(c, icon).Size(18, 18).TextColor(iconFG)
+		b := ui.Button("").Label(label).Tooltip(tip).
+			Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(6), s.Background(barBG), s.BorderWidth(0), s.BorderColor(barBG), s.TextColor(iconFG), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			glyph = ui.Icon(icon).Style(s.Width(18), s.Height(18), s.TextColor(iconFG))
 		})
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if active {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Background(activeBG)
+			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			glyph.TextColor(activeFG)
 		} else if b.Hovered() {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Background(barHover)
+			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			glyph.TextColor(iconHot)
 		}
-		if b.Clicked() {
+		b.OnClick(func() {
 			d.toggleBottomPanel(panel)
-		}
+		})
 	}
 
-	dock := ui.Column(c).FillWidth().Radius(0, 0, 14, 14).Clip().Background(barBG)
+	dock := ui.Column().Style(s.Width(s.Fill), s.Overflow(s.Clip), s.Background(barBG), s.Radius(0, 0, 14, 14))
 	if expanded {
+		// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 		dock.Height(d.dockAreaHeight())
 	}
 	dock.Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if expanded {
 			var grip ui.Element
-			handle := ui.Row(c).Height(10).FillWidth().Cursor(ui.CursorResizeNS).Justify(ui.Center).
+			handle := ui.Row().Style(s.Height(10), s.Width(s.Fill), s.Cursor(s.CursorResizeNS), s.Justify(s.Center)).
 				Label(L("调整底栏高度")).Tooltip(L("拖动调整底栏高度")).
 				Children(func() {
-					grip = ui.Row(c).Width(46).Height(3).Radius(2).Background(t.Border)
+					grip = ui.Row().Style(s.Width(46), s.Height(3), s.Radius(2), s.Background(s.Palette.Border))
 				})
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if handle.Hovered() {
-				grip.Background(t.Accent.Alpha(0.55))
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+				grip.Background(s.Palette.Accent.Alpha(0.55))
 			}
+			// TODO(mygo 1.0): Dragged is gone: .OnPointer gets the moves of a press on the element (Kind ui.PointerMove, X and Y in its box) wherever the pointer goes; .Draggable(offset, ui.DraggableOptions{…}) moves it with a *ui.Signal[ui.Point]
 			if _, dy, dragging := handle.Dragged(); dragging {
 				h := d.dockAreaHeight() - dy
 				if h < minDockHeight {
@@ -591,8 +622,8 @@ func (d *desk) commandDock(c *ui.Context, activeID string) {
 				d.dockHeight = h
 			}
 		}
-		ui.Box(c).Height(1).FillWidth().Background(barEdge)
-		ui.Row(c).Height(30).FillWidth().Padding(0, 6).Gap(3).AlignItems(ui.Center).Justify(ui.End).
+		ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(barEdge))
+		ui.Row().Style(s.Height(30), s.Width(s.Fill), s.Padding(0, 6), s.Gap(3), s.Align(s.Center), s.Justify(s.End)).
 			Label(L("终端工具栏")).Children(func() {
 			blockLabel, blockTip := L("展开代码块"), L("展开已保存的代码块列表")
 			if blocksActive {
@@ -606,14 +637,15 @@ func (d *desk) commandDock(c *ui.Context, activeID string) {
 			}
 			dockButton(iconKeyboard, commandsActive, commandLabel, commandTip, bottomPanelCommands)
 		})
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch d.bottomPanel {
 		case bottomPanelCommands:
-			ui.Column(c).Grow(1).FillWidth().Padding(0, 6, 6, 6).Children(func() {
-				d.commandInputPanel(c, activeID)
+			ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Padding(0, 6, 6, 6)).Children(func() {
+				d.commandInputPanel(activeID)
 			})
 		case bottomPanelBlocks:
-			ui.Column(c).Grow(1).FillWidth().Padding(0, 6, 6, 6).Children(func() {
-				d.commandBlocksPanel(c, activeID)
+			ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Padding(0, 6, 6, 6)).Children(func() {
+				d.commandBlocksPanel(activeID)
 			})
 		}
 	})

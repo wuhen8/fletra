@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/theme"
 )
@@ -32,11 +33,11 @@ func TestNormalizeThemeMode(t *testing.T) {
 func TestModernThemeFollowsPinnedMode(t *testing.T) {
 	base := ui.Theme{Dark: false, FontSize: 13}
 	light := modernTheme(base, false)
-	if light.Dark || light.Background != ui.Hex("#F1F2F4") || light.Accent != ui.Hex("#6E5A83") {
+	if light.Dark || light.Background != s.Hex("#F1F2F4") || light.Accent != s.Hex("#6E5A83") {
 		t.Fatalf("light palette = %+v", light)
 	}
 	dark := modernTheme(base, true)
-	if !dark.Dark || dark.Background != ui.Hex("#17161A") || dark.Accent != ui.Hex("#C4A7E7") {
+	if !dark.Dark || dark.Background != s.Hex("#17161A") || dark.Accent != s.Hex("#C4A7E7") {
 		t.Fatalf("dark palette = %+v", dark)
 	}
 }

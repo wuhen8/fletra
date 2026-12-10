@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -298,16 +299,18 @@ func (d *desk) closeTermSearch(ts *termState) {
 	ts.wantFocus = true
 }
 
-func (d *desk) termSearchBar(c *ui.Context, ts *termState) {
+func (d *desk) termSearchBar(ts *termState) {
 	if ts == nil || !ts.search.active {
 		return
 	}
-	t := c.Theme()
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(5, 8).Radius(10).
-		Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Icon(c, iconSearch).Size(14, 14).TextColor(t.TextMuted)
-		input := ui.TextInput(c, &ts.search.query).Height(28).Grow(1).
-			Placeholder(L("在终端中搜索…")).Label(L("终端搜索")).Font("monospace").FontSize(11)
+
+	ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Padding(5, 8), style.Radius(10), style.Background(style.Palette.
+		Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+		Border)).Children(func() {
+		ui.Icon(iconSearch).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ts.search.query in a *ui.Signal and pass it
+		input := ui.TextInput(&ts.search.query).
+			Placeholder(L("在终端中搜索…")).Style(style.Height(28), style.Grow(1), style.Font("monospace"), style.FontSize(11)).Label(L("终端搜索"))
 		input.OnChange(func() {
 			ts.rebuildSearch()
 		})
@@ -329,18 +332,19 @@ func (d *desk) termSearchBar(c *ui.Context, ts *termState) {
 		count := 0
 		selected := 0
 		toggleSearch := func(label, tip string, on *bool) {
-			col := t.TextMuted
-			bg := t.Accent.Alpha(0)
+			col := style.Palette.TextMuted
+			bg := style.Palette.Accent.Alpha(0)
 			if *on {
-				col = t.Accent
-				bg = t.Accent.Alpha(0.12)
+				col = style.Palette.Accent
+				bg = style.Palette.Accent.Alpha(0.12)
 			}
-			if ui.Button(c, label).Tooltip(tip).Font("monospace").FontSize(10).
-				Height(24).Padding(0, 6).Radius(6).Background(bg).
-				Border(1, t.Border).TextColor(col).Clicked() {
+			// TODO(mygo 1.0): this handler changes *on, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			// TODO(mygo 1.0): .Background(bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Button(label).Tooltip(tip).Style(style.Font("monospace"), style.FontSize(10), style.Height(24), style.Padding(0, 6), style.Radius(6), style.Background(bg), style.BorderWidth(1), style.BorderColor(style.Palette.
+				Border), style.TextColor(col)).OnClick(func() {
 				*on = !*on
 				ts.rebuildSearch()
-			}
+			})
 		}
 		toggleSearch(".*", L("正则表达式"), &ts.search.regex)
 		toggleSearch("Aa", L("区分大小写"), &ts.search.caseSensitive)
@@ -350,21 +354,22 @@ func (d *desk) termSearchBar(c *ui.Context, ts *termState) {
 				selected = ts.search.index + 1
 			}
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if ts.search.query != "" {
 			status := fmt.Sprintf("%d / %d", selected, count)
 			if count == 0 {
 				status = L("无匹配")
 			}
-			ui.Text(c, status).FontSize(10).TextColor(t.TextMuted).Width(72)
+			ui.Text(status).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.Width(72))
 		}
-		if ui.Button(c, L("上一个")).Clicked() {
+		ui.Button(L("上一个")).OnClick(func() {
 			ts.searchStep(true)
-		}
-		if ui.Button(c, L("下一个")).Clicked() {
+		})
+		ui.Button(L("下一个")).OnClick(func() {
 			ts.searchStep(false)
-		}
-		if iconButton(c, iconX, L("关闭搜索")).Clicked() {
+		})
+		iconButton(iconX, L("关闭搜索")).OnClick(func() {
 			d.closeTermSearch(ts)
-		}
+		})
 	})
 }

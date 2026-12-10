@@ -18,7 +18,9 @@ func newScrollTestTerm(t *testing.T) (*termState, *captureTermWriter) {
 }
 
 func wheelUp(d *desk, ts *termState) {
-	d.terminalInput(nil, ts, ui.InputEvent{Kind: ui.InputScroll, X: 20, Y: 50, DY: -60})
+	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
+	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputScroll, X: 20, Y: 50, DY: -60})
 }
 
 func TestTerminalWheelScrollsMainScrollback(t *testing.T) {
@@ -108,7 +110,8 @@ func TestTypingWhileScrolledReturnsToLiveView(t *testing.T) {
 	defer d.app.Close()
 	ts, w := newScrollTestTerm(t)
 	ts.scroll = 5
-	d.terminalInput(nil, ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyEnter})
+	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyEnter})
 	if ts.scroll != 0 {
 		t.Fatalf("typing kept the scroll offset %d", ts.scroll)
 	}
@@ -148,7 +151,8 @@ func TestModifierKeyKeepsScrollback(t *testing.T) {
 	defer d.app.Close()
 	ts, w := newScrollTestTerm(t)
 	ts.scroll = 5
-	d.terminalInput(nil, ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyUnknown, Code: ui.CodeSuperLeft, Mods: ui.Super})
+	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyUnknown, Code: ui.CodeSuperLeft, Mods: ui.Super})
 	if ts.scroll != 5 {
 		t.Fatalf("a lone Command key moved the viewport to %d", ts.scroll)
 	}
@@ -171,7 +175,8 @@ func TestCopyShortcutKeepsScrollback(t *testing.T) {
 	ts.syncScrollback()
 	ts.scroll = 5
 	ts.sel = termSelection{active: true, anchor: termPos{line: 0, x: 0}, focus: termPos{line: 0, x: 3}}
-	d.terminalInput(nil, ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyC, Code: ui.CodeKeyC, Mods: ui.Super})
+	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyC, Code: ui.CodeKeyC, Mods: ui.Super})
 	if ts.scroll != 5 {
 		t.Fatalf("Cmd+C moved the viewport to %d", ts.scroll)
 	}
@@ -191,7 +196,8 @@ func TestCtrlCWithSelectionKeepsScrollback(t *testing.T) {
 	ts.syncScrollback()
 	ts.scroll = 5
 	ts.sel = termSelection{active: true, anchor: termPos{line: 0, x: 0}, focus: termPos{line: 0, x: 3}}
-	d.terminalInput(nil, ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyC, Code: ui.CodeKeyC, Mods: ui.Ctrl})
+	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyC, Code: ui.CodeKeyC, Mods: ui.Ctrl})
 	if ts.scroll != 5 {
 		t.Fatalf("Ctrl+C copy moved the viewport to %d", ts.scroll)
 	}

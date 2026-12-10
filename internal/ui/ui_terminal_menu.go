@@ -24,14 +24,14 @@ func (d *desk) terminalOptionsMenuFor(m *ui.Menu, hostID, session string) {
 	connected := ts.shellWriter() != nil
 	action := false
 	if connected {
-		if m.Item(L("粘贴")).Chosen() {
+		m.Item(L("粘贴")).OnClick(func() {
 			d.pasteTerminal(ts)
-		}
+		})
 		action = true
 	} else {
-		if m.Item(L("连接终端")).Chosen() {
+		m.Item(L("连接终端")).OnClick(func() {
 			d.openTerminalInSession(hostID, session)
-		}
+		})
 		action = true
 	}
 	if hasText || ts.sel.active {
@@ -39,15 +39,15 @@ func (d *desk) terminalOptionsMenuFor(m *ui.Menu, hostID, session string) {
 		if ts.sel.active {
 			label = L("复制")
 		}
-		if m.Item(label).Chosen() {
+		m.Item(label).OnClick(func() {
 			d.copyTerminal(ts)
-		}
+		})
 		action = true
 	}
 	if hasText {
-		if m.Item(L("清屏")).Chosen() {
+		m.Item(L("清屏")).OnClick(func() {
 			d.clearTerminal(ts)
-		}
+		})
 		action = true
 	}
 	if action {
@@ -61,17 +61,17 @@ func (d *desk) terminalOptionsMenuFor(m *ui.Menu, hostID, session string) {
 		}
 	}
 	view := d.currentTerminalView()
-	if m.Item(L("标签视图")).Checked(view == "tabs").Chosen() {
+	m.Item(L("标签视图")).Checked(view == "tabs").OnClick(func() {
 		d.setTerminalViewMode("tabs")
-	}
-	if m.Item(L("平铺视图")).Checked(view == "tiles").Chosen() {
+	})
+	m.Item(L("平铺视图")).Checked(view == "tiles").OnClick(func() {
 		d.setTerminalViewMode("tiles")
-	}
+	})
 	if d.terminalTilesActive() {
 		m.Separator()
-		if m.Item(L("同步输入")).Checked(d.settings.SyncTerminalInput).Chosen() {
+		m.Item(L("同步输入")).Checked(d.settings.SyncTerminalInput).OnClick(func() {
 			d.toggleSyncTerminalInput()
-		}
+		})
 	}
 }
 
@@ -82,27 +82,27 @@ func (d *desk) serialControlMenu(m *ui.Menu, sh *SerialShell) {
 	dtr, rts := sh.ControlState()
 	label := fmt.Sprintf(L("串口控制线（DTR %s / RTS %s）"), serialLineLevel(dtr), serialLineLevel(rts))
 	m.Submenu(label, func(sm *ui.Menu) {
-		if sm.Item(L("DTR 置高")).Chosen() {
+		sm.Item(L("DTR 置高")).OnClick(func() {
 			d.setSerialControlLine(sh, serialport.LineDTR, true)
-		}
-		if sm.Item(L("DTR 置低")).Chosen() {
+		})
+		sm.Item(L("DTR 置低")).OnClick(func() {
 			d.setSerialControlLine(sh, serialport.LineDTR, false)
-		}
+		})
 		sm.Separator()
-		if sm.Item(L("RTS 置高")).Chosen() {
+		sm.Item(L("RTS 置高")).OnClick(func() {
 			d.setSerialControlLine(sh, serialport.LineRTS, true)
-		}
-		if sm.Item(L("RTS 置低")).Chosen() {
+		})
+		sm.Item(L("RTS 置低")).OnClick(func() {
 			d.setSerialControlLine(sh, serialport.LineRTS, false)
-		}
+		})
 	})
-	if m.Item(L("发送 Break（250 ms）")).Chosen() {
+	m.Item(L("发送 Break（250 ms）")).OnClick(func() {
 		if err := sh.SendBreak(defaultSerialBreak); err != nil {
 			d.toastErr(fmt.Sprintf(L("发送 Break 失败：%v"), err))
 		} else {
 			d.toast(L("已发送 Break"))
 		}
-	}
+	})
 }
 
 func serialLineLevel(high bool) string {
@@ -143,16 +143,16 @@ func (d *desk) setSerialControlLine(sh *SerialShell, line serialport.ControlLine
 func (d *desk) commandBarMenu(m *ui.Menu) {
 	m.EditItems()
 	m.Separator()
-	if m.Item(L("命令发送到激活窗口")).Checked(d.commandTarget != "all").Chosen() {
+	m.Item(L("命令发送到激活窗口")).Checked(d.commandTarget != "all").OnClick(func() {
 		d.setCommandTarget("active")
-	}
-	if m.Item(L("命令发送到所有打开终端")).Checked(d.commandTarget == "all").Chosen() {
+	})
+	m.Item(L("命令发送到所有打开终端")).Checked(d.commandTarget == "all").OnClick(func() {
 		d.setCommandTarget("all")
-	}
+	})
 	m.Separator()
-	if m.Item(L("新建代码块…")).Chosen() {
+	m.Item(L("新建代码块…")).OnClick(func() {
 		d.openCommands()
-	}
+	})
 }
 
 // localTerminalMenuFor is the local terminal's context menu: clipboard and
@@ -166,9 +166,9 @@ func (d *desk) localTerminalMenuFor(m *ui.Menu, ls *localSession) {
 	hasText := ts.hasText()
 	action := false
 	if running {
-		if m.Item(L("粘贴")).Chosen() {
+		m.Item(L("粘贴")).OnClick(func() {
 			d.pasteTerminal(ts)
-		}
+		})
 		action = true
 	}
 	if hasText || ts.sel.active {
@@ -176,41 +176,42 @@ func (d *desk) localTerminalMenuFor(m *ui.Menu, ls *localSession) {
 		if ts.sel.active {
 			label = L("复制")
 		}
-		if m.Item(label).Chosen() {
+		m.Item(label).OnClick(func() {
 			d.copyTerminal(ts)
-		}
+		})
 		action = true
 	}
 	if hasText {
-		if m.Item(L("清屏")).Chosen() {
+		m.Item(L("清屏")).OnClick(func() {
 			d.clearTerminal(ts)
-		}
+		})
 		action = true
 	}
 	if action {
 		m.Separator()
 	}
 	if running {
-		if m.Item(L("重启")).Chosen() {
+		m.Item(L("重启")).OnClick(func() {
 			d.restartLocalSession(ls.ID)
-		}
+		})
 	}
 	m.Separator()
 	if h, ok := d.localBoundHost(ls); ok {
-		if m.Item(L("SFTP 文件")).Chosen() {
+		// TODO(mygo 1.0): this handler changes d.sidePanel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		m.Item(L("SFTP 文件")).OnClick(func() {
 			d.sidePanel = sidePanelFiles
 			d.resetFilePanelForHost(h.ID)
 			if !d.tempTargetWaiting(h) && !d.filesLoaded {
 				d.loadFiles(h.ID, d.filesDir)
 			}
-		}
-		if m.Item(L("主机概况")).Chosen() {
+		})
+		m.Item(L("主机概况")).OnClick(func() {
 			d.sidePanel = sidePanelStats
 			d.loadHostStats(h, true)
-		}
-		if m.Item(L("关闭临时连接")).Chosen() {
+		})
+		m.Item(L("关闭临时连接")).OnClick(func() {
 			d.clearLocalTarget(ls)
-		}
+		})
 	}
 }
 

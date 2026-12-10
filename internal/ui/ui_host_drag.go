@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -69,22 +70,24 @@ func (d *desk) moveHostsToGroup(ids []string, group string) {
 
 // hostDragGhost is deliberately quiet: one compact pill that tells how many
 // hosts are moving and, once over a group, where they will land.
-func (d *desk) hostDragGhost(c *ui.Context) {
+func (d *desk) hostDragGhost() {
 	if !d.hostDrag.active || len(d.hostDrag.ids) == 0 {
 		return
 	}
-	t := c.Theme()
+
 	label := fmt.Sprintf(L("移动 %d 台主机"), len(d.hostDrag.ids))
 	if d.hostDrag.hasTarget {
 		label = fmt.Sprintf(L("移到「%s」"), groupDisplayName(d.hostDrag.target))
 	}
-	ui.Overlay(c, func() {
-		ui.Row(c).Absolute().Left(d.hostDrag.pointerX+13).Top(d.hostDrag.pointerY+10).
-			Padding(4, 9).Gap(5).Radius(8).Background(t.Surface).
-			Border(1, t.Accent.Alpha(0.40)).Shadow(0, 7, 20, 0, ui.RGBA(20, 17, 26, 0.16)).
-			IgnoreInput(true).MaxWidth(250).Children(func() {
-			ui.Icon(c, iconServer).Size(12, 12).TextColor(t.Accent)
-			ui.Text(c, label).FontSize(10).TextColor(t.Text).SingleLine()
+	ui.Overlay(func() {
+		// TODO(mygo 1.0): .Left(d.hostDrag.pointerX + 13) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Top(d.hostDrag.pointerY + 10) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Border(s.Palette.Accent.Alpha(0.40)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(s.Position(s.Absolute), s.Left(d.hostDrag.pointerX+13), s.Top(d.hostDrag.pointerY+10), s.Padding(4, 9), s.Gap(5), s.Radius(8), s.Background(s.Palette.
+			Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
+			Accent.Alpha(0.40)), s.Shadow(s.BoxShadow{X: 0, Y: 7, Blur: 20, Spread: 0, Color: s.RGBA(20, 17, 26, 0.16)}), s.MaxWidth(250)).IgnoreInput(true).Children(func() {
+			ui.Icon(iconServer).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.Accent))
+			ui.Text(label).Style(s.FontSize(10), s.TextColor(s.Palette.Text), s.SingleLine(true))
 		})
 	})
 }

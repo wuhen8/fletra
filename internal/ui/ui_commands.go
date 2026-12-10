@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -43,12 +44,14 @@ func (d *desk) openCommandForm(form commandForm) {
 	}
 }
 
-func (d *desk) commandsModalView(c *ui.Context) {
+func (d *desk) commandsModalView() {
+	c := ui.Current()
 	if !d.commandsModal {
 		return
 	}
 	t := c.Theme()
-	if editor := c.Resolve(d.commandEditor); editor.Valid() && d.commandEditor.Focused(c) {
+	// TODO(mygo 1.0): c.Resolve(h) is gone: keep the ui.Element itself (.Ref(&el))
+	if editor := c.Resolve(d.commandEditor); editor.Valid() && d.commandEditor.Focused() {
 		start, end := editor.TextSelection()
 		if start >= 0 && end >= start {
 			d.commandSelStart, d.commandSelEnd = start, end
@@ -58,61 +61,67 @@ func (d *desk) commandsModalView(c *ui.Context) {
 	formatErr := blockFormatError(d.commandForm.Command)
 	tokenRanges, tokenInvalid := blockTokenRanges(d.commandForm.Command, t)
 	status := L("格式正常")
-	statusColor := t.TextMuted
+	statusColor := s.Palette.TextMuted
 	switch {
 	case d.commandsErr != "":
 		status = d.commandsErr
-		statusColor = t.Danger
+		statusColor = s.Palette.Danger
 	case formatErr != nil:
 		status = formatErr.Error()
-		statusColor = t.Danger
+		statusColor = s.Palette.Danger
 	case tokenInvalid:
 		status = L("格式错误：请检查标红的占位符")
-		statusColor = t.Danger
+		statusColor = s.Palette.Danger
 	case strings.TrimSpace(d.commandForm.Command) == "":
 		status = L("尚未输入命令")
 	}
-	modalCard(c, modalOptions{
+	modalCard(modalOptions{
 		Open:     &d.commandsModal,
 		Width:    720,
 		Title:    ternary(editing, L("编辑代码块"), L("添加代码块")),
 		Subtitle: L("保存一条代码块；可用动作占位符描述回车、等待提示和加密内容"),
 		OnClose:  func() { d.blockSecretPicker = false },
 	}, func() {
-		ui.Field(c, L("名称"), func() {
-			ui.TextInput(c, &d.commandForm.Name).Height(34).Placeholder(L("例如：登录跳板机")).Label(L("代码块名称"))
+		ui.Field(L("名称"), func() {
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.commandForm.Name in a *ui.Signal and pass it
+			ui.TextInput(&d.commandForm.Name).Placeholder(L("例如：登录跳板机")).Style(s.Height(34)).Label(L("代码块名称"))
 		})
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, L("命令与动作")).FontSize(11).Bold().TextColor(t.TextMuted).Grow(1)
-			ui.PopoverMenuButton(c, L("插入操作"), func(m *ui.Menu) {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Text(L("命令与动作")).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+			ui.PopoverMenuButton(L("插入操作"), func(m *ui.Menu) {
 				d.blockInsertMenu(m)
 			}, ui.PopoverMenuButtonOptions{Open: &d.blockInsertOpen}).Tooltip(L("插入动作、按键、转义字面量或加密变量"))
 		})
-		area := ui.TextArea(c, &d.commandForm.Command).Bind(&d.commandEditor).
-			Height(186).Placeholder(L("例如：ssh root@10.0.0.1")).Label(L("命令内容")).
-			Font("monospace").TextRanges(tokenRanges...)
+		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.commandForm.Command in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+		area := ui.TextArea(&d.commandForm.Command).
+			Placeholder(L("例如：ssh root@10.0.0.1")).
+			TextRanges(tokenRanges...).Bind(&d.commandEditor).
+			Style(s.Height(186), s.Font("monospace")).Label(L("命令内容"))
+
 		if formatErr != nil || tokenInvalid {
-			area.BorderColor(t.Danger)
+			// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
+			area.BorderColor(s.Palette.Danger)
 		}
 		if d.commandResetCaret {
 			area.SetTextSelection(d.commandSelStart, d.commandSelEnd)
 			d.commandResetCaret = false
 		}
-		ui.Text(c, L("动作占位符单独成行；换行只排版，不发送回车。加密变量单独一行时作为输入发送，写在命令行内时作为参数替换。")).FontSize(10).TextColor(t.TextMuted)
-		ui.Text(c, status).FontSize(10).TextColor(statusColor).SingleLine().Tooltip(status).Height(18)
+		ui.Text(L("动作占位符单独成行；换行只排版，不发送回车。加密变量单独一行时作为输入发送，写在命令行内时作为参数替换。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+		ui.Text(status).Style(s.FontSize(10), s.TextColor(statusColor), s.SingleLine(true), s.Height(18)).Tooltip(status)
 	}, func() {
-		modalSpacer(c)
-		modalCancelButton(c, func() { d.commandsModal = false })
-		if ui.PrimaryButton(c, ternary(editing, L("保存修改"), L("添加"))).Clicked() {
+		modalSpacer()
+		modalCancelButton(func() { d.commandsModal = false })
+		ui.PrimaryButton(ternary(editing, L("保存修改"), L("添加"))).OnClick(func() {
 			d.saveCommandBlock()
-		}
+		})
 	})
 }
 
 // blockSecretPickerView is a compact, searchable list for encrypted
 // variables. It replaces the old fixed list in the editor and the menu, so
 // any number of variables stays inside a scrolling panel.
-func (d *desk) blockSecretPickerView(c *ui.Context) {
+func (d *desk) blockSecretPickerView() {
 	if !d.blockSecretPicker {
 		return
 	}
@@ -120,7 +129,7 @@ func (d *desk) blockSecretPickerView(c *ui.Context) {
 		d.blockSecretPicker = false
 		return
 	}
-	t := c.Theme()
+
 	names := d.app.SecretVariableNames()
 	query := strings.ToLower(strings.TrimSpace(d.blockSecretQuery))
 	filtered := make([]string, 0, len(names))
@@ -129,45 +138,51 @@ func (d *desk) blockSecretPickerView(c *ui.Context) {
 			filtered = append(filtered, name)
 		}
 	}
-	modalCard(c, modalOptions{
+	modalCard(modalOptions{
 		Open:     &d.blockSecretPicker,
 		Width:    440,
 		Title:    L("插入加密变量"),
 		Subtitle: L("单独一行作为输入发送；写在命令行内作为参数替换"),
 	}, func() {
-		ui.TextInput(c, &d.blockSecretQuery).Height(32).Placeholder(L("搜索加密变量")).Label(L("搜索加密变量"))
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.blockSecretQuery in a *ui.Signal and pass it
+		ui.TextInput(&d.blockSecretQuery).Placeholder(L("搜索加密变量")).Style(s.Height(32)).Label(L("搜索加密变量"))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(filtered) == 0 {
-			ui.Text(c, ternary(len(names) == 0, L("还没有加密变量"), L("没有匹配的加密变量"))).FontSize(11).TextColor(t.TextMuted)
+			ui.Text(ternary(len(names) == 0, L("还没有加密变量"), L("没有匹配的加密变量"))).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		} else {
-			ui.Scroll(c).Height(260).Children(func() {
-				ui.Column(c).Gap(4).Children(func() {
+			ui.ScrollView().Style(s.Height(260)).Children(func() {
+				ui.Column().Style(s.Gap(4)).Children(func() {
 					for _, name := range filtered {
-						row := ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Padding(7, 9, 7, 9).
-							Background(t.SurfaceHover).Radius(8).Children(func() {
-							ui.Icon(c, iconLock).Size(13, 13).TextColor(t.Success)
-							ui.Text(c, name).Font("monospace").FontSize(11).Bold().Grow(1).SingleLine()
-							ui.Text(c, L("插入")).FontSize(9).TextColor(t.TextMuted)
+						row := ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Padding(7, 9, 7, 9), s.Background(s.Palette.
+							SurfaceHover), s.Radius(8)).Children(func() {
+							ui.Icon(iconLock).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Success))
+							ui.Text(name).Style(s.Font("monospace"), s.FontSize(11), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true))
+							ui.Text(L("插入")).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted))
 						})
+						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 						if row.Hovered() {
-							row.Background(t.Accent.Alpha(0.08))
+							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+							row.Background(s.Palette.Accent.Alpha(0.08))
 						}
-						if row.Clicked() {
+						// TODO(mygo 1.0): this handler changes d.blockSecretPicker, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+						row.OnClick(func() {
 							d.insertBlockToken("{{secret."+name+"}}", false, true)
 							d.blockSecretPicker = false
-						}
+						})
 					}
 				})
 			})
 		}
 	}, func() {
-		ui.Text(c, fmt.Sprintf(L("已配置 %d 个加密变量"), len(names))).FontSize(10).TextColor(t.TextMuted).Grow(1)
-		if ui.Button(c, L("管理加密变量")).Clicked() {
+		ui.Textf(L("已配置 %d 个加密变量"), len(names)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+		// TODO(mygo 1.0): this handler changes d.commandsModal, d.settingsTab, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		ui.Button(L("管理加密变量")).OnClick(func() {
 			d.blockSecretPicker = false
 			d.commandsModal = false
 			d.openSettings()
 			d.settingsTab = "secrets"
-		}
-		modalCancelButton(c, func() { d.blockSecretPicker = false })
+		})
+		modalCancelButton(func() { d.blockSecretPicker = false })
 	})
 }
 
@@ -175,30 +190,31 @@ func (d *desk) blockSecretPickerView(c *ui.Context) {
 // length follows the number of configured actions and variables without
 // widening the editor panel; long menus scroll in the popover.
 func (d *desk) blockInsertMenu(m *ui.Menu) {
-	if m.Item(L("回车")).Chosen() {
+	m.Item(L("回车")).OnClick(func() {
 		d.insertBlockToken("{{@enter}}", true, false)
-	}
-	if m.Item(L("等待 2s")).Chosen() {
+	})
+	m.Item(L("等待 2s")).OnClick(func() {
 		d.insertBlockToken("{{@wait 2s}}", true, false)
-	}
-	if m.Item(L("等待提示（Password）")).Chosen() {
+	})
+	m.Item(L("等待提示（Password）")).OnClick(func() {
 		d.insertBlockToken(`{{@expect "Password:" 10s}}`, true, false)
-	}
-	if m.Item(L("可选等待提示")).Chosen() {
+	})
+	m.Item(L("可选等待提示")).OnClick(func() {
 		d.insertBlockToken(`{{@expect? "Password:" 5s}}`, true, false)
-	}
+	})
 	m.Separator()
-	if m.Item("Tab").Chosen() {
+	m.Item("Tab").OnClick(func() {
 		d.insertBlockToken("{{@key tab}}", true, false)
-	}
-	if m.Item("Esc").Chosen() {
+	})
+	m.Item("Esc").OnClick(func() {
 		d.insertBlockToken("{{@key esc}}", true, false)
-	}
-	if m.Item("Ctrl+C").Chosen() {
+	})
+	m.Item("Ctrl+C").OnClick(func() {
 		d.insertBlockToken("{{@key ctrl-c}}", true, false)
-	}
+	})
 	m.Separator()
 	names := d.app.SecretVariableNames()
+	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if len(names) == 0 {
 		m.Item(L("还没有加密变量")).Disabled(true).Subtitle(L("先在设置中配置"))
 	} else if m.Item(L("加密变量…")).Subtitle(L("搜索并选择")).Chosen() {
@@ -207,12 +223,12 @@ func (d *desk) blockInsertMenu(m *ui.Menu) {
 		d.blockInsertOpen = false
 	}
 	m.Separator()
-	if m.Item(L("插入字面量 {{")).Chosen() {
+	m.Item(L("插入字面量 {{")).OnClick(func() {
 		d.insertBlockToken(`\{{`, false, false)
-	}
-	if m.Item(L("插入字面量 }}")).Chosen() {
+	})
+	m.Item(L("插入字面量 }}")).OnClick(func() {
 		d.insertBlockToken(`\}}`, false, false)
-	}
+	})
 }
 
 // insertBlockToken inserts a token at the editor selection. Action tokens

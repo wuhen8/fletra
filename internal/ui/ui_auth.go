@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/auth"
 )
@@ -34,45 +35,49 @@ func (d *desk) openAuthPrompt(hostID, reason string) {
 	d.authModal = true
 }
 
-func (d *desk) authModalView(c *ui.Context) {
+func (d *desk) authModalView() {
 	if !d.authModal {
 		return
 	}
-	t := c.Theme()
+
 	name := d.authHostID
 	if h, ok := d.host(d.authHostID); ok {
 		name = h.Name
 	}
-	modalCard(c, modalOptions{
+	modalCard(modalOptions{
 		Open:     &d.authModal,
 		Width:    460,
 		Title:    L("SSH 密码"),
 		Subtitle: fmt.Sprintf(L("为 %s 输入密码。密码只用于本次登录，可选择保存到这台主机。"), name),
 	}, func() {
-		ui.Field(c, L("密码"), func() {
-			ui.Row(c).Gap(8).Children(func() {
-				pw := ui.TextInput(c, &d.authPassword).Height(34).AutoFocus().Placeholder(L("输入 SSH 密码")).Label(L("密码")).Grow(1)
+		ui.Field(L("密码"), func() {
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.authPassword in a *ui.Signal and pass it
+				pw := ui.TextInput(&d.authPassword).Placeholder(L("输入 SSH 密码")).Style(s.Height(34), s.Grow(1)).AutoFocus().Label(L("密码"))
 				if !d.authShow {
 					pw.Password()
 				}
-				ui.Checkbox(c, &d.authShow, L("显示"))
+				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.authShow in a *ui.Signal and pass it
+				ui.Checkbox(&d.authShow, L("显示"))
 			})
 		})
-		ui.Checkbox(c, &d.authRemember, L("保存到这台主机（AES-GCM 加密）"))
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.authRemember in a *ui.Signal and pass it
+		ui.Checkbox(&d.authRemember, L("保存到这台主机（AES-GCM 加密）"))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.authErr != "" {
-			ui.Text(c, d.authErr).FontSize(10).TextColor(t.Danger).Selectable()
+			ui.Text(d.authErr).Style(s.FontSize(10), s.TextColor(s.Palette.Danger)).Selectable()
 		}
 	}, func() {
-		modalSpacer(c)
-		modalCancelButton(c, func() {
+		modalSpacer()
+		modalCancelButton(func() {
 			d.authBusy = false
 			d.authModal = false
 		})
-		btn := ui.PrimaryButton(c, ternary(d.authBusy, L("连接中…"), L("连接")))
+		btn := ui.PrimaryButton(ternary(d.authBusy, L("连接中…"), L("连接")))
 		btn.Disabled(d.authBusy || d.authPassword == "")
-		if btn.Clicked() {
+		btn.OnClick(func() {
 			d.submitAuthPassword()
-		}
+		})
 	})
 }
 

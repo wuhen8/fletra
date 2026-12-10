@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -156,18 +157,18 @@ func (d *desk) promptQuitFor(work activeWork, then func()) bool {
 // quitModalView asks before the window or the app closes while work is active.
 // It is part of the same modal family as the other dialogs, so quitting does
 // not fall back to a native message box.
-func (d *desk) quitModalView(c *ui.Context) {
+func (d *desk) quitModalView() {
 	st := &d.quitModal
 	if !st.Open {
 		return
 	}
-	t := c.Theme()
-	confirmed := alertCard(c, alertOptions{
+
+	confirmed := alertCard(alertOptions{
 		Open:         &st.Open,
 		Width:        480,
 		Title:        st.Title,
 		Message:      st.Message,
-		BadgeColor:   t.Danger,
+		BadgeColor:   s.Palette.Danger,
 		Danger:       true,
 		CancelLabel:  L("取消"),
 		ConfirmLabel: L("退出"),
@@ -180,19 +181,20 @@ func (d *desk) quitModalView(c *ui.Context) {
 					last = i
 				}
 			}
-			ui.Column(c).FillWidth().Padding(2, 10, 2, 10).Gap(8).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(2, 10, 2, 10), s.Gap(8)).Children(func() {
 				for i, line := range lines {
 					line = strings.TrimSpace(line)
 					if line == "" {
 						continue
 					}
-					color := t.TextMuted
+					color := s.Palette.TextMuted
 					if i == last {
-						color = t.Danger
+						color = s.Palette.Danger
 					}
-					ui.Row(c).FillWidth().Gap(9).AlignItems(ui.Center).Children(func() {
-						ui.Box(c).Size(5, 5).Radius(3).Background(color.Alpha(0.85))
-						ui.Text(c, line).FontSize(12).TextColor(color).Grow(1)
+					ui.Row().Style(s.Width(s.Fill), s.Gap(9), s.Align(s.Center)).Children(func() {
+						// TODO(mygo 1.0): .Background(color.Alpha(0.85)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Box().Style(s.Width(5), s.Height(5), s.Radius(3), s.Background(color.Alpha(0.85)))
+						ui.Text(line).Style(s.FontSize(12), s.TextColor(color), s.Grow(1))
 					})
 				}
 			})

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/theme"
 )
@@ -56,14 +57,13 @@ func (d *desk) chooseThemeMode(mode string) {
 	d.toast(d.settingsMsg)
 }
 
-func shortcutRow(c *ui.Context, label, keys, note string) {
-	t := c.Theme()
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(t.Text).Width(128)
-		ui.Row(c).Padding(2, 7).Radius(5).Background(t.Background).Border(1, t.Border).Children(func() {
-			ui.Text(c, keys).Font("monospace").FontSize(10).TextColor(t.TextMuted).SingleLine()
+func shortcutRow(label, keys, note string) {
+	ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+		ui.Text(label).Style(s.FontSize(11), s.TextColor(s.Palette.Text), s.Width(128))
+		ui.Row().Style(s.Padding(2, 7), s.Radius(5), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+			ui.Text(keys).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
-		ui.Text(c, note).FontSize(10).TextColor(t.TextMuted).SingleLine().Grow(1)
+		ui.Text(note).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.Grow(1))
 	})
 }
 

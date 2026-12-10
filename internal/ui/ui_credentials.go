@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -127,86 +128,101 @@ func (d *desk) askDeleteCredential(cv CredentialView) {
 	}
 }
 
-func (d *desk) credentialModalView(c *ui.Context) {
+func (d *desk) credentialModalView() {
+	c := ui.Current()
 	if !d.credModal {
 		return
 	}
-	t := c.Theme()
+
 	f := &d.credForm
-	modalCard(c, modalOptions{
+	modalCard(modalOptions{
 		Open:     &d.credModal,
 		Width:    560,
 		Title:    ternary(f.ID == "", L("添加凭据"), L("编辑凭据")),
 		Subtitle: L("一个凭据可以被多台主机复用；只需填写用户名，再加上密码或私钥（证书可选）。"),
 	}, func() {
+		// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
 		c.OnWindowShortcut(ui.Cmd, ui.KeyS, func() { d.saveCredential() })
-		ui.Row(c).Gap(10).Children(func() {
-			ui.Field(c, L("名称"), func() {
-				ui.TextInput(c, &f.Name).Height(34).Placeholder(L("生产服务器 / 运维账号")).Label(L("名称"))
-			}).Grow(1)
-			ui.Field(c, L("用户名"), func() {
-				ui.TextInput(c, &f.Username).Height(34).Placeholder("deploy").Label(L("用户名"))
-			}).Grow(1)
+		ui.Row().Style(s.Gap(10)).Children(func() {
+			ui.Field(L("名称"), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Name in a *ui.Signal and pass it
+				ui.TextInput(&f.Name).Placeholder(L("生产服务器 / 运维账号")).Style(s.Height(34)).Label(L("名称"))
+			}).Style(s.Grow(1))
+			ui.Field(L("用户名"), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Username in a *ui.Signal and pass it
+				ui.TextInput(&f.Username).Placeholder("deploy").Style(s.Height(34)).Label(L("用户名"))
+			}).Style(s.Grow(1))
 		})
 
 		authOpt := authModeLabel(f.AuthMode)
-		ui.Field(c, L("认证方式"), func() {
-			if ui.Select(c, &authOpt, []string{L("仅密码"), L("仅密钥")}).Label(L("认证方式")).Changed() {
+		ui.Field(L("认证方式"), func() {
+			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep authOpt in a *ui.Signal and pass it
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if ui.Select(&authOpt, []string{L("仅密码"), L("仅密钥")}).Label(L("认证方式")).Changed() {
 				f.AuthMode = authModeFromLabel(authOpt)
 			}
 		}).Description(L("凭据只保存一种认证方式；密钥登录可再填可选密钥口令。"))
 
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.AuthMode == AuthKey {
-			ui.Field(c, L("私钥文件"), func() {
-				ui.Row(c).Gap(8).Children(func() {
-					ui.TextInput(c, &f.KeyPath).Height(34).Placeholder(L("例如 ~/.ssh/id_ed25519")).Label(L("私钥文件")).Grow(1)
-					if ui.Button(c, L("浏览…")).Clicked() {
+			ui.Field(L("私钥文件"), func() {
+				ui.Row().Style(s.Gap(8)).Children(func() {
+					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.KeyPath in a *ui.Signal and pass it
+					ui.TextInput(&f.KeyPath).Placeholder(L("例如 ~/.ssh/id_ed25519")).Style(s.Height(34), s.Grow(1)).Label(L("私钥文件"))
+					ui.Button(L("浏览…")).OnClick(func() {
 						d.pickKey(&f.KeyPath)
-					}
+					})
 				})
 			})
-			ui.Field(c, L("SSH 证书（可选）"), func() {
-				ui.Row(c).Gap(8).Children(func() {
-					ui.TextInput(c, &f.CertificatePath).Height(34).Placeholder(L("CA 签发的 OpenSSH 证书")).Label(L("SSH 证书")).Grow(1)
-					if ui.Button(c, L("浏览…")).Clicked() {
+			ui.Field(L("SSH 证书（可选）"), func() {
+				ui.Row().Style(s.Gap(8)).Children(func() {
+					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.CertificatePath in a *ui.Signal and pass it
+					ui.TextInput(&f.CertificatePath).Placeholder(L("CA 签发的 OpenSSH 证书")).Style(s.Height(34), s.Grow(1)).Label(L("SSH 证书"))
+					ui.Button(L("浏览…")).OnClick(func() {
 						d.pickCertificate(&f.CertificatePath)
-					}
+					})
 				})
 			}).Description(L("证书与私钥配套；留空时自动读取私钥同目录的 -cert.pub。"))
-			ui.Field(c, L("密钥口令（可选）"), func() {
-				ui.TextInput(c, &f.Passphrase).Height(34).Password().
-					Placeholder(ternary(f.HasPassphrase, L("已保存的口令不会显示；留空表示不修改"), L("私钥没有口令可留空"))).
+			ui.Field(L("密钥口令（可选）"), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Passphrase in a *ui.Signal and pass it
+				ui.TextInput(&f.Passphrase).Password(true).
+					Placeholder(ternary(f.HasPassphrase, L("已保存的口令不会显示；留空表示不修改"), L("私钥没有口令可留空"))).Style(s.Height(34)).
 					Label(L("密钥口令"))
 			})
 			if f.HasPassphrase {
-				ui.Checkbox(c, &f.ClearPassphrase, L("清除已保存的密钥口令"))
+				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep f.ClearPassphrase in a *ui.Signal and pass it
+				ui.Checkbox(&f.ClearPassphrase, L("清除已保存的密钥口令"))
 			}
 		} else {
-			ui.Field(c, L("密码"), func() {
-				ui.Row(c).FillWidth().Gap(8).Children(func() {
-					pw := ui.TextInput(c, &f.Password).Height(34).
-						Placeholder(ternary(f.HasPassword, L("已保存的密码不会显示；留空表示不修改"), L("输入登录密码"))).
-						Label(L("密码")).Grow(1)
+			ui.Field(L("密码"), func() {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Password in a *ui.Signal and pass it
+					pw := ui.TextInput(&f.Password).
+						Placeholder(ternary(f.HasPassword, L("已保存的密码不会显示；留空表示不修改"), L("输入登录密码"))).Style(s.Height(34), s.Grow(1)).Label(L("密码"))
 					if !f.ShowPassword {
 						pw.Password()
 					}
-					ui.Checkbox(c, &f.ShowPassword, L("显示"))
+					// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep f.ShowPassword in a *ui.Signal and pass it
+					ui.Checkbox(&f.ShowPassword, L("显示"))
 				})
 			})
 			if f.HasPassword {
-				ui.Checkbox(c, &f.ClearPassword, L("清除已保存的密码"))
+				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep f.ClearPassword in a *ui.Signal and pass it
+				ui.Checkbox(&f.ClearPassword, L("清除已保存的密码"))
 			}
 		}
 
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.Err != "" {
-			ui.Text(c, f.Err).FontSize(11).TextColor(t.Danger)
+			ui.Text(f.Err).Style(s.FontSize(11), s.TextColor(s.Palette.Danger))
 		}
 	}, func() {
-		modalSpacer(c)
-		modalCancelButton(c, func() { d.credModal = false })
-		if ui.PrimaryButton(c, ternary(f.ID == "", L("添加凭据"), L("保存修改"))).Clicked() {
+		modalSpacer()
+		modalCancelButton(func() { d.credModal = false })
+		ui.PrimaryButton(ternary(f.ID == "", L("添加凭据"), L("保存修改"))).OnClick(func() {
 			d.saveCredential()
-		}
+		})
 	})
 }
 

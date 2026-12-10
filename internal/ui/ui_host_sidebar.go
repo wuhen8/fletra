@@ -1,6 +1,7 @@
 package ui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
@@ -52,44 +53,52 @@ func (d *desk) closeSidePanel() {
 }
 
 // hostRail is the narrow icon rail on the right of the host workspace.
-func (d *desk) hostRail(c *ui.Context, h HostSummary) ui.Element {
+func (d *desk) hostRail(h HostSummary) ui.Element {
 	if !hostproto.IsSSH(h.Protocol) && !hostproto.IsAgent(h.Protocol) {
 		return ui.Element{}
 	}
-	t := c.Theme()
-	return ui.Column(c).Width(rightRailWidth).Shrink(0).FillHeight().Padding(4, 4).Gap(4).
-		Background(t.Surface).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).
+
+	return ui.Column().Style(s.Width(rightRailWidth), s.NoShrink(true), s.Height(s.Fill), s.Padding(4, 4), s.Gap(4), s.Background(s.Palette.
+		Surface), s.BorderColor(s.Palette.
+		Border), s.BorderWidth(1, 0, 0, 0)).
 		Children(func() {
 			railButton := func(icon *ui.SVG, label, panel string) {
 				active := d.sidePanel == panel
-				b := ui.Button(c, "").Label(label).Tooltip(label).Size(26, 26).Padding(0).Radius(7).
-					AlignItems(ui.Center).Justify(ui.Center)
+				b := ui.Button("").Label(label).Tooltip(label).Style(s.Width(26), s.Height(26), s.Padding(0), s.Radius(7), s.Align(s.Center), s.Justify(s.Center))
 				if active {
-					b.Background(t.Accent.Alpha(0.14)).Border(1, t.Accent.Alpha(0.4)).TextColor(t.Accent)
+					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+					b.Background(s.Palette.Accent.Alpha(0.14)).Border(1, s.Palette.Accent.Alpha(0.4)).TextColor(s.Palette.Accent)
 				} else {
-					b.Background(t.Background).Border(1, t.Border).TextColor(t.TextMuted)
+					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+					b.Background(s.Palette.Background).Border(1, s.Palette.Border).TextColor(s.Palette.TextMuted)
 				}
 				b.Children(func() {
-					ui.Icon(c, icon).Size(15, 15)
+					ui.Icon(icon).Style(s.Width(15), s.Height(15))
 				})
-				if b.Clicked() {
+				// TODO(mygo 1.0): this handler changes d.sidePanel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				b.OnClick(func() {
 					if active {
 						d.closeSidePanel()
 					} else {
 						d.sidePanel = panel
 					}
-				}
+				})
 			}
 			if hostproto.IsAgent(h.Protocol) {
-				b := ui.Button(c, "").Label(L("SFTP 文件")).Tooltip(L("Agent 主机不支持 SFTP")).Size(26, 26).Padding(0).Radius(7).
-					AlignItems(ui.Center).Justify(ui.Center).
-					Background(t.Background).Border(1, t.Border).TextColor(t.TextMuted)
+				b := ui.Button("").Label(L("SFTP 文件")).Tooltip(L("Agent 主机不支持 SFTP")).Style(s.Width(26), s.Height(26), s.Padding(0), s.Radius(7), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.
+					Background), s.BorderWidth(1), s.BorderColor(s.Palette.
+					Border), s.TextColor(s.Palette.
+					TextMuted))
 				b.Children(func() {
-					ui.Icon(c, iconTransfer).Size(15, 15)
+					ui.Icon(iconTransfer).Style(s.Width(15), s.Height(15))
 				})
-				if b.Clicked() {
+				b.OnClick(func() {
 					d.toast(L("Agent 主机不支持 SFTP；请使用 SSH 主机。"))
-				}
+				})
 				return
 			}
 			railButton(iconTransfer, L("SFTP 文件"), sidePanelFiles)
@@ -102,8 +111,7 @@ func (d *desk) hostRail(c *ui.Context, h HostSummary) ui.Element {
 // caller docks the panel as the second Split pane: opening it takes width from
 // the terminal's right edge, never from its left origin, and the divider lets
 // the user trade terminal columns for panel width.
-func (d *desk) sidePanelView(c *ui.Context, h HostSummary) ui.Element {
-	t := c.Theme()
+func (d *desk) sidePanelView(h HostSummary) ui.Element {
 	title := "SFTP"
 	if hostproto.IsFTP(h.Protocol) {
 		title = "FTP"
@@ -132,37 +140,38 @@ func (d *desk) sidePanelView(c *ui.Context, h HostSummary) ui.Element {
 			subtitle += L(" · 等待连接")
 		}
 	}
-	return ui.Column(c).Fill().Background(t.Background).
-		BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
-		ui.Row(c).Padding(10, 10, 8, 10).Gap(6).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+	return ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background), s.BorderColor(s.Palette.
+		Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(s.Padding(10, 10, 8, 10), s.Gap(6), s.Align(s.Center), s.BorderColor(s.Palette.
+			Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.sidePanel == sidePanelFiles {
-				ui.Icon(c, iconTransfer).Size(16, 16).TextColor(t.Accent)
+				ui.Icon(iconTransfer).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
 			} else {
-				ui.Icon(c, iconActivity).Size(16, 16).TextColor(t.Accent)
+				ui.Icon(iconActivity).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
 			}
-			ui.Column(c).Gap(2).Grow(1).Children(func() {
-				ui.Text(c, title).FontSize(12).Bold().SingleLine()
-				ui.Text(c, subtitle).FontSize(9).TextColor(t.TextMuted).SingleLine()
+			ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+				ui.Text(title).Style(s.FontSize(12), s.FontWeight(s.Bold), s.SingleLine(true))
+				ui.Text(subtitle).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 			})
 			if d.sidePanel == sidePanelStats && hostproto.IsSSH(h.Protocol) {
-				if iconButton(c, iconRefresh, L("刷新主机概况")).Clicked() {
+				iconButton(iconRefresh, L("刷新主机概况")).OnClick(func() {
 					d.loadHostStats(h, true)
-				}
+				})
 			}
-			if iconButton(c, iconX, L("收起侧栏")).Clicked() {
+			iconButton(iconX, L("收起侧栏")).OnClick(func() {
 				d.closeSidePanel()
-			}
+			})
 		})
-		ui.Column(c).Grow(1).FillWidth().Padding(10).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Padding(10)).Children(func() {
 			switch d.sidePanel {
 			case sidePanelFiles:
-				d.filesTab(c, h)
+				d.filesTab(h)
 			case sidePanelStats:
 				if hostproto.IsAgent(h.Protocol) {
-					d.agentStatsPanel(c, h)
+					d.agentStatsPanel(h)
 				} else {
-					d.statsPanel(c, h)
+					d.statsPanel(h)
 				}
 			}
 		})

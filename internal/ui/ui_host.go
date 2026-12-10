@@ -9,35 +9,37 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
 	"github.com/wuhen8/fletra/internal/serialport"
 	"github.com/wuhen8/fletra/internal/term"
 )
 
-func (d *desk) hostView(c *ui.Context) {
+func (d *desk) hostView() {
 	h, ok := d.host(d.current)
 	if !ok {
 		d.screen = screenOverview
-		d.overviewView(c)
+		d.overviewView()
 		return
 	}
 	if hostproto.IsFTP(h.Protocol) {
-		d.ftpHostView(c, h)
+		d.ftpHostView(h)
 		return
 	}
-	ui.Row(c).Grow(1).FillWidth().FillHeight().Children(func() {
+	ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.sidePanel != "" && hostproto.IsSSH(h.Protocol) {
-			d.dockedTerminalWorkspace(c, h, func() {
-				ui.Column(c).FillHeight().Padding(0, 10, 10, 10).Children(func() {
-					d.terminalTab(c, h)
+			d.dockedTerminalWorkspace(h, func() {
+				ui.Column().Style(s.Height(s.Fill), s.Padding(0, 10, 10, 10)).Children(func() {
+					d.terminalTab(h)
 				})
 			})
 		} else {
-			ui.Column(c).Grow(1).FillHeight().Padding(0, 10, 10, 10).Children(func() {
-				d.terminalTab(c, h)
+			ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Padding(0, 10, 10, 10)).Children(func() {
+				d.terminalTab(h)
 			})
-			d.hostRail(c, h)
+			d.hostRail(h)
 		}
 	})
 }
@@ -47,22 +49,27 @@ func (d *desk) hostView(c *ui.Context) {
 // the second; the divider is a real, draggable boundary. This is deliberately
 // not an overlay: the drawer takes its own column, the terminal keeps its left
 // origin and gives up columns on the right, exactly like Motty's file dock.
-func (d *desk) dockedTerminalWorkspace(c *ui.Context, h HostSummary, terminal func()) {
+func (d *desk) dockedTerminalWorkspace(h HostSummary, terminal func()) {
 	if d.sidePanelWidth < minRightPanelWidth {
 		d.sidePanelWidth = defaultRightPanelW
 	}
 	if d.sidePanelWidth > maxRightPanelWidth {
 		d.sidePanelWidth = maxRightPanelWidth
 	}
-	ui.Split(c, &d.sidePanelWidth, terminal, func() {
-		d.sidePanelView(c, h)
+	// TODO(mygo 1.0): ui.Split takes a signal in 1.0, not a pointer: keep d.sidePanelWidth in a *ui.Signal and pass it
+	// TODO(mygo 1.0): SplitLimits is a split's .Limits in 1.0, called before Style
+	// TODO(mygo 1.0): SplitReset is a split's .Reset in 1.0, called before Style
+	// TODO(mygo 1.0): SplitGap is a split's .Gap in 1.0, called before Style
+	// TODO(mygo 1.0): SplitSecond is a split's .Second in 1.0, called before Style
+	ui.Split(&d.sidePanelWidth, terminal, func() {
+		d.sidePanelView(h)
 	}).SplitSecond().SplitGap(0).SplitReset(defaultRightPanelW).
 		SplitLimits(ui.SplitLimits{
 			FirstMin:  terminalMinWidth,
 			SecondMin: minRightPanelWidth,
 			SecondMax: maxRightPanelWidth,
-		}).Grow(1).FillHeight()
-	d.hostRail(c, h)
+		}).Style(s.Grow(1), s.Height(s.Fill))
+	d.hostRail(h)
 }
 
 func (d *desk) termForSession(session string) *termState {
@@ -134,92 +141,96 @@ func (d *desk) currentHostTerm() *termState {
 }
 
 var (
-	terminalSurface  = ui.RGB(12, 10, 16)
-	terminalInk      = ui.Hex("#F2EEF5")
-	terminalMuted    = ui.Hex("#A69FAD")
-	terminalAccent   = ui.Hex("#D3BDEB")
-	terminalError    = ui.Hex("#FF9A90")
-	searchBg         = ui.RGBA(255, 209, 102, 0.28)
-	searchSelectedBg = ui.RGBA(255, 209, 102, 0.55)
-	searchSelectedFg = ui.Hex("#1C1620")
+	terminalSurface  = s.RGB(12, 10, 16)
+	terminalInk      = s.Hex("#F2EEF5")
+	terminalMuted    = s.Hex("#A69FAD")
+	terminalAccent   = s.Hex("#D3BDEB")
+	terminalError    = s.Hex("#FF9A90")
+	searchBg         = s.RGBA(255, 209, 102, 0.28)
+	searchSelectedBg = s.RGBA(255, 209, 102, 0.55)
+	searchSelectedFg = s.Hex("#1C1620")
 )
 
-func (d *desk) terminalTab(c *ui.Context, h HostSummary) {
-	t := c.Theme()
+func (d *desk) terminalTab(h HostSummary) {
 	ts := d.currentHostTerm()
 	screenText := strings.TrimSpace(ts.emu.String())
 	connected := ts.shellWriter() != nil
 
-	d.termSearchBar(c, ts)
-	ui.Column(c).Fill().Gap(8).Children(func() {
-		ui.Column(c).Fill().Padding(2).Gap(0).Radius(16).Background(terminalSurface).
-			Border(1, t.Border).Clip().Label(L("终端区域")).Children(func() {
+	d.termSearchBar(ts)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(2), s.Gap(0), s.Radius(16), s.Background(terminalSurface), s.BorderWidth(1), s.BorderColor(s.Palette.
+			Border), s.Overflow(s.Clip)).Label(L("终端区域")).Children(func() {
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case ts.err != "":
-				ui.Column(c).Grow(1).Padding(28).Gap(10).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-					ui.Row(c).Size(44, 44).Radius(22).Background(terminalError.Alpha(0.12)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Icon(c, iconAlert).Size(24, 24).TextColor(terminalError)
+				ui.Column().Style(s.Grow(1), s.Padding(28), s.Gap(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					// TODO(mygo 1.0): .Background(terminalError.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Row().Style(s.Width(44), s.Height(44), s.Radius(22), s.Background(terminalError.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+						ui.Icon(iconAlert).Style(s.Width(24), s.Height(24), s.TextColor(terminalError))
 					})
-					ui.Text(c, L("连接失败")).FontSize(14).Bold().TextColor(terminalInk)
-					ui.Text(c, ts.err).FontSize(12).TextColor(terminalError).TextAlign(ui.Center).Selectable()
-					ui.Row(c).Gap(8).Children(func() {
-						if primaryIconButton(c, iconPlug, L("重试")).Clicked() {
+					ui.Text(L("连接失败")).Style(s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(terminalInk))
+					ui.Text(ts.err).Style(s.FontSize(12), s.TextColor(terminalError), s.TextAlign(s.Center)).Selectable()
+					ui.Row().Style(s.Gap(8)).Children(func() {
+						primaryIconButton(iconPlug, L("重试")).OnClick(func() {
 							d.openTerminal(h.ID)
-						}
+						})
 						if hostproto.ProtocolOf(h) == ProtocolSSH && isAuthError(ts.err) {
-							if ui.Button(c, L("输入密码重试")).Clicked() {
+							ui.Button(L("输入密码重试")).OnClick(func() {
 								d.openAuthPrompt(h.ID, ts.err)
-							}
+							})
 						}
 						if strings.Contains(ts.err, L("主机密钥")) {
-							if ui.Button(c, L("信任新指纹")).Clicked() {
+							// TODO(mygo 1.0): this handler changes ts.err, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+							ui.Button(L("信任新指纹")).OnClick(func() {
 								d.trustHost(h.ID)
 								d.reloadHosts()
 								ts.err = ""
 								d.openTerminal(h.ID)
-							}
+							})
 						}
-						if ui.Button(c, L("编辑主机")).Clicked() {
+						ui.Button(L("编辑主机")).OnClick(func() {
 							d.editHost(h)
-						}
+						})
 						if hostproto.ProtocolOf(h) == ProtocolSSH {
-							if ui.Button(c, L("凭据库")).Clicked() {
+							ui.Button(L("凭据库")).OnClick(func() {
 								d.openSettings()
-							}
+							})
 						}
 					})
 				})
 			case ts.connecting.Load():
-				ui.Column(c).Grow(1).Gap(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					if hostproto.ProtocolOf(h) == ProtocolSSH {
-						ui.Text(c, L("正在建立 SSH 终端…")).FontSize(13).Bold().TextColor(terminalInk)
-						ui.Text(c, L("使用所选凭据或主机保存的密码/密钥自动登录")).FontSize(11).TextColor(terminalMuted)
+						ui.Text(L("正在建立 SSH 终端…")).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
+						ui.Text(L("使用所选凭据或主机保存的密码/密钥自动登录")).Style(s.FontSize(11), s.TextColor(terminalMuted))
 					} else {
-						ui.Text(c, fmt.Sprintf(L("正在建立 %s 终端…"), hostproto.Label(h.Protocol))).FontSize(13).Bold().TextColor(terminalInk)
-						ui.Text(c, ternary(hostproto.ProtocolOf(h) == ProtocolSerial, L("串口数据会直接显示在终端中"), L("远端登录提示会直接显示在终端中"))).FontSize(11).TextColor(terminalMuted)
+						ui.Textf(L("正在建立 %s 终端…"), hostproto.Label(h.Protocol)).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
+						ui.Text(ternary(hostproto.ProtocolOf(h) == ProtocolSerial, L("串口数据会直接显示在终端中"), L("远端登录提示会直接显示在终端中"))).Style(s.FontSize(11), s.TextColor(terminalMuted))
 					}
-					ui.Spinner(c).TextColor(terminalAccent)
+					ui.Spinner().Style(s.TextColor(terminalAccent))
 				})
 			case !connected && screenText == "":
-				ui.Column(c).Grow(1).Padding(20).Gap(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-					ui.Row(c).Size(42, 42).Radius(21).Background(terminalAccent.Alpha(0.12)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Icon(c, iconTerminal).Size(21, 21).TextColor(terminalAccent)
+				ui.Column().Style(s.Grow(1), s.Padding(20), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					// TODO(mygo 1.0): .Background(terminalAccent.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Row().Style(s.Width(42), s.Height(42), s.Radius(21), s.Background(terminalAccent.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+						ui.Icon(iconTerminal).Style(s.Width(21), s.Height(21), s.TextColor(terminalAccent))
 					})
-					ui.Text(c, L("打开交互式终端")).FontSize(13).Bold().TextColor(terminalInk)
-					ui.Text(c, L("连接后终端会自动获得焦点，可直接输入")).FontSize(11).TextColor(terminalMuted)
-					if primaryIconButton(c, iconPlug, L("连接主机")).Clicked() {
+					ui.Text(L("打开交互式终端")).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
+					ui.Text(L("连接后终端会自动获得焦点，可直接输入")).Style(s.FontSize(11), s.TextColor(terminalMuted))
+					primaryIconButton(iconPlug, L("连接主机")).OnClick(func() {
 						d.openTerminal(h.ID)
-					}
+					})
 				})
 			default:
-				canvas := d.terminalCanvas(c, h.ID, d.currentSession, ts, true)
+				canvas := d.terminalCanvas(h.ID, d.currentSession, ts, true)
 				if connected && ts.wantFocus {
+					// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 					canvas.Focus()
 					ts.wantFocus = false
 				}
 			}
 
-			d.commandDock(c, h.ID)
+			d.commandDock(h.ID)
 		})
 	})
 }
@@ -496,22 +507,25 @@ func hostSummaryOr(d *desk, id string) HostSummary {
 
 // hostModalView edits a host. The password fields start empty on purpose:
 // the vault never reveals a stored secret to the interface.
-func (d *desk) hostModalView(c *ui.Context) {
+func (d *desk) hostModalView() {
+	c := ui.Current()
 	if !d.hostModal {
 		return
 	}
-	t := c.Theme()
+
 	if d.hostForm.Protocol == ProtocolAgent {
-		d.agentHostModalView(c)
+		d.agentHostModalView()
 		return
 	}
-	modalCard(c, modalOptions{
+	modalCard(modalOptions{
 		Open:     &d.hostModal,
 		Width:    580,
 		Title:    ternary(d.hostForm.ID == "", L("新建主机"), L("编辑主机")),
 		Subtitle: L("选择连接协议；SSH 可使用凭据库，Telnet 与串口使用终端，FTP 仅提供文件管理。"),
 	}, func() {
+		// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
 		c.OnWindowShortcut(ui.Cmd, ui.KeyS, func() { d.saveHost() })
+		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		_, viewportH := c.Size()
 		scrollH := viewportH - 300
 		if scrollH < 340 {
@@ -520,14 +534,16 @@ func (d *desk) hostModalView(c *ui.Context) {
 		if scrollH > 560 {
 			scrollH = 560
 		}
-		ui.Scroll(c).Height(scrollH).Children(func() {
-			ui.Column(c).Gap(12).Children(func() {
-				ui.Row(c).Gap(10).Children(func() {
-					ui.Field(c, L("名称"), func() {
-						ui.TextInput(c, &d.hostForm.Name).Height(34).Placeholder(L("生产 Web 服务器")).Label(L("名称"))
-					}).Grow(1)
-					ui.Field(c, L("分组"), func() {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		// TODO(mygo 1.0): .Height(scrollH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.ScrollView().Style(s.Height(scrollH)).Children(func() {
+			ui.Column().Style(s.Gap(12)).Children(func() {
+				ui.Row().Style(s.Gap(10)).Children(func() {
+					ui.Field(L("名称"), func() {
+						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Name in a *ui.Signal and pass it
+						ui.TextInput(&d.hostForm.Name).Placeholder(L("生产 Web 服务器")).Style(s.Height(34)).Label(L("名称"))
+					}).Style(s.Grow(1))
+					ui.Field(L("分组"), func() {
+						ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 							groups := d.hostGroups()
 							ungrouped := L("未分组")
 							opts := append([]string{ungrouped}, groups...)
@@ -545,22 +561,28 @@ func (d *desk) hostModalView(c *ui.Context) {
 							if !found {
 								opts = append(opts, opt)
 							}
-							if ui.Select(c, &opt, opts).Label(L("分组")).Grow(1).Changed() {
+							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
+							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+							// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+							if ui.Select(&opt, opts).Label(L("分组")).Style(s.Grow(1)).Changed() {
 								if opt == ungrouped {
 									d.hostForm.Group = ""
 								} else {
 									d.hostForm.Group = opt
 								}
 							}
-							if ui.Button(c, L("新建")).Clicked() {
+							ui.Button(L("新建")).OnClick(func() {
 								d.promptNewGroup(func(name string) { d.hostForm.Group = name })
-							}
+							})
 						})
-					}).Grow(1)
+					}).Style(s.Grow(1))
 				})
 				protocolOpt := hostproto.Label(d.hostForm.Protocol)
-				ui.Field(c, L("协议"), func() {
-					if ui.Select(c, &protocolOpt, []string{"SSH", "Telnet", L("串口"), "FTP"}).Label(L("协议")).Changed() {
+				ui.Field(L("协议"), func() {
+					// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep protocolOpt in a *ui.Signal and pass it
+					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+					if ui.Select(&protocolOpt, []string{"SSH", "Telnet", L("串口"), "FTP"}).Label(L("协议")).Changed() {
 						old := d.hostForm.Protocol
 						switch protocolOpt {
 						case "Telnet":
@@ -592,8 +614,9 @@ func (d *desk) hostModalView(c *ui.Context) {
 						}
 					}
 				}).Description(d.protocolDescription())
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if d.hostForm.Protocol == ProtocolSSH {
-					ui.Field(c, L("登录凭据"), func() {
+					ui.Field(L("登录凭据"), func() {
 						opts := []string{L("自定义（使用下面的用户名、密码或私钥）")}
 						ids := []string{""}
 						cur := 0
@@ -610,7 +633,9 @@ func (d *desk) hostModalView(c *ui.Context) {
 							cur = len(ids) - 1
 						}
 						choice := opts[cur]
-						if ui.Select(c, &choice, opts).Label(L("登录凭据")).Changed() {
+						// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
+						// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+						if ui.Select(&choice, opts).Label(L("登录凭据")).Changed() {
 							for i, name := range opts {
 								if name == choice {
 									d.hostForm.CredentialID = ids[i]
@@ -621,95 +646,112 @@ func (d *desk) hostModalView(c *ui.Context) {
 					}).Description(L("选择凭据后，登录用户名、密码和私钥都使用该凭据；下面的主机字段不会生效。"))
 					if d.hostForm.CredentialID != "" {
 						if cv := d.credentialByID(d.hostForm.CredentialID); cv != nil {
-							ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(12, 10, 12, 10).
-								Background(t.SurfaceHover).Radius(9).Children(func() {
-								ui.Icon(c, iconKey).Size(16, 16).TextColor(t.Accent)
-								ui.Column(c).Gap(2).Grow(1).Children(func() {
-									ui.Text(c, cv.Name).FontSize(12).Bold()
-									ui.Text(c, credentialSummaryText(*cv)).FontSize(10).TextColor(t.TextMuted)
+							ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Padding(12, 10, 12, 10), s.Background(s.Palette.
+								SurfaceHover), s.Radius(9)).Children(func() {
+								ui.Icon(iconKey).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
+								ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+									ui.Text(cv.Name).Style(s.FontSize(12), s.FontWeight(s.Bold))
+									ui.Text(credentialSummaryText(*cv)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 								})
-								if ui.Button(c, L("管理凭据")).Clicked() {
+								// TODO(mygo 1.0): this handler changes d.hostModal, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+								ui.Button(L("管理凭据")).OnClick(func() {
 									d.hostModal = false
 									d.openSettings()
-								}
+								})
 							})
 						} else {
-							ui.Text(c, L("所选凭据已被删除，请重新选择。")).FontSize(11).TextColor(t.Danger)
+							ui.Text(L("所选凭据已被删除，请重新选择。")).Style(s.FontSize(11), s.TextColor(s.Palette.Danger))
 						}
 					}
-					ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
-						ui.Field(c, L("主机地址"), func() {
-							ui.TextInput(c, &d.hostForm.Address).Height(34).Placeholder(L("10.0.0.12 或 example.com")).Label(L("主机地址"))
-						}).Grow(1)
-						ui.Field(c, L("端口"), func() {
-							ui.TextInput(c, &d.hostForm.Port).Height(34).Placeholder("22").Label(L("端口")).Width(90)
+					ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
+						ui.Field(L("主机地址"), func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Address in a *ui.Signal and pass it
+							ui.TextInput(&d.hostForm.Address).Placeholder(L("10.0.0.12 或 example.com")).Style(s.Height(34)).Label(L("主机地址"))
+						}).Style(s.Grow(1))
+						ui.Field(L("端口"), func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Port in a *ui.Signal and pass it
+							ui.TextInput(&d.hostForm.Port).Placeholder("22").Style(s.Height(34), s.Width(90)).Label(L("端口"))
 						})
 					})
 					if d.hostForm.CredentialID == "" {
-						ui.Field(c, L("登录用户"), func() {
-							ui.TextInput(c, &d.hostForm.Username).Height(34).Placeholder(L("例如 deploy；填 root 则直接以 root 登录")).Label(L("登录用户"))
+						ui.Field(L("登录用户"), func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Username in a *ui.Signal and pass it
+							ui.TextInput(&d.hostForm.Username).Placeholder(L("例如 deploy；填 root 则直接以 root 登录")).Style(s.Height(34)).Label(L("登录用户"))
 						}).Description(L("用户名就是执行身份：root 直接以 root 执行，不需要 root 密码；普通用户由编排选择 root 执行时用下面的密码 su 提权。"))
 						authOpt := authModeLabel(d.hostForm.AuthMode)
-						ui.Field(c, L("认证方式"), func() {
-							if ui.Select(c, &authOpt, []string{L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}).Label(L("认证方式")).Changed() {
+						ui.Field(L("认证方式"), func() {
+							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep authOpt in a *ui.Signal and pass it
+							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+							if ui.Select(&authOpt, []string{L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}).Label(L("认证方式")).Changed() {
 								d.hostForm.AuthMode = authModeFromLabel(authOpt)
 							}
 						}).Description(L("自动模式只使用已配置的私钥和密码，不会探测系统默认身份。"))
 
-						ui.Field(c, L("私钥文件"), func() {
-							ui.Row(c).Gap(8).Children(func() {
-								ui.TextInput(c, &d.hostForm.KeyPath).Height(34).Placeholder(L("留空使用默认凭据中的私钥")).Label(L("私钥文件")).Grow(1)
-								if ui.Button(c, L("浏览…")).Clicked() {
+						ui.Field(L("私钥文件"), func() {
+							ui.Row().Style(s.Gap(8)).Children(func() {
+								// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.KeyPath in a *ui.Signal and pass it
+								ui.TextInput(&d.hostForm.KeyPath).Placeholder(L("留空使用默认凭据中的私钥")).Style(s.Height(34), s.Grow(1)).Label(L("私钥文件"))
+								ui.Button(L("浏览…")).OnClick(func() {
 									d.pickKey(&d.hostForm.KeyPath)
-								}
+								})
 							})
 						})
-						ui.Field(c, L("SSH 证书（可选）"), func() {
-							ui.Row(c).Gap(8).Children(func() {
-								ui.TextInput(c, &d.hostForm.CertificatePath).Height(34).Placeholder(L("留空自动查找 <私钥>-cert.pub")).Label(L("SSH 证书")).Grow(1)
-								if ui.Button(c, L("浏览…")).Clicked() {
+						ui.Field(L("SSH 证书（可选）"), func() {
+							ui.Row().Style(s.Gap(8)).Children(func() {
+								// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.CertificatePath in a *ui.Signal and pass it
+								ui.TextInput(&d.hostForm.CertificatePath).Placeholder(L("留空自动查找 <私钥>-cert.pub")).Style(s.Height(34), s.Grow(1)).Label(L("SSH 证书"))
+								ui.Button(L("浏览…")).OnClick(func() {
 									d.pickCertificate(&d.hostForm.CertificatePath)
-								}
+								})
 							})
 						}).Description(L("用于 CA 签发的 OpenSSH 证书；留空时自动读取私钥同目录的 -cert.pub。"))
 
-						ui.Field(c, L("密码"), func() {
-							ui.Row(c).Gap(8).Children(func() {
-								pw := ui.TextInput(c, &d.hostForm.Password).Height(34).
-									Placeholder(d.passwordPlaceholder()).Label(L("密码")).Grow(1)
+						ui.Field(L("密码"), func() {
+							ui.Row().Style(s.Gap(8)).Children(func() {
+								// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Password in a *ui.Signal and pass it
+								pw := ui.TextInput(&d.hostForm.Password).
+									Placeholder(d.passwordPlaceholder()).Style(s.Height(34), s.Grow(1)).Label(L("密码"))
 								if !d.hostForm.ShowPassword {
 									pw.Password()
 								}
-								ui.Checkbox(c, &d.hostForm.ShowPassword, L("显示"))
+								// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.hostForm.ShowPassword in a *ui.Signal and pass it
+								ui.Checkbox(&d.hostForm.ShowPassword, L("显示"))
 							})
 						}).Description(L("留空表示保持不变；新主机留空则使用默认密码。"))
 						if d.hostForm.ID != "" {
-							ui.Checkbox(c, &d.hostForm.ClearPassword, L("清除这台主机已保存的密码"))
+							// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.hostForm.ClearPassword in a *ui.Signal and pass it
+							ui.Checkbox(&d.hostForm.ClearPassword, L("清除这台主机已保存的密码"))
 						}
 
-						ui.Field(c, L("密钥口令"), func() {
-							ui.TextInput(c, &d.hostForm.Passphrase).Height(34).Password().
-								Placeholder(L("如私钥有口令，可在此填写")).Label(L("密钥口令"))
+						ui.Field(L("密钥口令"), func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Passphrase in a *ui.Signal and pass it
+							ui.TextInput(&d.hostForm.Passphrase).Password(true).
+								Placeholder(L("如私钥有口令，可在此填写")).Style(s.Height(34)).
+								Label(L("密钥口令"))
 						})
 						if d.hostForm.ID != "" {
-							ui.Checkbox(c, &d.hostForm.ClearPassphrase, L("清除这台主机已保存的密钥口令"))
+							// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.hostForm.ClearPassphrase in a *ui.Signal and pass it
+							ui.Checkbox(&d.hostForm.ClearPassphrase, L("清除这台主机已保存的密钥口令"))
 						}
 
 					}
-					ui.Field(c, L("跳板机（可选）"), func() {
-						ui.TextInput(c, &d.hostForm.ProxyJump).Height(34).Placeholder(L("主机别名，或 user@bastion:22")).Label(L("跳板机"))
+					ui.Field(L("跳板机（可选）"), func() {
+						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.ProxyJump in a *ui.Signal and pass it
+						ui.TextInput(&d.hostForm.ProxyJump).Placeholder(L("主机别名，或 user@bastion:22")).Style(s.Height(34)).Label(L("跳板机"))
 					}).Description(L("通过跳板机建立 SSH 连接；可填已导入的主机别名或 user@host:port。"))
 
-					ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
-						ui.Field(c, L("保活间隔（秒）"), func() {
-							ui.TextInput(c, &d.hostForm.KeepAliveInterval).Height(34).Placeholder("30").Label(L("保活间隔（秒）"))
-						}).Width(170)
-						ui.Field(c, L("保活失败次数"), func() {
-							ui.TextInput(c, &d.hostForm.KeepAliveCountMax).Height(34).Placeholder("3").Label(L("保活失败次数"))
-						}).Width(150)
+					ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
+						ui.Field(L("保活间隔（秒）"), func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.KeepAliveInterval in a *ui.Signal and pass it
+							ui.TextInput(&d.hostForm.KeepAliveInterval).Placeholder("30").Style(s.Height(34)).Label(L("保活间隔（秒）"))
+						}).Style(s.Width(170))
+						ui.Field(L("保活失败次数"), func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.KeepAliveCountMax in a *ui.Signal and pass it
+							ui.TextInput(&d.hostForm.KeepAliveCountMax).Placeholder("3").Style(s.Height(34)).Label(L("保活失败次数"))
+						}).Style(s.Width(150))
 					}).Description(L("每隔指定秒数发送一次 SSH 保活请求；连续失败达到设定次数后断开。填 0 关闭保活。"))
 
-					ui.Field(c, L("登录后执行代码块"), func() {
+					ui.Field(L("登录后执行代码块"), func() {
 						blocks := d.app.Store.Settings().CommandBlocks
 						opts := []string{L("不执行")}
 						ids := []string{""}
@@ -727,7 +769,9 @@ func (d *desk) hostModalView(c *ui.Context) {
 							cur = len(ids) - 1
 						}
 						choice := opts[cur]
-						if ui.Select(c, &choice, opts).Label(L("登录后执行代码块")).Changed() {
+						// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
+						// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+						if ui.Select(&choice, opts).Label(L("登录后执行代码块")).Changed() {
 							for i, name := range opts {
 								if name == choice {
 									d.hostForm.LoginBlockID = ids[i]
@@ -737,71 +781,85 @@ func (d *desk) hostModalView(c *ui.Context) {
 						}
 					}).Description(L("SSH 终端登录成功后自动执行一次，与手动点击代码块使用同一套解析和发送逻辑；只写入当前会话，不广播，失败会显示在终端和状态栏。"))
 
-					ui.Field(c, L("root 执行密码（编排 su 用）"), func() {
-						pw := ui.TextInput(c, &d.hostForm.RootPassword).Height(34).
-							Placeholder(ternary(d.hostForm.ID == "", L("输入 root 密码"), L("已保存的 root 密码不会显示；留空表示不修改"))).
+					ui.Field(L("root 执行密码（编排 su 用）"), func() {
+						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.RootPassword in a *ui.Signal and pass it
+						pw := ui.TextInput(&d.hostForm.RootPassword).
+							Placeholder(ternary(d.hostForm.ID == "", L("输入 root 密码"), L("已保存的 root 密码不会显示；留空表示不修改"))).Style(s.Height(34)).
 							Label(L("root 执行密码"))
 						if !d.hostForm.ShowRootPassword {
 							pw.Password()
 						}
-						ui.Checkbox(c, &d.hostForm.ShowRootPassword, L("显示"))
+						// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.hostForm.ShowRootPassword in a *ui.Signal and pass it
+						ui.Checkbox(&d.hostForm.ShowRootPassword, L("显示"))
 					}).Description(L("只在编排选择 root 执行、且登录用户不是 root 时通过 su 使用；终端不用这个密码。登录用户填 root 时无需填写。"))
 					if d.hostForm.ID != "" {
-						ui.Checkbox(c, &d.hostForm.ClearRootPassword, L("清除这台主机已保存的 root 执行密码"))
+						// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.hostForm.ClearRootPassword in a *ui.Signal and pass it
+						ui.Checkbox(&d.hostForm.ClearRootPassword, L("清除这台主机已保存的 root 执行密码"))
 					}
 
 				} else if d.hostForm.Protocol == ProtocolFTP {
-					ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
-						ui.Field(c, L("主机地址"), func() {
-							ui.TextInput(c, &d.hostForm.Address).Height(34).Placeholder(L("10.0.0.12 或 ftp.example.com")).Label(L("主机地址"))
-						}).Grow(1)
-						ui.Field(c, L("端口"), func() {
-							ui.TextInput(c, &d.hostForm.Port).Height(34).Placeholder("21").Label(L("端口")).Width(90)
+					ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
+						ui.Field(L("主机地址"), func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Address in a *ui.Signal and pass it
+							ui.TextInput(&d.hostForm.Address).Placeholder(L("10.0.0.12 或 ftp.example.com")).Style(s.Height(34)).Label(L("主机地址"))
+						}).Style(s.Grow(1))
+						ui.Field(L("端口"), func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Port in a *ui.Signal and pass it
+							ui.TextInput(&d.hostForm.Port).Placeholder("21").Style(s.Height(34), s.Width(90)).Label(L("端口"))
 						})
 					})
-					ui.Field(c, L("用户名"), func() {
-						ui.TextInput(c, &d.hostForm.Username).Height(34).Placeholder(L("留空为匿名登录")).Label(L("用户名"))
+					ui.Field(L("用户名"), func() {
+						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Username in a *ui.Signal and pass it
+						ui.TextInput(&d.hostForm.Username).Placeholder(L("留空为匿名登录")).Style(s.Height(34)).Label(L("用户名"))
 					})
-					ui.Field(c, L("密码"), func() {
-						ui.Row(c).Gap(8).Children(func() {
-							pw := ui.TextInput(c, &d.hostForm.Password).Height(34).
-								Placeholder(d.passwordPlaceholder()).Label(L("密码")).Grow(1)
+					ui.Field(L("密码"), func() {
+						ui.Row().Style(s.Gap(8)).Children(func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Password in a *ui.Signal and pass it
+							pw := ui.TextInput(&d.hostForm.Password).
+								Placeholder(d.passwordPlaceholder()).Style(s.Height(34), s.Grow(1)).Label(L("密码"))
 							if !d.hostForm.ShowPassword {
 								pw.Password()
 							}
-							ui.Checkbox(c, &d.hostForm.ShowPassword, L("显示"))
+							// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.hostForm.ShowPassword in a *ui.Signal and pass it
+							ui.Checkbox(&d.hostForm.ShowPassword, L("显示"))
 						})
 					})
 					if d.hostForm.ID != "" {
-						ui.Checkbox(c, &d.hostForm.ClearPassword, L("清除这台主机已保存的密码"))
+						// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.hostForm.ClearPassword in a *ui.Signal and pass it
+						ui.Checkbox(&d.hostForm.ClearPassword, L("清除这台主机已保存的密码"))
 					}
-					ui.Checkbox(c, &d.hostForm.FTPS, L("使用 FTPS（显式 TLS）"))
-					ui.Text(c, L("连接后发送 AUTH TLS 并校验证书；服务器需支持显式 FTPS。")).FontSize(11).TextColor(t.TextMuted)
+					// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.hostForm.FTPS in a *ui.Signal and pass it
+					ui.Checkbox(&d.hostForm.FTPS, L("使用 FTPS（显式 TLS）"))
+					ui.Text(L("连接后发送 AUTH TLS 并校验证书；服务器需支持显式 FTPS。")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 				} else if d.hostForm.Protocol == ProtocolTelnet {
-					ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
-						ui.Field(c, L("主机地址"), func() {
-							ui.TextInput(c, &d.hostForm.Address).Height(34).Placeholder(L("10.0.0.12 或 example.com")).Label(L("主机地址"))
-						}).Grow(1)
-						ui.Field(c, L("端口"), func() {
-							ui.TextInput(c, &d.hostForm.Port).Height(34).Placeholder("23").Label(L("端口")).Width(90)
+					ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
+						ui.Field(L("主机地址"), func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Address in a *ui.Signal and pass it
+							ui.TextInput(&d.hostForm.Address).Placeholder(L("10.0.0.12 或 example.com")).Style(s.Height(34)).Label(L("主机地址"))
+						}).Style(s.Grow(1))
+						ui.Field(L("端口"), func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Port in a *ui.Signal and pass it
+							ui.TextInput(&d.hostForm.Port).Placeholder("23").Style(s.Height(34), s.Width(90)).Label(L("端口"))
 						})
 					})
-					ui.Text(c, L("Telnet 不加密传输，也不支持主机密钥校验。登录用户名和密码由远端提示，在终端中输入。")).
-						FontSize(11).TextColor(t.TextMuted)
+					ui.Text(L("Telnet 不加密传输，也不支持主机密钥校验。登录用户名和密码由远端提示，在终端中输入。")).
+						Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 				} else {
-					ui.Field(c, L("串口设备"), func() {
-						ui.Row(c).Gap(8).Children(func() {
-							ui.TextInput(c, &d.hostForm.SerialPort).Height(34).Placeholder("COM3 或 /dev/ttyUSB0").Label(L("串口设备")).Grow(1)
-							if ui.Button(c, L("扫描")).Clicked() {
+					ui.Field(L("串口设备"), func() {
+						ui.Row().Style(s.Gap(8)).Children(func() {
+							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.SerialPort in a *ui.Signal and pass it
+							ui.TextInput(&d.hostForm.SerialPort).Placeholder("COM3 或 /dev/ttyUSB0").Style(s.Height(34), s.Grow(1)).Label(L("串口设备"))
+							// TODO(mygo 1.0): this handler changes d.serialPorts, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+							ui.Button(L("扫描")).OnClick(func() {
 								d.serialPorts = serialport.Candidates()
 								if len(d.serialPorts) == 0 {
 									d.toastErr(L("未检测到串口设备，请手动填写设备路径"))
 								}
-							}
+							})
 						})
 					}).Description(L("Windows 常见 COM1–COM256；Linux 常见 /dev/ttyUSB*、/dev/ttyACM*；macOS 常见 /dev/cu.*。"))
 					if len(d.serialPorts) > 0 {
-						ui.Field(c, L("检测到的串口"), func() {
+						ui.Field(L("检测到的串口"), func() {
 							opt := d.hostForm.SerialPort
 							opts := append([]string(nil), d.serialPorts...)
 							found := false
@@ -814,49 +872,59 @@ func (d *desk) hostModalView(c *ui.Context) {
 							if !found {
 								opts = append([]string{opt}, opts...)
 							}
-							if ui.Select(c, &opt, opts).Label(L("检测到的串口")).Changed() {
+							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
+							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+							if ui.Select(&opt, opts).Label(L("检测到的串口")).Changed() {
 								d.hostForm.SerialPort = opt
 							}
 						})
 					}
-					ui.Row(c).Gap(10).Children(func() {
-						ui.Field(c, L("波特率"), func() {
-							ui.Select(c, &d.hostForm.SerialBaud, []string{"1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200", "230400"}).Label(L("波特率"))
-						}).Grow(1)
-						ui.Field(c, L("数据位"), func() {
-							ui.Select(c, &d.hostForm.SerialDataBits, []string{"5", "6", "7", "8"}).Label(L("数据位"))
-						}).Grow(1)
-						ui.Field(c, L("停止位"), func() {
-							ui.Select(c, &d.hostForm.SerialStopBits, []string{"1", "2"}).Label(L("停止位"))
-						}).Grow(1)
+					ui.Row().Style(s.Gap(10)).Children(func() {
+						ui.Field(L("波特率"), func() {
+							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep d.hostForm.SerialBaud in a *ui.Signal and pass it
+							ui.Select(&d.hostForm.SerialBaud, []string{"1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200", "230400"}).Label(L("波特率"))
+						}).Style(s.Grow(1))
+						ui.Field(L("数据位"), func() {
+							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep d.hostForm.SerialDataBits in a *ui.Signal and pass it
+							ui.Select(&d.hostForm.SerialDataBits, []string{"5", "6", "7", "8"}).Label(L("数据位"))
+						}).Style(s.Grow(1))
+						ui.Field(L("停止位"), func() {
+							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep d.hostForm.SerialStopBits in a *ui.Signal and pass it
+							ui.Select(&d.hostForm.SerialStopBits, []string{"1", "2"}).Label(L("停止位"))
+						}).Style(s.Grow(1))
 					})
-					ui.Row(c).Gap(10).Children(func() {
+					ui.Row().Style(s.Gap(10)).Children(func() {
 						parityOpt := hostproto.SerialParityLabel(d.hostForm.SerialParity)
-						ui.Field(c, L("校验位"), func() {
-							if ui.Select(c, &parityOpt, []string{L("无校验"), L("奇校验"), L("偶校验")}).Label(L("校验位")).Changed() {
+						ui.Field(L("校验位"), func() {
+							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep parityOpt in a *ui.Signal and pass it
+							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+							if ui.Select(&parityOpt, []string{L("无校验"), L("奇校验"), L("偶校验")}).Label(L("校验位")).Changed() {
 								d.hostForm.SerialParity = hostproto.SerialParityValue(parityOpt)
 							}
-						}).Grow(1)
+						}).Style(s.Grow(1))
 						flowOpt := hostproto.SerialFlowLabel(d.hostForm.SerialFlow)
-						ui.Field(c, L("流控"), func() {
-							if ui.Select(c, &flowOpt, []string{L("无流控"), L("硬件 RTS/CTS"), L("软件 XON/XOFF")}).Label(L("流控")).Changed() {
+						ui.Field(L("流控"), func() {
+							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep flowOpt in a *ui.Signal and pass it
+							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+							if ui.Select(&flowOpt, []string{L("无流控"), L("硬件 RTS/CTS"), L("软件 XON/XOFF")}).Label(L("流控")).Changed() {
 								d.hostForm.SerialFlow = hostproto.SerialFlowValue(flowOpt)
 							}
-						}).Grow(1)
+						}).Style(s.Grow(1))
 					})
 				}
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if d.hostForm.Err != "" {
-					ui.Text(c, d.hostForm.Err).FontSize(11).TextColor(t.Danger)
+					ui.Text(d.hostForm.Err).Style(s.FontSize(11), s.TextColor(s.Palette.Danger))
 				}
 			})
 		})
 
 	}, func() {
-		ui.Text(c, L("上下滚动查看完整设置")).FontSize(10).TextColor(t.TextMuted).Grow(1)
-		modalCancelButton(c, func() { d.hostModal = false })
-		if ui.PrimaryButton(c, ternary(d.hostForm.ID == "", L("添加主机"), L("保存修改"))).Clicked() {
+		ui.Text(L("上下滚动查看完整设置")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+		modalCancelButton(func() { d.hostModal = false })
+		ui.PrimaryButton(ternary(d.hostForm.ID == "", L("添加主机"), L("保存修改"))).OnClick(func() {
 			d.saveHost()
-		}
+		})
 	})
 }
 

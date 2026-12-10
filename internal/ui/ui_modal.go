@@ -1,6 +1,7 @@
 package ui
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -24,57 +25,67 @@ const modalDefaultWidth float32 = 560
 // the two content slots. The footer starts on the left, so a caller that has
 // a hint line adds a growing text first and then the buttons; without one,
 // add a growing spacer so the buttons stay right aligned.
-func modalCard(c *ui.Context, o modalOptions, body func(), footer func()) {
+func modalCard(o modalOptions, body func(), footer func()) {
 	if !*o.Open {
 		return
 	}
-	t := c.Theme()
+
 	w := o.Width
 	if w <= 0 {
 		w = modalDefaultWidth
 	}
-	ui.DialogBase(c, o.Open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(8, 9, 12, 0.54))
-		panel.Width(w).MaxWidthPercent(94).MaxHeightPercent(94).Radius(16).Background(t.Surface).Border(1, t.Border).
-			Shadow(0, 22, 60, 0, ui.RGBA(12, 10, 16, 0.30)).
+	ui.DialogBase(o.Open, func(backdrop, panel ui.Element) {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		backdrop.Background(s.RGBA(8, 9, 12, 0.54))
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MaxHeightPercent is an attribute now: put s.MaxHeight(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MaxWidthPercent is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
+		panel.Width(w).MaxWidthPercent(94).MaxHeightPercent(94).Radius(16).Background(s.Palette.Surface).Border(1, s.Palette.Border).
+			Shadow(0, 22, 60, 0, s.RGBA(12, 10, 16, 0.30)).
 			Role(ui.RoleDialog).Label(o.Title)
 		if o.Description != "" {
 			panel.Description(o.Description)
 		}
 		panel.Children(func() {
-			ui.Column(c).FillWidth().Children(func() {
-				ui.Row(c).FillWidth().Padding(22, 22, 14, 22).Gap(10).AlignItems(ui.Center).Children(func() {
-					ui.Column(c).Gap(3).Grow(1).Children(func() {
-						ui.Text(c, o.Title).FontSize(18).Bold()
+			ui.Column().Style(s.Width(s.Fill)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Padding(22, 22, 14, 22), s.Gap(10), s.Align(s.Center)).Children(func() {
+					ui.Column().Style(s.Gap(3), s.Grow(1)).Children(func() {
+						ui.Text(o.Title).Style(s.FontSize(18), s.FontWeight(s.Bold))
 						if o.Subtitle != "" {
-							sub := ui.Text(c, o.Subtitle).FontSize(11).TextColor(t.TextMuted).MaxLines(2)
+							sub := ui.Text(o.Subtitle).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
 							if o.SubtitleMono {
+								// TODO(mygo 1.0): .Font is an attribute now: put s.Font(…) in the element's Style, given a signal or a function of the state
 								sub.Font("monospace")
 							}
 						}
 					})
-					if iconButton(c, iconX, L("关闭")).Clicked() {
+					// TODO(mygo 1.0): this handler changes *o.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					iconButton(iconX, L("关闭")).OnClick(func() {
 						*o.Open = false
-					}
+					})
 				})
-				ui.Column(c).FillWidth().Padding(22, 22, 18, 22).Gap(12).Children(body)
-				divider(c)
-				ui.Row(c).FillWidth().Padding(16, 22, 18, 22).Gap(8).AlignItems(ui.Center).Children(footer)
+				ui.Column().Style(s.Width(s.Fill), s.Padding(22, 22, 18, 22), s.Gap(12)).Children(body)
+				divider()
+				ui.Row().Style(s.Width(s.Fill), s.Padding(16, 22, 18, 22), s.Gap(8), s.Align(s.Center)).Children(footer)
 			})
 		})
 	})
 }
 
 // modalSpacer pushes footer buttons to the end when there is no hint text.
-func modalSpacer(c *ui.Context) {
-	ui.Row(c).Grow(1)
+func modalSpacer() {
+	ui.Row().Style(s.Grow(1))
 }
 
 // modalCancelButton is the secondary action of every footer.
-func modalCancelButton(c *ui.Context, onClick func()) {
-	if ui.Button(c, L("取消")).Clicked() {
+func modalCancelButton(onClick func()) {
+	ui.Button(L("取消")).OnClick(func() {
 		onClick()
-	}
+	})
 }
 
 // alertOptions describes a confirmation in the alert variant of the modal
@@ -86,7 +97,7 @@ type alertOptions struct {
 	Width         float32
 	Title         string
 	Message       string
-	BadgeColor    ui.Color
+	BadgeColor    s.Color
 	Danger        bool
 	Body          func()
 	CheckboxLabel string
@@ -98,79 +109,92 @@ type alertOptions struct {
 
 // alertCard draws the alert variant and reports whether its main button was
 // pressed. The caller runs the action after the dialog has closed.
-func alertCard(c *ui.Context, o alertOptions) bool {
+func alertCard(o alertOptions) bool {
 	if !*o.Open {
 		return false
 	}
-	t := c.Theme()
+
 	w := o.Width
 	if w <= 0 {
 		w = 480
 	}
-	accent := t.Accent
+	accent := s.Palette.Accent
 	if o.Danger {
-		accent = t.Danger
+		accent = s.Palette.Danger
 	}
 	cancelLabel := o.CancelLabel
 	if cancelLabel == "" {
 		cancelLabel = L("取消")
 	}
 	confirmed := false
-	ui.DialogBase(c, o.Open, func(backdrop, panel ui.Element) {
-		backdrop.Background(ui.RGBA(7, 8, 11, 0.64))
+	ui.DialogBase(o.Open, func(backdrop, panel ui.Element) {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		backdrop.Background(s.RGBA(7, 8, 11, 0.64))
+		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MaxHeightPercent is an attribute now: put s.MaxHeight(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .MaxWidthPercent is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		panel.Width(w).MaxWidthPercent(94).MaxHeightPercent(94).Radius(24).
-			Background(t.Surface.Alpha(0.88)).Border(1, t.Border.Alpha(0.75)).
-			Shadow(0, 28, 72, 0, ui.RGBA(12, 10, 16, 0.38)).
+			Background(s.Palette.Surface.Alpha(0.88)).Border(1, s.Palette.Border.Alpha(0.75)).
+			Shadow(0, 28, 72, 0, s.RGBA(12, 10, 16, 0.38)).
 			Role(ui.RoleDialog).Label(o.Title).Description(o.Message)
 		panel.Children(func() {
-			ui.Column(c).FillWidth().Children(func() {
-				ui.Column(c).FillWidth().Padding(30, 28, 24, 28).Gap(12).AlignItems(ui.Center).Children(func() {
-					ui.Row(c).Size(54, 54).Radius(27).Background(o.BadgeColor.Alpha(0.12)).
-						Border(1, o.BadgeColor.Alpha(0.34)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Icon(c, iconAlert).Size(24, 24).TextColor(o.BadgeColor)
+			ui.Column().Style(s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Padding(30, 28, 24, 28), s.Gap(12), s.Align(s.Center)).Children(func() {
+					// TODO(mygo 1.0): .Background(o.BadgeColor.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Border(o.BadgeColor.Alpha(0.34)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Row().Style(s.Width(54), s.Height(54), s.Radius(27), s.Background(o.BadgeColor.Alpha(0.12)), s.BorderWidth(1), s.BorderColor(o.BadgeColor.Alpha(0.34)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+						// TODO(mygo 1.0): .TextColor(o.BadgeColor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Icon(iconAlert).Style(s.Width(24), s.Height(24), s.TextColor(o.BadgeColor))
 					})
-					ui.Text(c, o.Title).FontSize(20).Bold().TextAlign(ui.Center).MaxWidth(392).MaxLines(3)
+					ui.Text(o.Title).Style(s.FontSize(20), s.FontWeight(s.Bold), s.TextAlign(s.Center), s.MaxWidth(392), s.MaxLines(3))
 					if o.Message != "" {
-						ui.Text(c, o.Message).FontSize(12).TextColor(t.TextMuted).
-							TextAlign(ui.Center).MaxWidth(420).MaxLines(4)
+						ui.Text(o.Message).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center), s.MaxWidth(420), s.MaxLines(4))
 					}
 					if o.Body != nil {
 						o.Body()
 					}
 					if o.CheckboxLabel != "" && o.Checkbox != nil {
-						ui.Row(c).FillWidth().Justify(ui.Center).Padding(2, 0, 0, 0).Children(func() {
-							ui.Checkbox(c, o.Checkbox, o.CheckboxLabel)
+						ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(2, 0, 0, 0)).Children(func() {
+							ui.Checkbox(o.Checkbox, o.CheckboxLabel)
 						})
 					}
 				})
-				divider(c)
-				ui.Row(c).FillWidth().Height(52).Children(func() {
-					cancel := ui.Button(c, cancelLabel).Grow(1).Height(52).Padding(0).
-						Background(ui.Transparent).Border(0, ui.Transparent).TextColor(t.TextMuted).
-						AlignItems(ui.Center).Justify(ui.Center).Radius(0, 0, 0, 24)
+				divider()
+				ui.Row().Style(s.Width(s.Fill), s.Height(52)).Children(func() {
+					cancel := ui.Button(cancelLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(s.Palette.
+						TextMuted), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 0, 24))
 					if o.FocusCancel {
 						cancel.AutoFocus()
 					}
+					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					if cancel.Hovered() {
-						cancel.Background(t.SurfaceHover.Alpha(0.62))
+						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+						cancel.Background(s.Palette.SurfaceHover.Alpha(0.62))
 					}
-					if cancel.Clicked() {
+					// TODO(mygo 1.0): this handler changes *o.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					cancel.OnClick(func() {
 						*o.Open = false
-					}
-					ui.Box(c).Width(1).Height(52).Background(t.Border.Alpha(0.9))
-					confirm := ui.Button(c, o.ConfirmLabel).Grow(1).Height(52).Padding(0).
-						Background(ui.Transparent).Border(0, ui.Transparent).TextColor(accent).Bold().
-						AlignItems(ui.Center).Justify(ui.Center).Radius(0, 0, 24, 0)
+					})
+					// TODO(mygo 1.0): .Background(s.Palette.Border.Alpha(0.9)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Style(s.Width(1), s.Height(52), s.Background(s.Palette.Border.Alpha(0.9)))
+					confirm := ui.Button(o.ConfirmLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(accent), s.FontWeight(s.Bold), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 24, 0))
 					if !o.FocusCancel {
 						confirm.AutoFocus()
 					}
+					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					if confirm.Hovered() {
+						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 						confirm.Background(accent.Alpha(0.09))
 					}
-					if confirm.Clicked() {
+					// TODO(mygo 1.0): this handler changes confirmed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					confirm.OnClick(func() {
 						confirmed = true
 						*o.Open = false
-					}
+					})
 				})
 			})
 		})

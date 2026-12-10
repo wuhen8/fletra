@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
@@ -589,8 +590,7 @@ func transferQueueScrollHeight(n int) float32 {
 	return h
 }
 
-func (d *desk) transferQueueView(c *ui.Context, h HostSummary, pinned bool) {
-	t := c.Theme()
+func (d *desk) transferQueueView(h HostSummary, pinned bool) {
 	if len(d.transfers) == 0 {
 		return
 	}
@@ -600,37 +600,41 @@ func (d *desk) transferQueueView(c *ui.Context, h HostSummary, pinned bool) {
 			active++
 		}
 	}
-	card := ui.Column(c).Gap(0).Radius(12).Background(t.Surface).Border(1, t.Border)
+	card := ui.Column().Style(s.Gap(0), s.Radius(12), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
 	if pinned {
+		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Absolute is an attribute now: put s.Position(s.Absolute) in the element's Style, given a signal or a function of the state
 		card.Absolute().Left(0).Right(0).Bottom(8)
 	}
 	card.Children(func() {
-		ui.Row(c).Padding(7, 9).Gap(6).AlignItems(ui.Center).Background(t.SurfaceHover).Radius(11, 11, 0, 0).Children(func() {
-			ui.Icon(c, iconTransfer).Size(13, 13).TextColor(t.Accent)
-			ui.Text(c, L("传输队列")).FontSize(11).Bold()
+		ui.Row().Style(s.Padding(7, 9), s.Gap(6), s.Align(s.Center), s.Background(s.Palette.SurfaceHover), s.Radius(11, 11, 0, 0)).Children(func() {
+			ui.Icon(iconTransfer).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent))
+			ui.Text(L("传输队列")).Style(s.FontSize(11), s.FontWeight(s.Bold))
 			if active > 0 {
-				ui.Text(c, fmt.Sprintf(L("%d 项进行中"), active)).FontSize(10).TextColor(t.TextMuted)
+				ui.Textf(L("%d 项进行中"), active).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			}
-			ui.Row(c).Grow(1)
-			if ui.Button(c, L("清理记录")).Clicked() {
+			ui.Row().Style(s.Grow(1))
+			ui.Button(L("清理记录")).OnClick(func() {
 				d.clearFinishedTransfers()
-			}
+			})
 		})
-		ui.Scroll(c).Height(transferQueueScrollHeight(len(d.transfers))).Children(func() {
+		// TODO(mygo 1.0): .Height(transferQueueScrollHeight(len(d.transfers))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.ScrollView().Style(s.Height(transferQueueScrollHeight(len(d.transfers)))).Children(func() {
 			for _, task := range d.transfers {
-				d.transferQueueRow(c, task, h)
+				d.transferQueueRow(task, h)
 			}
 		})
 	})
 }
 
-func (d *desk) transferQueueRow(c *ui.Context, task *transferTask, current HostSummary) {
-	t := c.Theme()
-	col := ui.Column(c).Gap(3).Padding(7, 9, 7, 9).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			statusDot(c, transferStatusKey(task.Status), 5)
-			ui.Column(c).Gap(1).Grow(1).Children(func() {
-				ui.Text(c, task.Title).FontSize(10).Bold().SingleLine()
+func (d *desk) transferQueueRow(task *transferTask, current HostSummary) {
+	col := ui.Column().Style(s.Gap(3), s.Padding(7, 9, 7, 9)).Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+			statusDot(transferStatusKey(task.Status), 5)
+			ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
+				ui.Text(task.Title).Style(s.FontSize(10), s.FontWeight(s.Bold), s.SingleLine(true))
 				line := transferKindLabel(task.Kind)
 				if task.HostID != current.ID && task.HostName != "" {
 					line = task.HostName + " · " + line
@@ -640,80 +644,86 @@ func (d *desk) transferQueueRow(c *ui.Context, task *transferTask, current HostS
 				} else if task.LocalPath != "" {
 					line += " → " + filepath.Base(task.LocalPath)
 				}
-				ui.Text(c, line).FontSize(9).TextColor(t.TextMuted).SingleLine()
+				ui.Text(line).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 			})
-			ui.Text(c, transferStatusText(task)).FontSize(9).TextColor(transferStatusColor(c, task.Status))
+			// TODO(mygo 1.0): .TextColor(transferStatusColor(task.Status)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(transferStatusText(task)).Style(s.FontSize(9), s.TextColor(transferStatusColor(task.Status)))
 			switch task.Status {
 			case transferRunning:
-				if transferCanPause(task) && iconButtonSmall(c, iconPause, L("暂停")).Clicked() {
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
+				if transferCanPause(task) && iconButtonSmall(iconPause, L("暂停")).Clicked() {
 					d.pauseTransfer(task)
 				}
-				if iconButtonSmall(c, iconStop, L("取消")).Clicked() {
+				iconButtonSmall(iconStop, L("取消")).OnClick(func() {
 					d.cancelTransfer(task)
-				}
+				})
 			case transferPaused:
-				if iconButtonSmall(c, iconPlay, L("继续")).Clicked() {
+				iconButtonSmall(iconPlay, L("继续")).OnClick(func() {
 					d.resumeTransfer(task)
-				}
-				if iconButtonSmall(c, iconX, L("取消并删除临时文件")).Clicked() {
+				})
+				iconButtonSmall(iconX, L("取消并删除临时文件")).OnClick(func() {
 					d.cancelTransfer(task)
-				}
+				})
 			case transferFailed, transferCancelled:
-				if iconButtonSmall(c, iconRefresh, L("重试")).Clicked() {
+				iconButtonSmall(iconRefresh, L("重试")).OnClick(func() {
 					d.retryTransfer(task)
-				}
-				if iconButtonSmall(c, iconX, L("移除记录")).Clicked() {
+				})
+				iconButtonSmall(iconX, L("移除记录")).OnClick(func() {
 					d.removeTransfer(task)
-				}
+				})
 			case transferQueued:
-				if iconButtonSmall(c, iconX, L("取消")).Clicked() {
+				iconButtonSmall(iconX, L("取消")).OnClick(func() {
 					d.cancelTransfer(task)
-				}
+				})
 			case transferDone:
-				if iconButtonSmall(c, iconX, L("移除记录")).Clicked() {
+				iconButtonSmall(iconX, L("移除记录")).OnClick(func() {
 					d.removeTransfer(task)
-				}
+				})
 			}
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if task.Total > 0 {
 			value := float64(task.Done) / float64(task.Total)
 			if value > 1 {
 				value = 1
 			}
-			ui.Progress(c, value)
+			ui.ProgressBar(value)
 		} else if transferActiveStatus(task.Status) || task.Status == transferPaused || task.Done > 0 {
-			ui.Progress(c, -1)
+			ui.ProgressBar(-1)
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if label := transferProgressLabel(task); label != "" {
-			ui.Text(c, label).FontSize(9).TextColor(t.TextMuted).SingleLine()
+			ui.Text(label).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if task.Status == transferFailed && task.Err != "" {
-			ui.Text(c, task.Err).FontSize(9).TextColor(t.Danger).MaxLines(2)
+			ui.Text(task.Err).Style(s.FontSize(9), s.TextColor(s.Palette.Danger), s.MaxLines(2))
 		}
 	})
 	col.ContextMenu(func(m *ui.Menu) {
 		switch task.Status {
 		case transferRunning:
+			// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 			if transferCanPause(task) && m.Item(L("暂停")).Chosen() {
 				d.pauseTransfer(task)
 			}
-			if m.Item(L("取消传输")).Chosen() {
+			m.Item(L("取消传输")).OnClick(func() {
 				d.cancelTransfer(task)
-			}
+			})
 		case transferPaused:
-			if m.Item(L("继续传输")).Chosen() {
+			m.Item(L("继续传输")).OnClick(func() {
 				d.resumeTransfer(task)
-			}
-			if m.Item(L("取消并删除临时文件")).Chosen() {
+			})
+			m.Item(L("取消并删除临时文件")).OnClick(func() {
 				d.cancelTransfer(task)
-			}
+			})
 		case transferFailed, transferCancelled:
-			if m.Item(L("重试")).Chosen() {
+			m.Item(L("重试")).OnClick(func() {
 				d.retryTransfer(task)
-			}
-			if m.Item(L("移除记录")).Chosen() {
+			})
+			m.Item(L("移除记录")).OnClick(func() {
 				d.removeTransfer(task)
-			}
+			})
 		}
 	})
 }
@@ -810,17 +820,16 @@ func transferStatusText(task *transferTask) string {
 	return task.Status
 }
 
-func transferStatusColor(c *ui.Context, status string) ui.Color {
-	t := c.Theme()
+func transferStatusColor(status string) s.Color {
 	switch status {
 	case transferRunning, transferPausing, transferCancelling:
-		return t.Accent
+		return s.Palette.Accent
 	case transferPaused:
-		return t.Warning
+		return s.Palette.Warning
 	case transferDone:
-		return t.TextMuted
+		return s.Palette.TextMuted
 	case transferFailed:
-		return t.Danger
+		return s.Palette.Danger
 	}
-	return t.TextMuted
+	return s.Palette.TextMuted
 }

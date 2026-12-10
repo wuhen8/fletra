@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wuhen8/fletra/internal/hoststats"
@@ -147,30 +148,34 @@ printf 'disk_write_2=%s\n' "$(disk_write)"
 
 func parseHostStats(text string) (hostStats, error) { return hoststats.Parse(text) }
 
-func (d *desk) statsPanel(c *ui.Context, h HostSummary) {
-	t := c.Theme()
+func (d *desk) statsPanel(h HostSummary) {
 	st := d.hostStatsFor(h.ID)
 	if st.FetchedAt.IsZero() || time.Since(st.FetchedAt) >= hostStatsRefresh {
 		d.loadHostStats(h, false)
 	}
-	ui.Scroll(c).Grow(1).FillWidth().Children(func() {
-		ui.Column(c).Gap(9).Children(func() {
-			d.hostConnectionCard(c, h)
+	ui.ScrollView().Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
+		ui.Column().Style(s.Gap(9)).Children(func() {
+			d.hostConnectionCard(h)
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.Err != "" {
-				ui.Row(c).Padding(9, 10).Gap(7).AlignItems(ui.Center).Radius(8).
-					Background(t.Danger.Alpha(0.08)).Border(1, t.Danger.Alpha(0.25)).Children(func() {
-					ui.Icon(c, iconAlert).Size(14, 14).TextColor(t.Danger)
-					ui.Text(c, st.Err).FontSize(10).TextColor(t.Danger).Grow(1)
-					if ui.Button(c, L("重试")).Clicked() {
+				// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Border(s.Palette.Danger.Alpha(0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(s.Padding(9, 10), s.Gap(7), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
+					Danger.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(s.Palette.
+					Danger.Alpha(0.25))).Children(func() {
+					ui.Icon(iconAlert).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Danger))
+					ui.Text(st.Err).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.Grow(1))
+					ui.Button(L("重试")).OnClick(func() {
 						d.loadHostStats(h, true)
-					}
+					})
 				})
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.FetchedAt.IsZero() {
-				ui.Column(c).Padding(30).Gap(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-					ui.Spinner(c)
-					ui.Text(c, L("正在读取主机概况…")).FontSize(12).Bold()
-					ui.Text(c, L("首次采集会读取 /proc 并采样 1 秒网络与磁盘速率")).FontSize(10).TextColor(t.TextMuted)
+				ui.Column().Style(s.Padding(30), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Spinner()
+					ui.Text(L("正在读取主机概况…")).Style(s.FontSize(12), s.FontWeight(s.Bold))
+					ui.Text(L("首次采集会读取 /proc 并采样 1 秒网络与磁盘速率")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				})
 				return
 			}
@@ -179,93 +184,101 @@ func (d *desk) statsPanel(c *ui.Context, h HostSummary) {
 			if st.Loading {
 				fresh += L(" · 刷新中…")
 			}
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				statusDot(c, d.status[h.ID], 6)
-				ui.Text(c, fresh).FontSize(10).TextColor(t.TextMuted).Grow(1)
-				ui.Text(c, L("每 5 秒刷新")).FontSize(10).TextColor(t.TextMuted)
+			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+				statusDot(d.status[h.ID], 6)
+				ui.Text(fresh).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+				ui.Text(L("每 5 秒刷新")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			})
 
-			ui.Column(c).Padding(14).Gap(8).Radius(14).Background(t.Surface).Border(1, t.Border).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "CPU").FontSize(12).Bold()
-					ui.Row(c).Grow(1)
-					ui.Textf(c, "%.1f%%", data.CPUPct).FontSize(18).Bold().TextColor(usageColor(c, data.CPUPct))
+			ui.Column().Style(s.Padding(14), s.Gap(8), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text("CPU").Style(s.FontSize(12), s.FontWeight(s.Bold))
+					ui.Row().Style(s.Grow(1))
+					// TODO(mygo 1.0): .TextColor(usageColor(data.CPUPct)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Textf("%.1f%%", data.CPUPct).Style(s.FontSize(18), s.FontWeight(s.Bold), s.TextColor(usageColor(data.CPUPct)))
 				})
-				ui.Progress(c, math.Min(1, data.CPUPct/100)).FillWidth().TextColor(usageColor(c, data.CPUPct))
-				ui.Textf(c, L("%d 核 · %s"), data.CPUCores, data.CPUModel).FontSize(10).TextColor(t.TextMuted).SingleLine()
-				ui.Row(c).Gap(10).Children(func() {
-					statMini(c, L("1 分钟负载"), fmt.Sprintf("%.2f", data.Load1))
-					statMini(c, L("5 分钟"), fmt.Sprintf("%.2f", data.Load5))
-					statMini(c, L("15 分钟"), fmt.Sprintf("%.2f", data.Load15))
+				// TODO(mygo 1.0): .TextColor(usageColor(data.CPUPct)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.ProgressBar(math.Min(1, data.CPUPct/100)).Style(s.Width(s.Fill), s.TextColor(usageColor(data.CPUPct)))
+				ui.Textf(L("%d 核 · %s"), data.CPUCores, data.CPUModel).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+				ui.Row().Style(s.Gap(10)).Children(func() {
+					statMini(L("1 分钟负载"), fmt.Sprintf("%.2f", data.Load1))
+					statMini(L("5 分钟"), fmt.Sprintf("%.2f", data.Load5))
+					statMini(L("15 分钟"), fmt.Sprintf("%.2f", data.Load15))
 				})
 			})
 
-			ui.Column(c).Padding(14).Gap(8).Radius(14).Background(t.Surface).Border(1, t.Border).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, L("内存")).FontSize(12).Bold()
-					ui.Row(c).Grow(1)
-					ui.Textf(c, "%s / %s", formatKB(data.MemUsedKB), formatKB(data.MemTotalKB)).FontSize(11).Bold()
+			ui.Column().Style(s.Padding(14), s.Gap(8), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text(L("内存")).Style(s.FontSize(12), s.FontWeight(s.Bold))
+					ui.Row().Style(s.Grow(1))
+					ui.Textf("%s / %s", formatKB(data.MemUsedKB), formatKB(data.MemTotalKB)).Style(s.FontSize(11), s.FontWeight(s.Bold))
 				})
-				ui.Progress(c, math.Min(1, data.MemPct/100)).FillWidth().TextColor(usageColor(c, data.MemPct))
-				ui.Textf(c, L("可用 %s · 使用率 %.0f%%"), formatKB(maxUint(data.MemTotalKB-data.MemUsedKB, 0)), data.MemPct).
-					FontSize(10).TextColor(t.TextMuted)
+				// TODO(mygo 1.0): .TextColor(usageColor(data.MemPct)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.ProgressBar(math.Min(1, data.MemPct/100)).Style(s.Width(s.Fill), s.TextColor(usageColor(data.MemPct)))
+				ui.Textf(L("可用 %s · 使用率 %.0f%%"), formatKB(maxUint(data.MemTotalKB-data.MemUsedKB, 0)), data.MemPct).
+					Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if data.SwapTotal > 0 {
-					ui.Textf(c, "Swap %s / %s", formatKB(data.SwapUsed), formatKB(data.SwapTotal)).FontSize(10).TextColor(t.TextMuted)
+					ui.Textf("Swap %s / %s", formatKB(data.SwapUsed), formatKB(data.SwapTotal)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				} else {
-					ui.Text(c, L("Swap 未启用")).FontSize(10).TextColor(t.TextMuted)
+					ui.Text(L("Swap 未启用")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				}
 			})
 
-			ui.Column(c).Padding(14).Gap(8).Radius(14).Background(t.Surface).Border(1, t.Border).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, L("磁盘")).FontSize(12).Bold()
-					ui.Row(c).Grow(1)
-					ui.Textf(c, L("读 %s · 写 %s"), formatRate(data.DiskRead), formatRate(data.DiskWrite)).FontSize(10).TextColor(t.TextMuted)
+			ui.Column().Style(s.Padding(14), s.Gap(8), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text(L("磁盘")).Style(s.FontSize(12), s.FontWeight(s.Bold))
+					ui.Row().Style(s.Grow(1))
+					ui.Textf(L("读 %s · 写 %s"), formatRate(data.DiskRead), formatRate(data.DiskWrite)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				})
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if len(data.Disks) == 0 {
-					ui.Text(c, L("没有读取到分区信息")).FontSize(10).TextColor(t.TextMuted)
+					ui.Text(L("没有读取到分区信息")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				}
+				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for i, disk := range data.Disks {
 					if i > 0 {
-						divider(c)
+						divider()
 					}
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, disk.Mount).Font("monospace").FontSize(10).Bold().Grow(1).SingleLine()
-						ui.Textf(c, "%s / %s", formatKB(disk.UsedKB), formatKB(disk.TotalKB)).FontSize(10).TextColor(t.TextMuted)
+					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+						ui.Text(disk.Mount).Style(s.Font("monospace"), s.FontSize(10), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true))
+						ui.Textf("%s / %s", formatKB(disk.UsedKB), formatKB(disk.TotalKB)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 					})
-					ui.Progress(c, math.Min(1, disk.UsedPct/100)).FillWidth().TextColor(usageColor(c, disk.UsedPct))
+					// TODO(mygo 1.0): .TextColor(usageColor(disk.UsedPct)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.ProgressBar(math.Min(1, disk.UsedPct/100)).Style(s.Width(s.Fill), s.TextColor(usageColor(disk.UsedPct)))
 				}
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if data.DiskExtra > 0 {
-					ui.Textf(c, L("另有 %d 个分区未显示"), data.DiskExtra).FontSize(10).TextColor(t.TextMuted)
+					ui.Textf(L("另有 %d 个分区未显示"), data.DiskExtra).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				}
 			})
 
-			ui.Column(c).Padding(14).Gap(8).Radius(14).Background(t.Surface).Border(1, t.Border).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, L("网络")).FontSize(12).Bold()
-					ui.Row(c).Grow(1)
-					ui.Text(c, data.NetIfaces).Font("monospace").FontSize(10).TextColor(t.TextMuted).SingleLine()
+			ui.Column().Style(s.Padding(14), s.Gap(8), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text(L("网络")).Style(s.FontSize(12), s.FontWeight(s.Bold))
+					ui.Row().Style(s.Grow(1))
+					ui.Text(data.NetIfaces).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 				})
-				ui.Row(c).Gap(8).Children(func() {
-					statMini(c, L("↓ 下行"), formatRate(data.NetRxRate))
-					statMini(c, L("↑ 上行"), formatRate(data.NetTxRate))
+				ui.Row().Style(s.Gap(8)).Children(func() {
+					statMini(L("↓ 下行"), formatRate(data.NetRxRate))
+					statMini(L("↑ 上行"), formatRate(data.NetTxRate))
 				})
-				ui.Textf(c, L("累计 ↓ %s · ↑ %s"), formatSize(int64(data.NetRxTotal)), formatSize(int64(data.NetTxTotal))).
-					FontSize(10).TextColor(t.TextMuted)
+				ui.Textf(L("累计 ↓ %s · ↑ %s"), formatSize(int64(data.NetRxTotal)), formatSize(int64(data.NetTxTotal))).
+					Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			})
 
-			ui.Column(c).Padding(14).Gap(7).Radius(14).Background(t.Surface).Border(1, t.Border).Children(func() {
-				ui.Text(c, L("系统")).FontSize(12).Bold()
-				statLine(c, L("主机"), data.Host)
-				statLine(c, L("系统"), data.OS)
-				statLine(c, L("内核"), data.Kernel+" · "+data.Arch)
-				statLine(c, L("运行"), formatUptimeSeconds(data.UptimeSec))
-				ui.Row(c).Gap(8).Children(func() {
-					statMini(c, L("进程"), strconv.Itoa(data.Processes))
-					statMini(c, L("登录用户"), strconv.Itoa(data.Users))
-					statMini(c, "TCP", strconv.Itoa(data.TCPConns))
+			ui.Column().Style(s.Padding(14), s.Gap(7), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+				ui.Text(L("系统")).Style(s.FontSize(12), s.FontWeight(s.Bold))
+				statLine(L("主机"), data.Host)
+				statLine(L("系统"), data.OS)
+				statLine(L("内核"), data.Kernel+" · "+data.Arch)
+				statLine(L("运行"), formatUptimeSeconds(data.UptimeSec))
+				ui.Row().Style(s.Gap(8)).Children(func() {
+					statMini(L("进程"), strconv.Itoa(data.Processes))
+					statMini(L("登录用户"), strconv.Itoa(data.Users))
+					statMini("TCP", strconv.Itoa(data.TCPConns))
 					if data.HasTemp {
-						statMini(c, L("温度"), fmt.Sprintf("%.1f°C", data.TempC))
+						statMini(L("温度"), fmt.Sprintf("%.1f°C", data.TempC))
 					}
 				})
 			})
@@ -273,71 +286,68 @@ func (d *desk) statsPanel(c *ui.Context, h HostSummary) {
 	})
 }
 
-func (d *desk) hostConnectionCard(c *ui.Context, h HostSummary) {
-	t := c.Theme()
+func (d *desk) hostConnectionCard(h HostSummary) {
 	st := d.status[h.ID]
 	info := d.connInfo[h.ID]
-	ui.Column(c).Padding(14).Gap(7).Radius(14).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, L("连接与身份")).FontSize(11).Bold().Grow(1)
-			statusDot(c, st, 6)
-			ui.Text(c, statusText(st)).FontSize(10).TextColor(statusColor(c, st))
+	ui.Column().Style(s.Padding(14), s.Gap(7), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Text(L("连接与身份")).Style(s.FontSize(11), s.FontWeight(s.Bold), s.Grow(1))
+			statusDot(st, 6)
+			// TODO(mygo 1.0): .TextColor(statusColor(st)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(statusText(st)).Style(s.FontSize(10), s.TextColor(statusColor(st)))
 		})
-		statLine(c, L("地址"), hostLogin(h))
-		statLine(c, L("认证"), valueOr(h.AuthLabel, authShort(h)))
+		statLine(L("地址"), hostLogin(h))
+		statLine(L("认证"), valueOr(h.AuthLabel, authShort(h)))
 		if h.Group != "" {
-			statLine(c, L("分组"), h.Group)
+			statLine(L("分组"), h.Group)
 		}
 		if info.ServerVersion != "" {
-			statLine(c, L("服务器"), info.ServerVersion)
+			statLine(L("服务器"), info.ServerVersion)
 		}
 		if info.LatencyMs > 0 {
-			statLine(c, L("握手延迟"), fmt.Sprintf("%d ms", info.LatencyMs))
+			statLine(L("握手延迟"), fmt.Sprintf("%d ms", info.LatencyMs))
 		}
 		if h.Fingerprint != "" {
-			statLine(c, L("主机密钥"), shortFingerprint(h.Fingerprint))
+			statLine(L("主机密钥"), shortFingerprint(h.Fingerprint))
 		}
 		if h.ProxyJump != "" {
-			statLine(c, L("跳板机"), h.ProxyJump)
+			statLine(L("跳板机"), h.ProxyJump)
 		}
-		ui.Row(c).Gap(7).Children(func() {
-			if ui.Button(c, L("编辑主机")).Clicked() {
+		ui.Row().Style(s.Gap(7)).Children(func() {
+			ui.Button(L("编辑主机")).OnClick(func() {
 				d.editHost(h)
-			}
+			})
 			if h.Fingerprint != "" {
-				if ui.Button(c, L("信任新指纹")).Clicked() {
+				ui.Button(L("信任新指纹")).OnClick(func() {
 					d.trustHost(h.ID)
-				}
+				})
 			}
 		})
 	})
 }
 
-func statMini(c *ui.Context, label, value string) {
-	t := c.Theme()
-	ui.Column(c).Gap(2).Grow(1).Children(func() {
-		ui.Text(c, label).FontSize(10).TextColor(t.TextMuted).SingleLine()
-		ui.Text(c, value).FontSize(11).Bold().SingleLine()
+func statMini(label, value string) {
+	ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+		ui.Text(label).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+		ui.Text(value).Style(s.FontSize(11), s.FontWeight(s.Bold), s.SingleLine(true))
 	})
 }
 
-func statLine(c *ui.Context, label, value string) {
-	t := c.Theme()
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, label).FontSize(10).TextColor(t.TextMuted).Width(48)
-		ui.Text(c, value).FontSize(11).Grow(1).SingleLine()
+func statLine(label, value string) {
+	ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+		ui.Text(label).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Width(48))
+		ui.Text(value).Style(s.FontSize(11), s.Grow(1), s.SingleLine(true))
 	})
 }
 
-func usageColor(c *ui.Context, pct float64) ui.Color {
-	t := c.Theme()
+func usageColor(pct float64) s.Color {
 	if pct >= 90 {
-		return t.Danger
+		return s.Palette.Danger
 	}
 	if pct >= 75 {
-		return t.Warning
+		return s.Palette.Warning
 	}
-	return t.Success
+	return s.Palette.Success
 }
 
 func formatKB(kb uint64) string {

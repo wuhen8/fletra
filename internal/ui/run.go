@@ -63,7 +63,7 @@ func Run() {
 			MinWidth:  608,
 			MinHeight: 300,
 			StateKey:  "main",
-			Content:   ui.View(d.view),
+			Content:   ui.View(d.rootView),
 		})
 		d.win = win
 		// Coming back from another app, a minimized window or an occluded

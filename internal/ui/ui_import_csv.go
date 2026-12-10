@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostimport"
 )
@@ -123,65 +124,70 @@ func (d *desk) pickCSV() {
 	}()
 }
 
-func (d *desk) csvImportView(c *ui.Context) {
+func (d *desk) csvImportView() {
 	if !d.csvModal {
 		return
 	}
-	t := c.Theme()
-	modalCard(c, modalOptions{
+
+	modalCard(modalOptions{
 		Open:     &d.csvModal,
 		Width:    820,
 		Title:    L("批量导入主机"),
 		Subtitle: L("支持 CSV / TSV；可一次写入主机地址、端口、用户名、密码/密钥或凭据名称、root 执行密码与分组。"),
 	}, func() {
-		ui.Row(c).Gap(8).AlignItems(ui.End).Children(func() {
-			ui.Field(c, L("主机清单文件"), func() {
-				ui.TextInput(c, &d.csvPath).Height(34).Placeholder("/path/to/hosts.csv").Label(L("主机清单文件"))
-			}).Grow(1)
-			if ui.Button(c, L("浏览…")).Clicked() {
+		ui.Row().Style(s.Gap(8), s.Align(s.End)).Children(func() {
+			ui.Field(L("主机清单文件"), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.csvPath in a *ui.Signal and pass it
+				ui.TextInput(&d.csvPath).Placeholder("/path/to/hosts.csv").Style(s.Height(34)).Label(L("主机清单文件"))
+			}).Style(s.Grow(1))
+			ui.Button(L("浏览…")).OnClick(func() {
 				d.pickCSV()
-			}
-			if ui.Button(c, L("下载模板")).Clicked() {
+			})
+			ui.Button(L("下载模板")).OnClick(func() {
 				d.saveCSVTemplate()
-			}
-			if ui.Button(c, L("读取")).Clicked() {
+			})
+			ui.Button(L("读取")).OnClick(func() {
 				d.loadCSV()
-			}
+			})
 		})
 
-		ui.Row(c).Gap(10).AlignItems(ui.End).Children(func() {
-			ui.Field(c, L("默认分组"), func() {
-				ui.TextInput(c, &d.csvGroup).Height(34).Placeholder(L("未分组")).Label(L("默认分组"))
-			}).Width(260)
+		ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
+			ui.Field(L("默认分组"), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.csvGroup in a *ui.Signal and pass it
+				ui.TextInput(&d.csvGroup).Placeholder(L("未分组")).Style(s.Height(34)).Label(L("默认分组"))
+			}).Style(s.Width(260))
 		})
-		ui.Text(c, L("空分组使用上面的默认值。用户名为 root 时直接以 root 执行；普通用户需要 root 执行时，由编排用 root 执行密码 su 提权。认证凭据按名称匹配；列顺序不限，按表头识别。「是否信任」填 yes/是/true 时，该主机首次连接会自动接受并保存指纹；不填或 no 时仍需首次确认。")).
-			FontSize(10).TextColor(t.TextMuted).MaxLines(3)
+		ui.Text(L("空分组使用上面的默认值。用户名为 root 时直接以 root 执行；普通用户需要 root 执行时，由编排用 root 执行密码 su 提权。认证凭据按名称匹配；列顺序不限，按表头识别。「是否信任」填 yes/是/true 时，该主机首次连接会自动接受并保存指纹；不填或 no 时仍需首次确认。")).
+			Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.MaxLines(3))
 
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.csvErr != "" {
-			ui.Text(c, d.csvErr).FontSize(11).TextColor(t.Danger).Selectable()
+			ui.Text(d.csvErr).Style(s.FontSize(11), s.TextColor(s.Palette.Danger)).Selectable()
 		}
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, w := range d.csvData.Warnings {
-			ui.Text(c, L("提示：")+w).FontSize(10).TextColor(t.Warning).Selectable()
+			ui.Text(L("提示：")+w).Style(s.FontSize(10), s.TextColor(s.Palette.Warning)).Selectable()
 		}
 
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(d.csvData.Hosts) > 0 {
-			ui.Scroll(c).Height(400).Children(func() {
-				ui.Column(c).Gap(6).Children(func() {
+			ui.ScrollView().Style(s.Height(400)).Children(func() {
+				ui.Column().Style(s.Gap(6)).Children(func() {
 					shown := len(d.csvData.Hosts)
 					if shown > 400 {
 						shown = 400
 					}
 					for i := 0; i < shown; i++ {
-						d.csvHostRow(c, i, d.csvData.Hosts[i])
+						d.csvHostRow(i, d.csvData.Hosts[i])
 					}
 					if len(d.csvData.Hosts) > shown {
-						ui.Textf(c, L("仅预览前 %d 行，导入时仍会处理全部 %d 行"), shown, len(d.csvData.Hosts)).
-							FontSize(10).TextColor(t.TextMuted)
+						ui.Textf(L("仅预览前 %d 行，导入时仍会处理全部 %d 行"), shown, len(d.csvData.Hosts)).
+							Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 					}
 				})
 			})
 		} else if d.csvErr == "" {
-			ui.Text(c, L("选择文件后点击「读取」，这里会显示预览。")).FontSize(12).TextColor(t.TextMuted)
+			ui.Text(L("选择文件后点击「读取」，这里会显示预览。")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		}
 
 	}, func() {
@@ -194,63 +200,74 @@ func (d *desk) csvImportView(c *ui.Context) {
 				}
 			}
 		}
-		ui.Textf(c, L("已选择 %d / %d 台；同名或同地址同用户主机默认跳过。"), valid, len(d.csvData.Hosts)).
-			FontSize(10).TextColor(t.TextMuted).Grow(1)
+		ui.Textf(L("已选择 %d / %d 台；同名或同地址同用户主机默认跳过。"), valid, len(d.csvData.Hosts)).
+			Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 		if autoTrust > 0 {
-			ui.Textf(c, L("其中 %d 台首次连接将自动信任指纹"), autoTrust).FontSize(10).TextColor(t.Warning).SingleLine()
+			ui.Textf(L("其中 %d 台首次连接将自动信任指纹"), autoTrust).Style(s.FontSize(10), s.TextColor(s.Palette.Warning), s.SingleLine(true))
 		}
-		if ui.Button(c, L("全选可导入")).Clicked() {
+		// TODO(mygo 1.0): this handler changes d.csvSel[i], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		ui.Button(L("全选可导入")).OnClick(func() {
 			for i, h := range d.csvData.Hosts {
 				if h.Err == "" && !d.csvHostExists(h) {
 					d.csvSel[i] = true
 				}
 			}
-		}
-		modalCancelButton(c, func() { d.csvModal = false })
-		btn := ui.PrimaryButton(c, fmt.Sprintf(L("导入 %d 台"), valid))
+		})
+		modalCancelButton(func() { d.csvModal = false })
+		btn := ui.PrimaryButton(fmt.Sprintf(L("导入 %d 台"), valid))
 		btn.Disabled(valid == 0)
-		if btn.Clicked() {
+		btn.OnClick(func() {
 			d.importCSVHosts()
-		}
+		})
 	})
 }
 
-func (d *desk) csvHostRow(c *ui.Context, idx int, h hostimport.ImportedHost) {
-	t := c.Theme()
+func (d *desk) csvHostRow(idx int, h hostimport.ImportedHost) {
 	exists := d.csvHostExists(h)
 	on := d.csvSel[idx]
-	row := ui.Row(c).Padding(9, 10).Gap(10).AlignItems(ui.Center).Radius(8).
-		Background(t.Background).Border(1, t.Border).Children(func() {
-		cb := ui.Checkbox(c, &on, "").Label(L("导入 ") + h.Name).Disabled(h.Err != "" || exists)
+	row := ui.Row().Style(s.Padding(9, 10), s.Gap(10), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
+		Background), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Border)).Children(func() {
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
+		cb := ui.Checkbox(&on, "").Label(L("导入 ") + h.Name).Disabled(h.Err != "" || exists)
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if cb.Changed() {
 			d.csvSel[idx] = on
 		}
-		ui.Column(c).Gap(2).Grow(1).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, h.Name).FontSize(12).Bold()
+		ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+				ui.Text(h.Name).Style(s.FontSize(12), s.FontWeight(s.Bold))
 				if h.Group != "" {
-					ui.Badge(c, h.Group).Background(t.Accent.Alpha(0.12)).TextColor(t.Accent)
+					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Badge(h.Group).Style(s.Background(s.Palette.Accent.Alpha(0.12)), s.TextColor(s.Palette.Accent))
 				}
 				if h.Password != "" {
-					ui.Badge(c, L("普通密码")).Background(t.Accent.Alpha(0.1)).TextColor(t.TextMuted)
+					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Badge(L("普通密码")).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.TextMuted))
 				}
 				if h.RootPassword != "" {
-					ui.Badge(c, L("root 执行密码")).Background(t.Accent.Alpha(0.1)).TextColor(t.TextMuted)
+					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Badge(L("root 执行密码")).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.TextMuted))
 				}
 				if h.KeyPath != "" {
-					ui.Badge(c, L("密钥")).Background(t.Accent.Alpha(0.1)).TextColor(t.TextMuted)
+					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Badge(L("密钥")).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.TextMuted))
 				}
 				if h.Credential != "" {
-					ui.Badge(c, L("凭据 ")+h.Credential).Background(t.Accent.Alpha(0.1)).TextColor(t.Accent)
+					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Badge(L("凭据 ")+h.Credential).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.Accent))
 				}
 				if h.AutoTrust {
-					ui.Badge(c, L("自动信任首次指纹")).Background(t.Warning.Alpha(0.12)).TextColor(t.Warning)
+					// TODO(mygo 1.0): .Background(s.Palette.Warning.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Badge(L("自动信任首次指纹")).Style(s.Background(s.Palette.Warning.Alpha(0.12)), s.TextColor(s.Palette.Warning))
 				}
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if exists {
-					ui.Badge(c, L("已存在")).Background(t.Warning.Alpha(0.12)).TextColor(t.Warning)
+					// TODO(mygo 1.0): .Background(s.Palette.Warning.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Badge(L("已存在")).Style(s.Background(s.Palette.Warning.Alpha(0.12)), s.TextColor(s.Palette.Warning))
 				}
 			})
-			ui.Textf(c, "%s:%d · %s", h.Address, h.Port, valueOr(h.Username, L("默认用户"))).FontSize(10).TextColor(t.TextMuted).SingleLine()
+			ui.Textf("%s:%d · %s", h.Address, h.Port, valueOr(h.Username, L("默认用户"))).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 			parts := []string{}
 			if h.Username == "root" {
 				parts = append(parts, L("root 直接执行"))
@@ -261,10 +278,10 @@ func (d *desk) csvHostRow(c *ui.Context, idx int, h hostimport.ImportedHost) {
 				parts = append(parts, L("跳板机 ")+h.ProxyJump)
 			}
 			if len(parts) > 0 {
-				ui.Text(c, strings.Join(parts, " · ")).FontSize(10).TextColor(t.TextMuted).SingleLine()
+				ui.Text(strings.Join(parts, " · ")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 			}
 			if h.Err != "" {
-				ui.Text(c, L("第 ")+fmt.Sprint(h.Row)+L(" 行：")+h.Err).FontSize(10).TextColor(t.Danger)
+				ui.Text(L("第 ")+fmt.Sprint(h.Row)+L(" 行：")+h.Err).Style(s.FontSize(10), s.TextColor(s.Palette.Danger))
 			}
 		})
 	})

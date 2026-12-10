@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 )
 
 // terminalAppearance is the small, render-only snapshot of the terminal
@@ -15,41 +15,41 @@ type terminalAppearance struct {
 	size        float32
 	lineHeight  float32
 	padding     float32
-	bg          ui.Color
-	fg          ui.Color
-	cursor      ui.Color
-	selection   ui.Color
+	bg          s.Color
+	fg          s.Color
+	cursor      s.Color
+	selection   s.Color
 	cursorStyle string
 }
 
 type terminalTheme struct {
-	bg, fg, cursor, selection ui.Color
+	bg, fg, cursor, selection s.Color
 }
 
 var terminalThemes = map[string]terminalTheme{
 	"default": {
-		bg:        ui.RGB(9, 12, 17),
-		fg:        ui.RGB(216, 225, 234),
-		cursor:    ui.RGB(88, 166, 255),
-		selection: ui.RGB(38, 79, 120),
+		bg:        s.RGB(9, 12, 17),
+		fg:        s.RGB(216, 225, 234),
+		cursor:    s.RGB(88, 166, 255),
+		selection: s.RGB(38, 79, 120),
 	},
 	"light": {
-		bg:        ui.Hex("#F6F8FA"),
-		fg:        ui.Hex("#24292F"),
-		cursor:    ui.Hex("#0969DA"),
-		selection: ui.Hex("#B6D7FF"),
+		bg:        s.Hex("#F6F8FA"),
+		fg:        s.Hex("#24292F"),
+		cursor:    s.Hex("#0969DA"),
+		selection: s.Hex("#B6D7FF"),
 	},
 	"solarized": {
-		bg:        ui.Hex("#002B36"),
-		fg:        ui.Hex("#839496"),
-		cursor:    ui.Hex("#93A1A1"),
-		selection: ui.Hex("#174B5A"),
+		bg:        s.Hex("#002B36"),
+		fg:        s.Hex("#839496"),
+		cursor:    s.Hex("#93A1A1"),
+		selection: s.Hex("#174B5A"),
 	},
 	"dracula": {
-		bg:        ui.Hex("#282A36"),
-		fg:        ui.Hex("#F8F8F2"),
-		cursor:    ui.Hex("#BD93F9"),
-		selection: ui.Hex("#44475A"),
+		bg:        s.Hex("#282A36"),
+		fg:        s.Hex("#F8F8F2"),
+		cursor:    s.Hex("#BD93F9"),
+		selection: s.Hex("#44475A"),
 	},
 }
 

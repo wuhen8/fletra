@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/localshell"
 	"github.com/wuhen8/fletra/internal/localssh"
@@ -90,43 +91,44 @@ func (d *desk) localSessionCommandRunning(ls *localSession) bool {
 	return true
 }
 
-func (d *desk) localView(c *ui.Context) {
-	t := c.Theme()
+func (d *desk) localView() {
 	ls := d.currentLocalSession()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if ls == nil {
-		ui.Column(c).Fill().Padding(28).Gap(10).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Row(c).Size(48, 48).Radius(24).Background(t.Accent.Alpha(0.1)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Icon(c, iconTerminal).Size(24, 24).TextColor(t.Accent)
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(28), s.Gap(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(s.Width(48), s.Height(48), s.Radius(24), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Icon(iconTerminal).Style(s.Width(24), s.Height(24), s.TextColor(s.Palette.Accent))
 			})
-			ui.Text(c, L("打开本地终端")).FontSize(15).Bold()
-			ui.Text(c, L("在当前电脑启动交互式 Shell；输入 ssh 后，右侧会自动打开这次临时连接的 SFTP 与主机概况。")).FontSize(12).TextColor(t.TextMuted)
-			if primaryIconButton(c, iconPlay, L("新建本地终端")).Clicked() {
+			ui.Text(L("打开本地终端")).Style(s.FontSize(15), s.FontWeight(s.Bold))
+			ui.Text(L("在当前电脑启动交互式 Shell；输入 ssh 后，右侧会自动打开这次临时连接的 SFTP 与主机概况。")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			primaryIconButton(iconPlay, L("新建本地终端")).OnClick(func() {
 				d.openLocalTerminal()
-			}
+			})
 		})
 		return
 	}
 
-	ui.Row(c).Grow(1).FillWidth().FillHeight().Children(func() {
+	ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if h, ok := d.localBoundHost(ls); ok && d.sidePanel != "" {
-			d.dockedTerminalWorkspace(c, h, func() {
-				ui.Column(c).FillHeight().Padding(0, 10, 10, 10).Children(func() {
-					d.localTerminalPane(c, ls)
+			d.dockedTerminalWorkspace(h, func() {
+				ui.Column().Style(s.Height(s.Fill), s.Padding(0, 10, 10, 10)).Children(func() {
+					d.localTerminalPane(ls)
 				})
 			})
 		} else {
-			ui.Column(c).Grow(1).FillHeight().Padding(0, 10, 10, 10).Children(func() {
-				d.localTerminalPane(c, ls)
+			ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Padding(0, 10, 10, 10)).Children(func() {
+				d.localTerminalPane(ls)
 			})
 			if h, ok := d.localBoundHost(ls); ok {
-				d.hostRail(c, h)
+				d.hostRail(h)
 			}
 		}
 	})
 }
 
-func (d *desk) localTerminalPane(c *ui.Context, ls *localSession) {
-	t := c.Theme()
+func (d *desk) localTerminalPane(ls *localSession) {
 	ts := ls.Term
 	screenText := ""
 	if ts != nil && ts.emu != nil {
@@ -134,82 +136,86 @@ func (d *desk) localTerminalPane(c *ui.Context, ls *localSession) {
 	}
 	running := d.localSessionRunning(ls)
 
-	d.localToolbar(c, ls)
-	d.termSearchBar(c, ts)
-	ui.Column(c).Fill().Gap(8).Children(func() {
-		ui.Column(c).Fill().Padding(2).Gap(0).Radius(16).Background(terminalSurface).
-			Border(1, t.Border).Clip().Label(L("终端区域")).Children(func() {
+	d.localToolbar(ls)
+	d.termSearchBar(ts)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(2), s.Gap(0), s.Radius(16), s.Background(terminalSurface), s.BorderWidth(1), s.BorderColor(s.Palette.
+			Border), s.Overflow(s.Clip)).Label(L("终端区域")).Children(func() {
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case ls.Err != "":
-				ui.Column(c).Grow(1).Padding(28).Gap(10).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-					ui.Row(c).Size(44, 44).Radius(22).Background(terminalError.Alpha(0.12)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Icon(c, iconAlert).Size(24, 24).TextColor(terminalError)
+				ui.Column().Style(s.Grow(1), s.Padding(28), s.Gap(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Row().Style(s.Width(44), s.Height(44), s.Radius(22), s.Background(terminalError.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+						ui.Icon(iconAlert).Style(s.Width(24), s.Height(24), s.TextColor(terminalError))
 					})
-					ui.Text(c, L("本地终端启动失败")).FontSize(14).Bold().TextColor(terminalInk)
-					ui.Text(c, ls.Err).FontSize(12).TextColor(terminalError).TextAlign(ui.Center).Selectable()
-					ui.Row(c).Gap(8).Children(func() {
-						if primaryIconButton(c, iconRefresh, L("重试")).Clicked() {
+					ui.Text(L("本地终端启动失败")).Style(s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(terminalInk))
+					ui.Text(ls.Err).Style(s.FontSize(12), s.TextColor(terminalError), s.TextAlign(s.Center)).Selectable()
+					ui.Row().Style(s.Gap(8)).Children(func() {
+						primaryIconButton(iconRefresh, L("重试")).OnClick(func() {
 							d.startLocalSession(ls)
-						}
-						if ui.Button(c, L("返回总览")).Clicked() {
+						})
+						ui.Button(L("返回总览")).OnClick(func() {
 							d.goOverview()
-						}
+						})
 					})
 				})
 			case ls.Starting:
-				ui.Column(c).Grow(1).Gap(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-					ui.Text(c, L("正在启动本地 Shell…")).FontSize(13).Bold().TextColor(terminalInk)
-					ui.Text(c, ls.ShellPath).FontSize(11).TextColor(terminalMuted).SingleLine()
-					ui.Spinner(c)
+				ui.Column().Style(s.Grow(1), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Text(L("正在启动本地 Shell…")).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
+					ui.Text(ls.ShellPath).Style(s.FontSize(11), s.TextColor(terminalMuted), s.SingleLine(true))
+					ui.Spinner()
 				})
 			case !running && screenText == "":
-				ui.Column(c).Grow(1).Padding(20).Gap(8).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-					ui.Row(c).Size(42, 42).Radius(21).Background(terminalAccent.Alpha(0.12)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-						ui.Icon(c, iconTerminal).Size(21, 21).TextColor(terminalAccent)
+				ui.Column().Style(s.Grow(1), s.Padding(20), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Row().Style(s.Width(42), s.Height(42), s.Radius(21), s.Background(terminalAccent.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+						ui.Icon(iconTerminal).Style(s.Width(21), s.Height(21), s.TextColor(terminalAccent))
 					})
-					ui.Text(c, L("本地 Shell 已结束")).FontSize(13).Bold().TextColor(terminalInk)
+					ui.Text(L("本地 Shell 已结束")).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
 					if ls.Ended != "" {
-						ui.Text(c, ls.Ended).FontSize(11).TextColor(terminalMuted).TextAlign(ui.Center)
+						ui.Text(ls.Ended).Style(s.FontSize(11), s.TextColor(terminalMuted), s.TextAlign(s.Center))
 					}
-					if primaryIconButton(c, iconPlay, L("重新启动")).Clicked() {
+					primaryIconButton(iconPlay, L("重新启动")).OnClick(func() {
 						d.startLocalSession(ls)
-					}
+					})
 				})
 			default:
-				canvas := d.localTerminalCanvas(c, ls, ts, ts.handle.Focused(c))
+				canvas := d.localTerminalCanvas(ls, ts, ts.handle.Focused())
 				if running && !ts.search.active {
 					if ts.wantFocus {
 						ts.wantFocus = false
-						ts.handle.Focus(c)
+						ts.handle.Focus()
 					}
 					canvas.AutoFocus()
 				}
 			}
-			d.commandDock(c, ls.ID)
+			d.commandDock(ls.ID)
 		})
 	})
 }
 
-func (d *desk) localTerminalCanvas(c *ui.Context, ls *localSession, ts *termState, focused bool) ui.Element {
+func (d *desk) localTerminalCanvas(ls *localSession, ts *termState, focused bool) ui.Element {
 	running := d.localSessionRunning(ls)
-	canvas := ui.Box(c).Grow(1).FillWidth().FillHeight().Focusable().FocusRing(false).
-		Label(L("本地终端 ") + filepathBase(ls.ShellPath)).Cursor(ui.CursorText).
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
+	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+	// TODO(mygo 1.0): InputMethod is gone: el.TextInputClient(client), or el.TextClient(tc)
+	// TODO(mygo 1.0): TextCaret is gone: the text client reports its caret (el.TextInputClient, el.TextClient)
+	canvas := ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText), s.Background(terminalSurface)).Focusable().FocusRing(false).
+		Label(L("本地终端 ") + filepathBase(ls.ShellPath)).
 		TextCaret(ts.inputCaret()).InputMethod(!d.settings.TerminalDisableIME).
 		Bind(&ts.handle).
-		Background(terminalSurface).
 		Draw(func(p *ui.Painter, r ui.Rect) {
-			d.drawTerminalLocked(p, r, ts, ts.handle.Focused(c))
+			d.drawTerminalLocked(p, r, ts, ts.handle.Focused())
 		}).
 		OnClick(func() {
 			d.termFocus = "local"
 			d.currentLocal = ls.ID
-			ts.handle.Focus(c)
+			ts.handle.Focus()
 		}).
 		HandleInput(func(ev ui.InputEvent) bool {
 			if ev.Kind == ui.InputPointerDown {
 				if ev.Button == 1 {
 					if d.settings.RightClickPaste && running {
-						ts.handle.Focus(c)
+						ts.handle.Focus()
 						d.pasteTerminal(ts)
 						return true
 					}
@@ -220,34 +226,35 @@ func (d *desk) localTerminalCanvas(c *ui.Context, ls *localSession, ts *termStat
 				}
 				d.termFocus = "local"
 				d.currentLocal = ls.ID
-				ts.handle.Focus(c)
+				ts.handle.Focus()
 			}
-			d.localTerminalInput(c, ls, ts, ev)
+			d.localTerminalInput(ls, ts, ev)
 			return true
 		})
 	canvas.PopoverMenu(func(m *ui.Menu) { d.localTerminalMenuFor(m, ls) })
 	return canvas
 }
 
-func (d *desk) localToolbar(c *ui.Context, ls *localSession) {
-	t := c.Theme()
+func (d *desk) localToolbar(ls *localSession) {
 	h, bound := d.localBoundHost(ls)
-	ui.Row(c).Gap(7).AlignItems(ui.Center).Padding(0, 2, 0, 1).Children(func() {
+	ui.Row().Style(s.Gap(7), s.Align(s.Center), s.Padding(0, 2, 0, 1)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !bound {
-			ui.Icon(c, iconPlug).Size(14, 14).TextColor(t.TextMuted)
+			ui.Icon(iconPlug).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
 			hint := L("本地终端 · 输入 ssh 后自动打开右侧 SFTP，目标只保留到本次会话结束")
 			if ls.ControlErr != "" {
 				hint = ls.ControlErr
 			}
-			ui.Text(c, hint).FontSize(11).TextColor(t.TextMuted).Grow(1).SingleLine()
+			ui.Text(hint).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true))
 			return
 		}
-		ui.Icon(c, iconActivity).Size(14, 14).TextColor(t.Accent)
-		ui.Text(c, L("临时 SSH")).FontSize(10).TextColor(t.TextMuted)
-		ui.Text(c, h.Name).FontSize(12).Bold().SingleLine()
-		ui.Text(c, fmt.Sprintf("%s · %s:%d", valueOr(h.Username, L("默认用户")), h.Address, h.Port)).FontSize(10).TextColor(t.TextMuted).SingleLine()
-		ui.Row(c).Grow(1)
-		if ui.Button(c, L("SFTP")).Clicked() {
+		ui.Icon(iconActivity).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Accent))
+		ui.Text(L("临时 SSH")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+		ui.Text(h.Name).Style(s.FontSize(12), s.FontWeight(s.Bold), s.SingleLine(true))
+		ui.Textf("%s · %s:%d", valueOr(h.Username, L("默认用户")), h.Address, h.Port).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+		ui.Row().Style(s.Grow(1))
+		// TODO(mygo 1.0): this handler changes d.sidePanel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		ui.Button(L("SFTP")).OnClick(func() {
 			if d.sidePanel == sidePanelFiles {
 				d.closeSidePanel()
 			} else {
@@ -257,18 +264,18 @@ func (d *desk) localToolbar(c *ui.Context, ls *localSession) {
 					d.loadFiles(h.ID, d.filesDir)
 				}
 			}
-		}
-		if ui.Button(c, L("主机概况")).Clicked() {
+		})
+		ui.Button(L("主机概况")).OnClick(func() {
 			if d.sidePanel == sidePanelStats {
 				d.closeSidePanel()
 			} else {
 				d.sidePanel = sidePanelStats
 				d.loadHostStats(h, true)
 			}
-		}
-		if ui.Button(c, L("关闭临时连接")).Clicked() {
+		})
+		ui.Button(L("关闭临时连接")).OnClick(func() {
 			d.clearLocalTarget(ls)
-		}
+		})
 	})
 }
 

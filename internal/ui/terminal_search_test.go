@@ -16,7 +16,8 @@ func TestTerminalCtrlFReachesShell(t *testing.T) {
 	w := &captureTermWriter{}
 	ts.shell = w
 
-	d.terminalInput(nil, ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyF, Mods: ui.Ctrl})
+	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyF, Mods: ui.Ctrl})
 	if ts.search.active {
 		t.Fatal("plain Ctrl+F opened the search bar")
 	}
@@ -38,7 +39,8 @@ func TestTerminalSearchChordOpensSearch(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		mods = ui.Super
 	}
-	d.terminalInput(nil, ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyF, Mods: mods})
+	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
+	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyF, Mods: mods})
 	if !ts.search.active {
 		t.Fatal("search chord did not open the search bar")
 	}

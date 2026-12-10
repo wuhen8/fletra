@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/auth"
 	"github.com/wuhen8/fletra/internal/hostproto"
@@ -38,6 +39,7 @@ func (d *desk) prepareBatch(ids []string, kind string) {
 	}
 	d.batchDone = 0
 	d.batchTotal = len(ids)
+	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	d.batchList = ui.ListState{}
 	d.batchStarted = time.Now()
 	if kind == "exec" {
@@ -47,88 +49,93 @@ func (d *desk) prepareBatch(ids []string, kind string) {
 	}
 }
 
-func (d *desk) batchView(c *ui.Context) {
-	t := c.Theme()
+func (d *desk) batchView() {
 	if len(d.batchOrder) == 0 && !d.batchRunning {
-		d.batchEmpty(c)
+		d.batchEmpty()
 		return
 	}
-	ui.Column(c).Fill().Padding(18, 22, 16, 22).Gap(12).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			seg := ui.Segmented(c, &d.batchTab, L("批量登录"), L("批量执行"), L("批量上传")).Label(L("批量操作"))
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(18, 22, 16, 22), style.Gap(12)).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): ui.Segmented takes a signal in 1.0, not a pointer: keep d.batchTab in a *ui.Signal and pass it
+			seg := ui.Segmented(&d.batchTab, L("批量登录"), L("批量执行"), L("批量上传")).Label(L("批量操作"))
 			seg.Disabled(d.batchRunning)
-			d.batchGroupPicker(c, 180)
-			ui.Row(c).Grow(1)
-			ui.Textf(c, L("%d 台主机"), len(d.batchOrder)).FontSize(11).TextColor(t.TextMuted)
+			d.batchGroupPicker(180)
+			ui.Row().Style(style.Grow(1))
+			ui.Textf(L("%d 台主机"), len(d.batchOrder)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 		})
 
 		switch d.batchTab {
 		case 1:
-			d.batchExecForm(c)
+			d.batchExecForm()
 		case 2:
-			d.batchUploadForm(c)
+			d.batchUploadForm()
 		default:
-			d.batchLoginForm(c)
+			d.batchLoginForm()
 		}
 
-		card(c, func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, L("结果")).FontSize(14).Bold()
+		card(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text(L("结果")).Style(style.FontSize(14), style.FontWeight(style.Bold))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if d.batchTotal > 0 {
-					ui.Textf(c, "%d / %d", d.batchDone, d.batchTotal).FontSize(11).TextColor(t.TextMuted)
+					ui.Textf("%d / %d", d.batchDone, d.batchTotal).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 				}
-				ui.Row(c).Grow(1)
+				ui.Row().Style(style.Grow(1))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if d.batchRunning {
-					ui.Text(c, L("进行中")).FontSize(11).TextColor(t.Warning)
+					ui.Text(L("进行中")).Style(style.FontSize(11), style.TextColor(style.Palette.Warning))
 				}
 			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.batchTotal > 0 {
 				v := float64(d.batchDone) / float64(d.batchTotal)
 				if d.batchRunning && v < 0.02 {
 					v = -1
 				}
-				ui.Progress(c, v).Label(d.batchProgressLabel())
+				ui.ProgressBar(v).Label(d.batchProgressLabel())
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(d.batchOrder) == 0 {
-				ui.Text(c, L("没有可显示的结果。")).FontSize(11).TextColor(t.TextMuted)
+				ui.Text(L("没有可显示的结果。")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 				return
 			}
 			d.batchList.Key = func(i int) any { return d.batchOrder[i] }
 			d.batchList.Label = func(i int) string { return hostSummaryOr(d, d.batchOrder[i]).Name }
 			d.batchList.FollowEnd = true
-			ui.List(c, &d.batchList, len(d.batchOrder), func(i int) {
-				d.batchRow(c, d.batchOrder[i])
-			}).Grow(1).Gap(8).Padding(2)
-		}).Grow(1)
+			// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+			ui.List(&d.batchList, len(d.batchOrder), func(i int) {
+				d.batchRow(d.batchOrder[i])
+			}).Style(style.Grow(1), style.Gap(8), style.Padding(2))
+		}).Style(style.Grow(1))
 	})
 }
 
-func (d *desk) batchEmpty(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c).Fill().Padding(24).Children(func() {
-		ui.Column(c).Fill().AlignItems(ui.Center).Justify(ui.Center).Gap(12).Children(func() {
-			ui.Row(c).Size(52, 52).Radius(26).Background(t.Accent.Alpha(0.1)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-				ui.Icon(c, iconLayers).Size(25, 25).TextColor(t.Accent)
+func (d *desk) batchEmpty() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(24)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(12)).Children(func() {
+			// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(style.Width(52), style.Height(52), style.Radius(26), style.Background(style.Palette.Accent.Alpha(0.1)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+				ui.Icon(iconLayers).Style(style.Width(25), style.Height(25), style.TextColor(style.Palette.Accent))
 			})
-			ui.Text(c, L("先选择要操作的主机")).FontSize(18).Bold()
-			ui.Text(c, L("在左侧用 ⌘/Ctrl 点击选择主机或分组后，再使用批量登录、批量执行或批量上传。")).FontSize(12).TextColor(t.TextMuted)
-			ui.Row(c).Gap(8).AlignItems(ui.End).Children(func() {
-				d.batchGroupPicker(c, 200)
-				if primaryIconButton(c, iconCheck, L("全选所有主机")).Clicked() {
+			ui.Text(L("先选择要操作的主机")).Style(style.FontSize(18), style.FontWeight(style.Bold))
+			ui.Text(L("在左侧用 ⌘/Ctrl 点击选择主机或分组后，再使用批量登录、批量执行或批量上传。")).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			ui.Row().Style(style.Gap(8), style.Align(style.End)).Children(func() {
+				d.batchGroupPicker(200)
+				primaryIconButton(iconCheck, L("全选所有主机")).OnClick(func() {
 					for _, h := range d.hosts {
 						d.selection.Add(h.ID)
 					}
 					d.prepareBatch(d.selectedIDs(), d.batchKind)
-				}
-				if ui.Button(c, L("返回总览")).Clicked() {
+				})
+				ui.Button(L("返回总览")).OnClick(func() {
 					d.goOverview()
-				}
+				})
 			})
 		})
 	})
 }
 
-func (d *desk) batchGroupPicker(c *ui.Context, width float32) {
+func (d *desk) batchGroupPicker(width float32) {
 	groups := d.hostGroups()
 	opts := []string{L("按分组加入…")}
 	opts = append(opts, groups...)
@@ -136,7 +143,10 @@ func (d *desk) batchGroupPicker(c *ui.Context, width float32) {
 	if choice == "" || !containsOption(opts, choice) {
 		choice = opts[0]
 	}
-	if ui.Select(c, &choice, opts).Label(L("分组")).Width(width).Disabled(d.batchRunning).Changed() {
+	// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	if ui.Select(&choice, opts).Label(L("分组")).Style(style.Width(width)).Disabled(d.batchRunning).Changed() {
 		if choice == opts[0] {
 			return
 		}
@@ -164,40 +174,45 @@ func containsOption(list []string, value string) bool {
 	return false
 }
 
-func (d *desk) batchLoginForm(c *ui.Context) {
-	t := c.Theme()
-	card(c, func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Gap(2).Grow(1).Children(func() {
-				ui.Text(c, L("批量登录")).FontSize(14).Bold()
-				ui.Text(c, L("每台主机按自己的认证配置登录；未单独指定的密码或密钥自动回退到默认凭据（若已设置）。")).
-					FontSize(11).TextColor(t.TextMuted)
+func (d *desk) batchLoginForm() {
+	card(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Column().Style(style.Gap(2), style.Grow(1)).Children(func() {
+				ui.Text(L("批量登录")).Style(style.FontSize(14), style.FontWeight(style.Bold))
+				ui.Text(L("每台主机按自己的认证配置登录；未单独指定的密码或密钥自动回退到默认凭据（若已设置）。")).
+					Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !d.batchRunning {
-				if primaryIconButton(c, iconPlug, L("开始批量登录")).Clicked() {
+				primaryIconButton(iconPlug, L("开始批量登录")).OnClick(func() {
 					d.startBatchLogin()
-				}
+				})
 			} else {
-				if ui.Button(c, L("停止")).Clicked() {
+				ui.Button(L("停止")).OnClick(func() {
 					d.stopBatch()
-				}
+				})
 			}
 		})
-		ui.Row(c).Gap(12).AlignItems(ui.End).Children(func() {
+		ui.Row().Style(style.Gap(12), style.Align(style.End)).Children(func() {
 			opt := authModeChoiceLabel(d.batchAuthMode)
-			ui.Field(c, L("本次认证方式"), func() {
-				if ui.Select(c, &opt, []string{L("按主机配置"), L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}).Label(L("本次认证方式")).Changed() {
+			ui.Field(L("本次认证方式"), func() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				if ui.Select(&opt, []string{L("按主机配置"), L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}).Label(L("本次认证方式")).Changed() {
 					d.batchAuthMode = authModeChoice(opt)
 				}
-			}).Width(220)
-			ui.Field(c, L("本次密码（可选）"), func() {
-				ui.TextInput(c, &d.batchPassword).Height(34).Password().
-					Placeholder(L("输入一个密码，统一用于这批主机")).Label(L("本次密码"))
-			}).Grow(1)
+			}).Style(style.Width(220))
+			ui.Field(L("本次密码（可选）"), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.batchPassword in a *ui.Signal and pass it
+				ui.TextInput(&d.batchPassword).Password(true).
+					Placeholder(L("输入一个密码，统一用于这批主机")).Style(style.Height(34)).
+					Label(L("本次密码"))
+			}).Style(style.Grow(1))
 		})
-		ui.Text(c, L("本次密码只用于这次批量登录，不会写入任何主机或凭据库；留空则使用每台主机已保存的密码或默认凭据。")).
-			FontSize(10).TextColor(t.TextMuted)
-		d.selectionChips(c)
+		ui.Text(L("本次密码只用于这次批量登录，不会写入任何主机或凭据库；留空则使用每台主机已保存的密码或默认凭据。")).
+			Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
+		d.selectionChips()
 	})
 }
 
@@ -227,52 +242,58 @@ func authModeChoice(label string) string {
 	}
 }
 
-func (d *desk) batchExecForm(c *ui.Context) {
-	t := c.Theme()
-	card(c, func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Gap(2).Grow(1).Children(func() {
-				ui.Text(c, L("批量执行")).FontSize(14).Bold()
-				ui.Text(c, L("同一条 Shell 命令在每台主机上并行执行，输出按主机分开显示。")).
-					FontSize(11).TextColor(t.TextMuted)
+func (d *desk) batchExecForm() {
+	card(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Column().Style(style.Gap(2), style.Grow(1)).Children(func() {
+				ui.Text(L("批量执行")).Style(style.FontSize(14), style.FontWeight(style.Bold))
+				ui.Text(L("同一条 Shell 命令在每台主机上并行执行，输出按主机分开显示。")).
+					Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !d.batchRunning {
-				if primaryIconButton(c, iconPlay, L("运行命令")).Clicked() {
+				primaryIconButton(iconPlay, L("运行命令")).OnClick(func() {
 					d.startBatchExec()
-				}
+				})
 			} else {
-				if ui.Button(c, L("停止")).Clicked() {
+				ui.Button(L("停止")).OnClick(func() {
 					d.stopBatch()
-				}
+				})
 			}
 		})
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, L("执行身份")).FontSize(11).TextColor(t.TextMuted)
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(L("执行身份")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			mode := L("普通用户执行")
 			if d.batchExecAs == ExecAsRoot {
 				mode = L("root 执行")
 			}
-			if ui.Select(c, &mode, []string{L("普通用户执行"), L("root 执行")}).Label(L("批量执行身份")).Width(180).Changed() {
+			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep mode in a *ui.Signal and pass it
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			if ui.Select(&mode, []string{L("普通用户执行"), L("root 执行")}).Label(L("批量执行身份")).Style(style.Width(180)).Changed() {
 				if mode == L("root 执行") {
 					d.batchExecAs = ExecAsRoot
 				} else {
 					d.batchExecAs = ExecAsUser
 				}
 			}
-			ui.Row(c).Grow(1)
-			ui.Text(c, L("登录用户是 root 时直接执行；普通用户需要已保存 root 执行密码，用 su 提权")).FontSize(10).TextColor(t.TextMuted)
+			ui.Row().Style(style.Grow(1))
+			ui.Text(L("登录用户是 root 时直接执行；普通用户需要已保存 root 执行密码，用 su 提权")).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 		})
-		ui.TextArea(c, &d.execCommand).Height(86).Placeholder(L("例如：uname -a && df -h")).
-			Label(L("命令")).Font("monospace")
+		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.execCommand in a *ui.Signal and pass it
+		ui.TextArea(&d.execCommand).Placeholder(L("例如：uname -a && df -h")).Style(style.Height(86), style.Font("monospace")).Label(L("命令"))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if groups := d.hostGroups(); len(groups) > 0 && !d.batchRunning {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, L("按分组选择")).FontSize(11).TextColor(t.TextMuted)
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text(L("按分组选择")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 				opt := d.groupPick
 				placeholder := L("选择分组")
 				if opt == "" {
 					opt = placeholder
 				}
-				if ui.Select(c, &opt, append([]string{placeholder}, groups...)).Label(L("按分组选择")).Width(180).Changed() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				if ui.Select(&opt, append([]string{placeholder}, groups...)).Label(L("按分组选择")).Style(style.Width(180)).Changed() {
 					if opt == placeholder {
 						d.groupPick = ""
 					} else {
@@ -282,95 +303,100 @@ func (d *desk) batchExecForm(c *ui.Context) {
 						d.toast(fmt.Sprintf(L("已选中分组「%s」，可直接运行"), opt))
 					}
 				}
-				if ui.Button(c, L("选中整组")).Clicked() {
+				ui.Button(L("选中整组")).OnClick(func() {
 					if d.groupPick == "" {
 						d.toastErr(L("请先选择分组"))
 					} else {
 						d.selectGroup(d.groupPick)
 						d.prepareBatch(d.selectedIDs(), "exec")
 					}
-				}
-				ui.Row(c).Grow(1)
-				ui.Textf(c, L("当前 %d 台"), len(d.batchOrder)).FontSize(10).TextColor(t.TextMuted)
+				})
+				ui.Row().Style(style.Grow(1))
+				ui.Textf(L("当前 %d 台"), len(d.batchOrder)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 			})
 		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Textf(c, L("将在 %d 台主机上运行"), len(d.batchOrder)).FontSize(10).TextColor(t.TextMuted)
-			ui.Row(c).Grow(1)
-			if ui.Button(c, L("填入示例")).Clicked() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Textf(L("将在 %d 台主机上运行"), len(d.batchOrder)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
+			ui.Row().Style(style.Grow(1))
+			// TODO(mygo 1.0): this handler changes d.execCommand, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			ui.Button(L("填入示例")).OnClick(func() {
 				d.execCommand = "uname -a && uptime"
-			}
+			})
 		})
-		d.selectionChips(c)
+		d.selectionChips()
 	})
 }
 
-func (d *desk) batchUploadForm(c *ui.Context) {
-	t := c.Theme()
-	card(c, func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Gap(2).Grow(1).Children(func() {
-				ui.Text(c, L("批量上传")).FontSize(14).Bold()
-				ui.Text(c, L("把同一批本地文件或整个目录上传到每台主机的远端目录。")).
-					FontSize(11).TextColor(t.TextMuted)
+func (d *desk) batchUploadForm() {
+	card(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Column().Style(style.Gap(2), style.Grow(1)).Children(func() {
+				ui.Text(L("批量上传")).Style(style.FontSize(14), style.FontWeight(style.Bold))
+				ui.Text(L("把同一批本地文件或整个目录上传到每台主机的远端目录。")).
+					Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !d.batchRunning {
-				if primaryIconButton(c, iconUpload, L("开始上传")).Clicked() {
+				primaryIconButton(iconUpload, L("开始上传")).OnClick(func() {
 					d.startBatchUpload()
-				}
+				})
 			} else {
-				if ui.Button(c, L("停止")).Clicked() {
+				ui.Button(L("停止")).OnClick(func() {
 					d.stopBatch()
-				}
+				})
 			}
 		})
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, L("远端目录")).FontSize(11).TextColor(t.TextMuted).Width(64)
-			ui.TextInput(c, &d.uploadDir).Height(34).Placeholder(".").Label(L("远端目录")).Font("monospace").Grow(1)
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(L("远端目录")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Width(64))
+			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.uploadDir in a *ui.Signal and pass it
+			ui.TextInput(&d.uploadDir).Placeholder(".").Style(style.Height(34), style.Font("monospace"), style.Grow(1)).Label(L("远端目录"))
 		})
-		ui.Checkbox(c, &d.batchOverwrite, L("覆盖远端同名文件")).Disabled(d.batchRunning)
-		ui.Text(c, L("不勾选时，远端已存在同名目标的主机会停止上传并标错，不会覆盖。")).
-			FontSize(10).TextColor(t.TextMuted)
-		ui.Row(c).Gap(6).Children(func() {
-			if labeledIconButton(c, iconUpload, L("选择文件")).Clicked() {
+		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.batchOverwrite in a *ui.Signal and pass it
+		ui.Checkbox(&d.batchOverwrite, L("覆盖远端同名文件")).Disabled(d.batchRunning)
+		ui.Text(L("不勾选时，远端已存在同名目标的主机会停止上传并标错，不会覆盖。")).
+			Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
+		ui.Row().Style(style.Gap(6)).Children(func() {
+			labeledIconButton(iconUpload, L("选择文件")).OnClick(func() {
 				d.pickBatchUploadPaths(false)
-			}
-			if labeledIconButton(c, iconFolder, L("选择文件夹")).Clicked() {
+			})
+			labeledIconButton(iconFolder, L("选择文件夹")).OnClick(func() {
 				d.pickBatchUploadPaths(true)
-			}
+			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(d.uploadPaths) > 0 {
-				if ui.Button(c, L("清空")).Clicked() {
+				// TODO(mygo 1.0): this handler changes d.uploadPaths, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				ui.Button(L("清空")).OnClick(func() {
 					d.uploadPaths = nil
-				}
+				})
 			}
-			ui.Row(c).Grow(1)
-			ui.Textf(c, L("%d 个本地路径"), len(d.uploadPaths)).FontSize(10).TextColor(t.TextMuted)
+			ui.Row().Style(style.Grow(1))
+			ui.Textf(L("%d 个本地路径"), len(d.uploadPaths)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(d.uploadPaths) == 0 {
-			ui.Text(c, L("尚未选择本地文件。")).FontSize(11).TextColor(t.TextMuted)
+			ui.Text(L("尚未选择本地文件。")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 		} else {
-			ui.Scroll(c).MaxHeight(96).Children(func() {
-				ui.Column(c).Gap(4).Children(func() {
+			ui.ScrollView().Style(style.MaxHeight(96)).Children(func() {
+				ui.Column().Style(style.Gap(4)).Children(func() {
 					for i, p := range d.uploadPaths {
 						idx := i
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(4, 6).Radius(6).
-							Background(t.Background).Children(func() {
-							ui.Icon(c, iconFile).Size(13, 13).TextColor(t.TextMuted)
-							ui.Text(c, p).FontSize(10).TextColor(t.TextMuted).Grow(1).SingleLine()
-							if iconButtonSmall(c, iconX, L("移除")).Clicked() {
+						ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Padding(4, 6), style.Radius(6), style.Background(style.Palette.
+							Background)).Children(func() {
+							ui.Icon(iconFile).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+							ui.Text(p).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.SingleLine(true))
+							iconButtonSmall(iconX, L("移除")).OnClick(func() {
 								d.uploadPaths = append(d.uploadPaths[:idx], d.uploadPaths[idx+1:]...)
-							}
+							})
 						})
 					}
 				})
 			})
 		}
-		d.selectionChips(c)
+		d.selectionChips()
 	})
 }
 
-func (d *desk) selectionChips(c *ui.Context) {
-	t := c.Theme()
+func (d *desk) selectionChips() {
 	hosts := d.selectedHosts()
 	if len(hosts) == 0 {
 		return
@@ -383,7 +409,7 @@ func (d *desk) selectionChips(c *ui.Context) {
 		}
 		names = append(names, h.Name)
 	}
-	ui.Text(c, strings.Join(names, " · ")).FontSize(10).TextColor(t.TextMuted).SingleLine()
+	ui.Text(strings.Join(names, " · ")).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 }
 
 func (d *desk) batchProgressLabel() string {
@@ -397,80 +423,83 @@ func (d *desk) batchProgressLabel() string {
 	}
 }
 
-func (d *desk) batchRow(c *ui.Context, id string) {
-	t := c.Theme()
+func (d *desk) batchRow(id string) {
 	h := hostSummaryOr(d, id)
 	bs := d.batch[id]
 	if bs == nil {
 		bs = &batchHostState{ID: id, Status: "waiting"}
 	}
-	el := cardFlat(c, func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			statusDot(c, bs.Status, 8)
-			ui.Column(c).Gap(1).Grow(1).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, h.Name).FontSize(12).Bold().SingleLine()
+	el := cardFlat(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			statusDot(bs.Status, 8)
+			ui.Column().Style(style.Gap(1), style.Grow(1)).Children(func() {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					ui.Text(h.Name).Style(style.FontSize(12), style.FontWeight(style.Bold), style.SingleLine(true))
 					if bs.Status != "waiting" {
-						sc := statusColor(c, bs.Status)
+						sc := statusColor(bs.Status)
 						if bs.Status == "exit" && bs.ExitCode != 0 {
-							sc = t.Danger
+							sc = style.Palette.Danger
 						}
-						pill(c, batchStatusText(bs), sc)
+						pill(batchStatusText(bs), sc)
 					}
 				})
-				ui.Text(c, hostLogin(h)).FontSize(10).TextColor(t.TextMuted).SingleLine()
+				ui.Text(hostLogin(h)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if bs.Auth != "" {
-				ui.Text(c, bs.Auth).FontSize(10).TextColor(t.TextMuted)
+				ui.Text(bs.Auth).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if bs.LatencyMs > 0 {
-				ui.Textf(c, "%d ms", bs.LatencyMs).FontSize(10).TextColor(t.TextMuted)
+				ui.Textf("%d ms", bs.LatencyMs).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 			}
-			if ui.Button(c, L("打开")).Clicked() {
+			ui.Button(L("打开")).OnClick(func() {
 				d.openHost(id)
-			}
+			})
 			if !d.batchRunning {
-				if iconButton(c, iconTrash, L("删除这台主机")).Clicked() {
+				iconButton(iconTrash, L("删除这台主机")).OnClick(func() {
 					d.confirmDeleteHosts([]string{id})
-				}
+				})
 			}
 		})
 
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch d.batchKind {
 		case "login":
 			if bs.Err != "" {
-				ui.Text(c, bs.Err).FontSize(11).TextColor(t.Danger).Selectable()
+				ui.Text(bs.Err).Style(style.FontSize(11), style.TextColor(style.Palette.Danger)).Selectable()
 			} else if bs.Status == "ok" {
-				ui.Text(c, L("认证成功")+ternary(bs.ServerVersion != "", " · "+bs.ServerVersion, "")).FontSize(11).TextColor(t.Success)
+				ui.Text(L("认证成功")+ternary(bs.ServerVersion != "", " · "+bs.ServerVersion, "")).Style(style.FontSize(11), style.TextColor(style.Palette.Success))
 			}
 			if bs.HostKeyChanged {
-				if ui.Button(c, L("信任新指纹并重试")).Clicked() {
+				ui.Button(L("信任新指纹并重试")).OnClick(func() {
 					d.trustHost(id)
 					d.startBatchLoginOne(id)
-				}
+				})
 			}
 		case "exec":
 			if bs.Output != "" {
-				ui.Scroll(c).Height(150).Padding(8).Radius(6).Background(t.Background).Children(func() {
-					ui.Text(c, bs.Output).Font("monospace").FontSize(11).LineHeight(1.5).Selectable()
+				ui.ScrollView().Style(style.Height(150), style.Padding(8), style.Radius(6), style.Background(style.Palette.Background)).Children(func() {
+					ui.Text(bs.Output).Style(style.Font("monospace"), style.FontSize(11), style.LineHeight(1.5)).Selectable()
 				})
 			} else if bs.StdErr != "" {
-				ui.Scroll(c).Height(76).Padding(8).Radius(6).Background(t.Danger.Alpha(0.06)).Children(func() {
-					ui.Text(c, bs.StdErr).Font("monospace").FontSize(11).TextColor(t.Danger).Selectable()
+				// TODO(mygo 1.0): .Background(style.Palette.Danger.Alpha(0.06)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.ScrollView().Style(style.Height(76), style.Padding(8), style.Radius(6), style.Background(style.Palette.Danger.Alpha(0.06))).Children(func() {
+					ui.Text(bs.StdErr).Style(style.Font("monospace"), style.FontSize(11), style.TextColor(style.Palette.Danger)).Selectable()
 				})
 			} else if bs.Status == "running" || bs.Status == "queued" {
-				ui.Text(c, L("等待命令输出…")).FontSize(10).TextColor(t.TextMuted)
+				ui.Text(L("等待命令输出…")).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 			}
 			if bs.StdErr != "" && bs.Output != "" {
-				ui.Text(c, bs.StdErr).Font("monospace").FontSize(10).TextColor(t.Danger).Selectable()
+				ui.Text(bs.StdErr).Style(style.Font("monospace"), style.FontSize(10), style.TextColor(style.Palette.Danger)).Selectable()
 			}
 			if bs.Status == "exit" || bs.Status == "error" {
-				ui.Row(c).Gap(8).Children(func() {
+				ui.Row().Style(style.Gap(8)).Children(func() {
 					if bs.Status == "exit" {
-						ui.Textf(c, L("退出码 %d · %d ms"), bs.ExitCode, bs.LatencyMs).FontSize(10).TextColor(t.TextMuted)
+						ui.Textf(L("退出码 %d · %d ms"), bs.ExitCode, bs.LatencyMs).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 					}
 					if bs.Err != "" {
-						ui.Text(c, bs.Err).FontSize(10).TextColor(t.Danger).Grow(1)
+						ui.Text(bs.Err).Style(style.FontSize(10), style.TextColor(style.Palette.Danger), style.Grow(1))
 					}
 				})
 			}
@@ -479,12 +508,12 @@ func (d *desk) batchRow(c *ui.Context, id string) {
 			if label == "" {
 				label = L("等待开始")
 			}
-			ui.Progress(c, bs.Progress).Label(fmt.Sprintf("%s · %d/%d", label, bs.Index, bs.Total))
+			ui.ProgressBar(bs.Progress).Label(fmt.Sprintf("%s · %d/%d", label, bs.Index, bs.Total))
 			if bs.Size > 0 {
-				ui.Textf(c, "%s / %s", formatSize(bs.Sent), formatSize(bs.Size)).FontSize(10).TextColor(t.TextMuted)
+				ui.Textf("%s / %s", formatSize(bs.Sent), formatSize(bs.Size)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 			}
 			if bs.Err != "" {
-				ui.Text(c, bs.Err).FontSize(10).TextColor(t.Danger).Selectable()
+				ui.Text(bs.Err).Style(style.FontSize(10), style.TextColor(style.Palette.Danger)).Selectable()
 			}
 		}
 	})
@@ -495,18 +524,18 @@ func (d *desk) batchRow(c *ui.Context, id string) {
 			targets = d.selectedIDs()
 		}
 		el.PopoverMenu(func(m *ui.Menu) {
-			if m.Item(L("连接")).Chosen() {
+			m.Item(L("连接")).OnClick(func() {
 				if h, ok := d.host(id); ok {
 					d.openHostPrimary(h)
 				}
-			}
+			})
 			deleteLabel := L("删除")
 			if hostproto.IsAgent(hostSummaryOr(d, id).Protocol) && len(targets) == 1 {
 				deleteLabel = L("隐藏")
 			}
-			if m.Item(deleteLabel).Chosen() {
+			m.Item(deleteLabel).OnClick(func() {
 				d.confirmDeleteHosts(targets)
-			}
+			})
 		})
 	}
 }

@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func writeShot(t *testing.T, fn string, v func(*ui.Context), w, h int) {
+func writeShot(t *testing.T, fn string, v func(), w, h int) {
 	t.Helper()
 	tt := ui.NewTester(v, w, h)
 	tt.Frame()

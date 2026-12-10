@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
@@ -57,80 +58,80 @@ var (
 	iconSun         = makeIcon(`<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>`)
 )
 
-func card(c *ui.Context, fn func()) ui.Element {
-	t := c.Theme()
-	return ui.Column(c).Padding(18).Gap(12).Radius(16).
-		Background(t.Surface).Border(1, t.Border).Shadow(0, 6, 20, 0, ui.RGBA(24, 21, 30, 0.06)).Children(fn)
+func card(fn func()) ui.Element {
+	return ui.Column().Style(style.Padding(18), style.Gap(12), style.Radius(16), style.Background(style.Palette.
+		Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+		Border), style.Shadow(style.BoxShadow{X: 0, Y: 6, Blur: 20, Spread: 0, Color: style.RGBA(24, 21, 30, 0.06)})).Children(fn)
 }
 
-func cardFlat(c *ui.Context, fn func()) ui.Element {
-	t := c.Theme()
-	return ui.Column(c).Padding(14).Gap(10).Radius(14).
-		Background(t.Surface).Border(1, t.Border).Children(fn)
+func cardFlat(fn func()) ui.Element {
+	return ui.Column().Style(style.Padding(14), style.Gap(10), style.Radius(14), style.Background(style.Palette.
+		Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
+		Border)).Children(fn)
 }
 
-func sectionTitle(c *ui.Context, title, subtitle string) {
-	t := c.Theme()
-	ui.Column(c).Gap(3).Children(func() {
-		ui.Text(c, title).FontSize(15).Bold()
+func sectionTitle(title, subtitle string) {
+	ui.Column().Style(style.Gap(3)).Children(func() {
+		ui.Text(title).Style(style.FontSize(15), style.FontWeight(style.Bold))
 		if subtitle != "" {
-			ui.Text(c, subtitle).FontSize(12).TextColor(t.TextMuted)
+			ui.Text(subtitle).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 		}
 	})
 }
 
-func statusColor(c *ui.Context, status string) ui.Color {
-	t := c.Theme()
+func statusColor(status string) style.Color {
 	switch status {
 	case "connected", "online", "ok", "done", "exit", "success":
 		if status == "exit" {
-			return t.TextMuted
+			return style.Palette.TextMuted
 		}
-		return t.Success
+		return style.Palette.Success
 	case "connecting", "start", "running", "stopping", "uploading":
-		return t.Warning
+		return style.Palette.Warning
 	case "error", "failed", "partial":
-		return t.Danger
+		return style.Palette.Danger
 	case "ran":
-		return t.Accent
+		return style.Palette.Accent
 	default:
-		return t.TextMuted
+		return style.Palette.TextMuted
 	}
 }
 
-func statusDot(c *ui.Context, status string, size float32) ui.Element {
-	return ui.Box(c).Size(size, size).Radius(size / 2).Background(statusColor(c, status))
+func statusDot(status string, size float32) ui.Element {
+	// TODO(mygo 1.0): .Background(statusColor(status)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	return ui.Box().Style(style.Width(size), style.Height(size), style.Radius(size/2), style.Background(statusColor(status)))
 }
 
 // hostProtocolAccent keeps protocol hues away from the status palette: green,
 // amber and red stay reserved for connectivity, so a coloured tile never reads
 // as a connection state.
-func hostProtocolAccent(c *ui.Context, protocol string) ui.Color {
+func hostProtocolAccent(protocol string) style.Color {
+	c := ui.Current()
 	if c.Theme().Dark {
 		switch hostproto.NormalizeProtocol(protocol) {
 		case ProtocolTelnet:
-			return ui.Hex("#A3B5CA")
+			return style.Hex("#A3B5CA")
 		case ProtocolSerial:
-			return ui.Hex("#62C0D7")
+			return style.Hex("#62C0D7")
 		case ProtocolFTP:
-			return ui.Hex("#BFA0DF")
+			return style.Hex("#BFA0DF")
 		case ProtocolAgent:
-			return ui.Hex("#DE9AB4")
+			return style.Hex("#DE9AB4")
 		default:
-			return ui.Hex("#85ADF0")
+			return style.Hex("#85ADF0")
 		}
 	}
 	switch hostproto.NormalizeProtocol(protocol) {
 	case ProtocolTelnet:
-		return ui.Hex("#5F728A")
+		return style.Hex("#5F728A")
 	case ProtocolSerial:
-		return ui.Hex("#2A7F99")
+		return style.Hex("#2A7F99")
 	case ProtocolFTP:
-		return ui.Hex("#7952A2")
+		return style.Hex("#7952A2")
 	case ProtocolAgent:
-		return ui.Hex("#A75B78")
+		return style.Hex("#A75B78")
 	default:
-		return ui.Hex("#3E70C0")
+		return style.Hex("#3E70C0")
 	}
 }
 
@@ -152,36 +153,39 @@ func hostProtocolIcon(protocol string) *ui.SVG {
 // hostPresence returns the dot colour and whether the dot is filled. Hollow
 // grey rings read as absent at a glance; only present states get a solid,
 // brighter dot.
-func hostPresence(c *ui.Context, status string) (ui.Color, bool) {
+func hostPresence(status string) (style.Color, bool) {
+	c := ui.Current()
 	t := c.Theme()
 	switch status {
 	case "connected", "online":
 		if t.Dark {
-			return ui.Hex("#67D98C"), true
+			return style.Hex("#67D98C"), true
 		}
-		return ui.Hex("#2E9C58"), true
+		return style.Hex("#2E9C58"), true
 	case "connecting":
-		return t.Warning, true
+		return style.Palette.Warning, true
 	case "error", "failed":
-		return t.Danger, true
+		return style.Palette.Danger, true
 	case "waiting":
-		return t.Warning, false
+		return style.Palette.Warning, false
 	default:
-		return t.TextMuted, false
+		return style.Palette.TextMuted, false
 	}
 }
 
-func hostPresenceColor(c *ui.Context, status string) ui.Color {
-	col, _ := hostPresence(c, status)
+func hostPresenceColor(status string) style.Color {
+	col, _ := hostPresence(status)
 	return col
 }
 
-func hostPresenceDot(c *ui.Context, status string) ui.Element {
-	color, filled := hostPresence(c, status)
-	dot := ui.Box(c).Size(7, 7).Radius(3.5)
+func hostPresenceDot(status string) ui.Element {
+	color, filled := hostPresence(status)
+	dot := ui.Box().Style(style.Width(7), style.Height(7), style.Radius(3.5))
 	if filled {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		dot.Background(color)
 	} else {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 		dot.Border(1, color.Alpha(0.55))
 	}
 	return dot
@@ -191,41 +195,48 @@ func hostPresenceDot(c *ui.Context, status string) ui.Element {
 // badge puts presence on the tile's bottom-right corner so the row keeps a
 // single leading mark instead of a dot plus an icon. Table rows omit the
 // badge because they already have a dedicated status column.
-func hostProtocolTile(c *ui.Context, protocol, status string, withStatus bool) ui.Element {
-	t := c.Theme()
-	accent := hostProtocolAccent(c, protocol)
-	tile := ui.Box(c).Size(22, 22).Radius(7).
-		Background(accent.Alpha(0.11)).Border(1, accent.Alpha(0.22)).
+func hostProtocolTile(protocol, status string, withStatus bool) ui.Element {
+	accent := hostProtocolAccent(protocol)
+	// TODO(mygo 1.0): .Background(accent.Alpha(0.11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Border(accent.Alpha(0.22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	tile := ui.Box().Style(style.Width(22), style.Height(22), style.Radius(7), style.Background(accent.Alpha(0.11)), style.BorderWidth(1), style.BorderColor(accent.Alpha(0.22))).
 		Label(hostproto.Label(protocol)).Tooltip(hostproto.Label(protocol))
 	if withStatus {
 		tile = tile.Label(hostproto.Label(protocol) + " · " + statusText(status)).
 			Tooltip(hostproto.Label(protocol) + " · " + statusText(status))
 		if status == "connected" || status == "online" {
-			presence := hostPresenceColor(c, status)
+			presence := hostPresenceColor(status)
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
 			tile.Border(1.35, presence.Alpha(0.62)).Shadow(0, 0, 7, 0, presence.Alpha(0.14))
 		}
 	}
 	return tile.Children(func() {
-		ui.Row(c).FillWidth().FillHeight().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Icon(c, hostProtocolIcon(protocol)).Size(12, 12).TextColor(accent)
+		ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(hostProtocolIcon(protocol)).Style(style.Width(12), style.Height(12), style.TextColor(accent))
 		})
 		if !withStatus {
 			return
 		}
-		color, filled := hostPresence(c, status)
-		badge := ui.Box(c).Size(9, 9).Radius(4.5).Absolute().Right(-2).Bottom(-2).Border(1.5, t.Surface)
+		color, filled := hostPresence(status)
+		badge := ui.Box().Style(style.Width(9), style.Height(9), style.Radius(4.5), style.Position(style.Absolute), style.Right(-2), style.Bottom(-2), style.BorderWidth(1.5), style.BorderColor(style.Palette.Surface))
 		if filled {
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			badge.Background(color).Shadow(0, 0, 6, 0, color.Alpha(0.42))
 		} else {
-			badge.Background(t.Surface).Border(1.5, t.TextMuted.Alpha(0.50))
+			// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			badge.Background(style.Palette.Surface).Border(1.5, style.Palette.TextMuted.Alpha(0.50))
 		}
 	})
 }
 
-func pill(c *ui.Context, text string, color ui.Color) ui.Element {
-	el := ui.Row(c).Gap(5).AlignItems(ui.Center).Padding(3, 8).Radius(999).
-		Background(color.Alpha(0.12)).Children(func() {
-		ui.Text(c, text).FontSize(11).TextColor(color)
+func pill(text string, color style.Color) ui.Element {
+	// TODO(mygo 1.0): .Background(color.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	el := ui.Row().Style(style.Gap(5), style.Align(style.Center), style.Padding(3, 8), style.Radius(999), style.Background(color.Alpha(0.12))).Children(func() {
+		ui.Text(text).Style(style.FontSize(11), style.TextColor(color))
 	})
 	return el
 }
@@ -238,45 +249,43 @@ const (
 // iconButton is a square, icon-only button. The explicit size, zero padding
 // and centered layout keep the glyph optically in the middle at every call
 // site instead of letting the button's text padding decide its shape.
-func iconButton(c *ui.Context, icon *ui.SVG, label string) ui.Element {
-	return iconButtonSized(c, icon, label, iconButtonSize, iconButtonIcon)
+func iconButton(icon *ui.SVG, label string) ui.Element {
+	return iconButtonSized(icon, label, iconButtonSize, iconButtonIcon)
 }
 
 // iconButtonSmall is the compact variant for dense rows such as removable
 // attachment/path chips. It is square too and keeps the same optical center.
-func iconButtonSmall(c *ui.Context, icon *ui.SVG, label string) ui.Element {
-	return iconButtonSized(c, icon, label, 24, 12)
+func iconButtonSmall(icon *ui.SVG, label string) ui.Element {
+	return iconButtonSized(icon, label, 24, 12)
 }
 
-func iconButtonSized(c *ui.Context, icon *ui.SVG, label string, size, glyph float32) ui.Element {
-	t := c.Theme()
-	return ui.Button(c, "").Label(label).Tooltip(label).
-		Size(size, size).Padding(0).Border(0, t.Border).TextColor(t.TextMuted).
-		AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-		ui.Icon(c, icon).Size(glyph, glyph)
+func iconButtonSized(icon *ui.SVG, label string, size, glyph float32) ui.Element {
+	return ui.Button("").Label(label).Tooltip(label).
+		Style(style.Width(size), style.Height(size), style.Padding(0), style.BorderWidth(0), style.BorderColor(style.Palette.Border), style.TextColor(style.Palette.TextMuted), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+		ui.Icon(icon).Style(style.Width(glyph), style.Height(glyph))
 	})
 }
 
-func labeledIconButton(c *ui.Context, icon *ui.SVG, label string) ui.Element {
-	return ui.Button(c, "").Label(label).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-		ui.Row(c).Gap(6).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Icon(c, icon).Size(15, 15)
-			ui.Text(c, label).FontSize(13)
+func labeledIconButton(icon *ui.SVG, label string) ui.Element {
+	return ui.Button("").Label(label).Style(style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Grow(1), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Icon(icon).Style(style.Width(15), style.Height(15))
+			ui.Text(label).Style(style.FontSize(13))
 		})
 	})
 }
 
-func primaryIconButton(c *ui.Context, icon *ui.SVG, label string) ui.Element {
-	return ui.PrimaryButton(c, "").AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-		ui.Row(c).Gap(6).Grow(1).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Icon(c, icon).Size(15, 15)
-			ui.Text(c, label).FontSize(13)
+func primaryIconButton(icon *ui.SVG, label string) ui.Element {
+	return ui.PrimaryButton("").Style(style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Grow(1), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Icon(icon).Style(style.Width(15), style.Height(15))
+			ui.Text(label).Style(style.FontSize(13))
 		})
 	})
 }
 
-func divider(c *ui.Context) {
-	ui.Box(c).Height(1).FillWidth().Background(c.Theme().Border)
+func divider() {
+	ui.Box().Style(style.Height(1), style.Width(style.Fill), style.Background(style.Palette.Border))
 }
 
 func formatSize(n int64) string {

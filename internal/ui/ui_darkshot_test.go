@@ -8,7 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func writeDarkShot(t *testing.T, fn string, v func(*ui.Context), w, h int) {
+func writeDarkShot(t *testing.T, fn string, v func(), w, h int) {
 	t.Helper()
 	tt := ui.NewTesterWith(v, w, h, ui.TesterOptions{Dark: true})
 	tt.Frame()

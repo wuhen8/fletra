@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/agentproto"
 	"github.com/wuhen8/fletra/internal/hostproto"
@@ -31,55 +32,62 @@ func (d *desk) syncAgentStatuses() {
 	}
 }
 
-func (d *desk) agentStatsPanel(c *ui.Context, h HostSummary) {
-	t := c.Theme()
+func (d *desk) agentStatsPanel(h HostSummary) {
 	snap, ok := d.app.Agents.Snapshot(h.AgentID)
 	broker := d.app.Agents.BrokerState()
 	status := d.status[h.ID]
 
-	ui.Scroll(c).Grow(1).Children(func() {
-		ui.Column(c).Gap(10).Children(func() {
-			ui.Column(c).Padding(12).Gap(8).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Badge(c, statusText(status)).Background(statusColor(c, status).Alpha(0.12)).TextColor(statusColor(c, status))
-					ui.Badge(c, "MQTT").Background(t.Accent.Alpha(0.10)).TextColor(t.Accent)
-					ui.Text(c, L("最近上报 ")+agentLastSeen(snap, ok)).FontSize(10).TextColor(t.TextMuted).Grow(1).SingleLine()
+	ui.ScrollView().Style(s.Grow(1)).Children(func() {
+		ui.Column().Style(s.Gap(10)).Children(func() {
+			ui.Column().Style(s.Padding(12), s.Gap(8), s.Radius(12), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					// TODO(mygo 1.0): .Background(statusColor(status).Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .TextColor(statusColor(status)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Badge(statusText(status)).Style(s.Background(statusColor(status).Alpha(0.12)), s.TextColor(statusColor(status)))
+					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Badge("MQTT").Style(s.Background(s.Palette.Accent.Alpha(0.10)), s.TextColor(s.Palette.Accent))
+					ui.Text(L("最近上报 ")+agentLastSeen(snap, ok)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true))
 				})
-				ui.Text(c, hostProtocolLine(h)).Font("monospace").FontSize(10).TextColor(t.TextMuted).SingleLine().Selectable()
+				ui.Text(hostProtocolLine(h)).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).Selectable()
 			})
 
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if broker.State == "error" || broker.State == "disabled" {
-				ui.Row(c).Padding(9, 10).Gap(7).AlignItems(ui.Center).Radius(9).
-					Background(t.Danger.Alpha(0.08)).Border(1, t.Danger.Alpha(0.22)).Children(func() {
-					ui.Icon(c, iconAlert).Size(14, 14).TextColor(t.Danger)
-					ui.Text(c, ternary(broker.State == "disabled", L("MQTT Agent 未启用。"), L("Broker 异常：")+broker.Error)).FontSize(10).TextColor(t.Danger).Grow(1)
-					if ui.Button(c, L("设置")).Clicked() {
+				// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Border(s.Palette.Danger.Alpha(0.22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(s.Padding(9, 10), s.Gap(7), s.Align(s.Center), s.Radius(9), s.Background(s.Palette.
+					Danger.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(s.Palette.
+					Danger.Alpha(0.22))).Children(func() {
+					ui.Icon(iconAlert).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Danger))
+					ui.Text(ternary(broker.State == "disabled", L("MQTT Agent 未启用。"), L("Broker 异常：")+broker.Error)).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.Grow(1))
+					// TODO(mygo 1.0): this handler changes d.settingsTab, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					ui.Button(L("设置")).OnClick(func() {
 						d.settingsTab = "agent"
 						d.openSettings()
-					}
+					})
 				})
 			}
 
-			ui.Row(c).Gap(8).Children(func() {
-				d.agentMetricCard(c, L("CPU"), agentPercent(snap, ok, true), L("系统占用"), t.Accent)
-				d.agentMetricCard(c, L("内存"), agentPercent(snap, ok, false), L("系统占用"), t.Warning)
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				d.agentMetricCard(L("CPU"), agentPercent(snap, ok, true), L("系统占用"), s.Palette.Accent)
+				d.agentMetricCard(L("内存"), agentPercent(snap, ok, false), L("系统占用"), s.Palette.Warning)
 			})
-			ui.Row(c).Gap(8).Children(func() {
-				d.agentMetricCard(c, L("运行时长"), agentUptime(snap, ok), L("Agent 启动至今"), t.Success)
-				d.agentMetricCard(c, L("操作系统"), agentOS(snap, ok), L("架构 ")+agentArch(snap, ok), t.TextMuted)
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				d.agentMetricCard(L("运行时长"), agentUptime(snap, ok), L("Agent 启动至今"), s.Palette.Success)
+				d.agentMetricCard(L("操作系统"), agentOS(snap, ok), L("架构 ")+agentArch(snap, ok), s.Palette.TextMuted)
 			})
 
-			d.agentInfoCard(c, L("网络"), []agentInfoRow{
+			d.agentInfoCard(L("网络"), []agentInfoRow{
 				{Label: L("内网 IP"), Value: valueOr(agentLocalIP(snap, ok), L("等待上报"))},
 				{Label: L("公网 IPv4"), Value: valueOr(agentPublicIPv4(snap, ok), L("未上报"))},
 				{Label: L("公网 IPv6"), Value: valueOr(agentPublicIPv6(snap, ok), L("未上报"))},
 			})
-			d.agentInfoCard(c, L("硬件"), []agentInfoRow{
+			d.agentInfoCard(L("硬件"), []agentInfoRow{
 				{Label: L("CPU 型号"), Value: valueOr(agentCPUModel(snap, ok), L("等待全量上报"))},
 				{Label: L("CPU 核数"), Value: agentCores(snap, ok)},
 				{Label: L("内存总量"), Value: valueOr(agentMemTotal(snap, ok), L("等待全量上报"))},
 			})
-			d.agentInfoCard(c, L("身份与能力"), []agentInfoRow{
+			d.agentInfoCard(L("身份与能力"), []agentInfoRow{
 				{Label: L("Agent ID"), Value: valueOr(h.AgentID, L("未知"))},
 				{Label: L("Agent 版本"), Value: valueOr(snap.Status.Version, L("未上报"))},
 				{Label: L("交互终端"), Value: ternary(snap.Status.Pty, L("已启用"), L("需要更新 Agent"))},
@@ -87,29 +95,28 @@ func (d *desk) agentStatsPanel(c *ui.Context, h HostSummary) {
 				{Label: L("Broker"), Value: agentBrokerLabel(broker)},
 			})
 
-			ui.Column(c).Gap(7).Children(func() {
-				if ui.Button(c, L("编辑 Agent")).Clicked() {
+			ui.Column().Style(s.Gap(7)).Children(func() {
+				ui.Button(L("编辑 Agent")).OnClick(func() {
 					d.editHost(h)
-				}
-				if ui.Button(c, L("MQTT 设置")).Clicked() {
+				})
+				ui.Button(L("MQTT 设置")).OnClick(func() {
 					d.settingsTab = "agent"
 					d.openSettings()
-				}
-				if ui.Button(c, L("隐藏 Agent")).Clicked() {
+				})
+				ui.Button(L("隐藏 Agent")).OnClick(func() {
 					d.confirmDeleteHost(h)
-				}
+				})
 			})
-			ui.Text(c, L("Agent 只提供交互终端；SFTP、文件传输与批量上传不在 Agent 路径中。")).FontSize(10).TextColor(t.TextMuted)
+			ui.Text(L("Agent 只提供交互终端；SFTP、文件传输与批量上传不在 Agent 路径中。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		})
 	})
 }
 
-func (d *desk) agentMetricCard(c *ui.Context, label, value, note string, color ui.Color) {
-	t := c.Theme()
-	ui.Column(c).Grow(1).Padding(14, 14, 13, 14).Gap(4).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Text(c, label).FontSize(10).Bold().TextColor(t.TextMuted)
-		ui.Text(c, value).FontSize(22).Bold().TextColor(color).SingleLine()
-		ui.Text(c, note).FontSize(9).TextColor(t.TextMuted).SingleLine()
+func (d *desk) agentMetricCard(label, value, note string, color s.Color) {
+	ui.Column().Style(s.Grow(1), s.Padding(14, 14, 13, 14), s.Gap(4), s.Radius(12), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+		ui.Text(label).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted))
+		ui.Text(value).Style(s.FontSize(22), s.FontWeight(s.Bold), s.TextColor(color), s.SingleLine(true))
+		ui.Text(note).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 	})
 }
 
@@ -118,33 +125,34 @@ type agentInfoRow struct {
 	Value string
 }
 
-func (d *desk) agentInfoCard(c *ui.Context, title string, rows []agentInfoRow) {
-	t := c.Theme()
-	ui.Column(c).Grow(1).Padding(13).Gap(7).Radius(12).Background(t.Surface).Border(1, t.Border).Children(func() {
-		ui.Text(c, title).FontSize(11).Bold().TextColor(t.TextMuted)
+func (d *desk) agentInfoCard(title string, rows []agentInfoRow) {
+	ui.Column().Style(s.Grow(1), s.Padding(13), s.Gap(7), s.Radius(12), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+		ui.Text(title).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted))
 		for _, row := range rows {
-			ui.Row(c).FillWidth().Gap(8).Children(func() {
-				ui.Text(c, row.Label).FontSize(10).TextColor(t.TextMuted).Width(64)
-				ui.Text(c, row.Value).Font("monospace").FontSize(10).TextColor(t.Text).Grow(1).SingleLine().Selectable().Tooltip(row.Value)
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+				ui.Text(row.Label).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Width(64))
+				ui.Text(row.Value).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.Text), s.Grow(1), s.SingleLine(true)).Selectable().Tooltip(row.Value)
 			})
 		}
 	})
 }
 
-func (d *desk) agentHostModalView(c *ui.Context) {
-	t := c.Theme()
-	modalCard(c, modalOptions{
+func (d *desk) agentHostModalView() {
+	c := ui.Current()
+	modalCard(modalOptions{
 		Open:     &d.hostModal,
 		Width:    560,
 		Title:    L("编辑 Agent"),
 		Subtitle: L("Agent 主机由 MQTT 自动发现。这里只修改显示名称和分组，不改变 Agent ID 或 MQTT 连接。"),
 	}, func() {
+		// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
 		c.OnWindowShortcut(ui.Cmd, ui.KeyS, func() { d.saveHost() })
-		ui.Row(c).Gap(10).Children(func() {
-			ui.Field(c, L("名称"), func() {
-				ui.TextInput(c, &d.hostForm.Name).Height(34).Placeholder(L("Agent 名称")).Label(L("名称"))
-			}).Grow(1)
-			ui.Field(c, L("分组"), func() {
+		ui.Row().Style(s.Gap(10)).Children(func() {
+			ui.Field(L("名称"), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Name in a *ui.Signal and pass it
+				ui.TextInput(&d.hostForm.Name).Placeholder(L("Agent 名称")).Style(s.Height(34)).Label(L("名称"))
+			}).Style(s.Grow(1))
+			ui.Field(L("分组"), func() {
 				group := d.hostForm.Group
 				if group == "" {
 					group = L("未分组")
@@ -153,38 +161,43 @@ func (d *desk) agentHostModalView(c *ui.Context) {
 				if !containsSSHGroup(opts, group) {
 					opts = append(opts, group)
 				}
-				if ui.Select(c, &group, opts).Label(L("分组")).Changed() {
+				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep group in a *ui.Signal and pass it
+				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				if ui.Select(&group, opts).Label(L("分组")).Changed() {
 					if group == L("未分组") {
 						d.hostForm.Group = ""
 					} else {
 						d.hostForm.Group = group
 					}
 				}
-			}).Grow(1)
+			}).Style(s.Grow(1))
 		})
-		ui.Row(c).Gap(10).Children(func() {
-			ui.Column(c).Grow(1).Gap(3).Children(func() {
-				ui.Text(c, L("Agent ID")).FontSize(10).TextColor(t.TextMuted)
-				ui.Text(c, valueOr(d.hostForm.AgentID, L("未知"))).Font("monospace").FontSize(12).Selectable()
+		ui.Row().Style(s.Gap(10)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Gap(3)).Children(func() {
+				ui.Text(L("Agent ID")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+				ui.Text(valueOr(d.hostForm.AgentID, L("未知"))).Style(s.Font("monospace"), s.FontSize(12)).Selectable()
 			})
-			ui.Column(c).Grow(1).Gap(3).Children(func() {
-				ui.Text(c, L("协议")).FontSize(10).TextColor(t.TextMuted)
-				ui.Text(c, "MQTT Agent").FontSize(12).Bold()
+			ui.Column().Style(s.Grow(1), s.Gap(3)).Children(func() {
+				ui.Text(L("协议")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+				ui.Text("MQTT Agent").Style(s.FontSize(12), s.FontWeight(s.Bold))
 			})
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.hostForm.Err != "" {
-			ui.Text(c, d.hostForm.Err).FontSize(11).TextColor(t.Danger).Selectable()
+			ui.Text(d.hostForm.Err).Style(s.FontSize(11), s.TextColor(s.Palette.Danger)).Selectable()
 		}
 	}, func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.hostForm.ID != "" {
-			ui.Text(c, L("删除会隐藏这台 Agent；可在 MQTT 设置中恢复已忽略的 Agent。")).FontSize(10).TextColor(t.TextMuted).Grow(1)
+			ui.Text(L("删除会隐藏这台 Agent；可在 MQTT 设置中恢复已忽略的 Agent。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 		} else {
-			modalSpacer(c)
+			modalSpacer()
 		}
-		modalCancelButton(c, func() { d.hostModal = false })
-		if ui.PrimaryButton(c, L("保存")).Clicked() {
+		modalCancelButton(func() { d.hostModal = false })
+		ui.PrimaryButton(L("保存")).OnClick(func() {
 			d.saveHost()
-		}
+		})
 	})
 }
 

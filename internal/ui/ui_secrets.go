@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -22,65 +23,71 @@ type secretForm struct {
 	Err         string
 }
 
-func (d *desk) settingsSecretsPanel(c *ui.Context) {
-	t := c.Theme()
-	card(c, func() {
-		settingsCardHeader(c, iconShield, L("加密变量"), L("密码、密钥等敏感内容加密保存；终端和编排脚本只引用变量名"), func() {
-			if primaryIconButton(c, iconPlus, L("新增加密变量")).Clicked() {
+func (d *desk) settingsSecretsPanel() {
+	card(func() {
+		settingsCardHeader(iconShield, L("加密变量"), L("密码、密钥等敏感内容加密保存；终端和编排脚本只引用变量名"), func() {
+			primaryIconButton(iconPlus, L("新增加密变量")).OnClick(func() {
 				d.openSecretForm("add", "")
-			}
+			})
 		})
-		ui.Text(c, L("值保存在本机加密保险库。列表默认只显示变量名和掩码；查看明文必须输入保护密码，修改只能整段覆盖，不提供就地编辑。")).FontSize(10).TextColor(t.TextMuted)
-		divider(c)
+		ui.Text(L("值保存在本机加密保险库。列表默认只显示变量名和掩码；查看明文必须输入保护密码，修改只能整段覆盖，不提供就地编辑。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+		divider()
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.app.SecretProtectionEnabled() {
-			ui.Row(c).Gap(9).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, iconShield).Size(16, 16).TextColor(t.Accent)
-				ui.Column(c).Gap(2).Grow(1).Children(func() {
-					ui.Text(c, L("保护密码已设置")).FontSize(12).Bold()
-					ui.Text(c, L("查看明文、覆盖已有变量时需要输入这个密码。")).FontSize(10).TextColor(t.TextMuted)
+			ui.Row().Style(s.Gap(9), s.Align(s.Center)).Children(func() {
+				ui.Icon(iconShield).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
+				ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+					ui.Text(L("保护密码已设置")).Style(s.FontSize(12), s.FontWeight(s.Bold))
+					ui.Text(L("查看明文、覆盖已有变量时需要输入这个密码。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				})
-				if ui.Button(c, L("修改保护密码")).Clicked() {
+				ui.Button(L("修改保护密码")).OnClick(func() {
 					d.openSecretForm("protect", "")
-				}
+				})
 			})
 		} else {
-			ui.Row(c).Gap(9).AlignItems(ui.Center).Padding(11, 10, 11, 10).
-				Background(t.Warning.Alpha(0.08)).Radius(8).Children(func() {
-				ui.Icon(c, iconShield).Size(16, 16).TextColor(t.Warning)
-				ui.Column(c).Gap(2).Grow(1).Children(func() {
-					ui.Text(c, L("还没有设置保护密码")).FontSize(12).Bold().TextColor(t.Warning)
-					ui.Text(c, L("设置后才能添加或查看加密变量。密码只用于本机查看门禁，不随主机或编排包导出。")).FontSize(10).TextColor(t.TextMuted)
+			// TODO(mygo 1.0): .Background(s.Palette.Warning.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(s.Gap(9), s.Align(s.Center), s.Padding(11, 10, 11, 10), s.Background(s.Palette.
+				Warning.Alpha(0.08)), s.Radius(8)).Children(func() {
+				ui.Icon(iconShield).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Warning))
+				ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+					ui.Text(L("还没有设置保护密码")).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Warning))
+					ui.Text(L("设置后才能添加或查看加密变量。密码只用于本机查看门禁，不随主机或编排包导出。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				})
-				if ui.Button(c, L("设置保护密码")).Clicked() {
+				ui.Button(L("设置保护密码")).OnClick(func() {
 					d.openSecretForm("protect", "")
-				}
+				})
 			})
 		}
-		divider(c)
-		ui.Text(c, L("终端代码块写作 {{secret.变量名}}；编排脚本使用环境变量 FLETRA_SECRET_变量名。值不会写入代码块或脚本，也不会进入任务日志。")).FontSize(10).TextColor(t.TextMuted)
+		divider()
+		ui.Text(L("终端代码块写作 {{secret.变量名}}；编排脚本使用环境变量 FLETRA_SECRET_变量名。值不会写入代码块或脚本，也不会进入任务日志。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		names := d.app.SecretVariableNames()
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(names) == 0 {
-			ui.Text(c, L("还没有加密变量。点右上角「新增加密变量」创建第一条，例如 DEPLOY_TOKEN。")).FontSize(11).TextColor(t.TextMuted)
+			ui.Text(L("还没有加密变量。点右上角「新增加密变量」创建第一条，例如 DEPLOY_TOKEN。")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 			return
 		}
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, name := range names {
 			name := name
-			ui.Row(c).Padding(10).Gap(9).AlignItems(ui.Center).Radius(8).
-				Background(t.Background).Border(1, t.Border).Children(func() {
-				ui.Row(c).Size(28, 28).Radius(7).Background(t.Accent.Alpha(0.1)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-					ui.Icon(c, iconKey).Size(15, 15).TextColor(t.Accent)
+			ui.Row().Style(s.Padding(10), s.Gap(9), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
+				Background), s.BorderWidth(1), s.BorderColor(s.Palette.
+				Border)).Children(func() {
+				// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Row().Style(s.Width(28), s.Height(28), s.Radius(7), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Icon(iconKey).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Accent))
 				})
-				ui.Column(c).Gap(3).Grow(1).Children(func() {
-					ui.Text(c, name).Font("monospace").FontSize(12).Bold().SingleLine()
-					ui.Text(c, L("值：")+"••••••••  ·  "+L("终端 ")+"{{secret."+name+"}}  ·  "+L("编排 ")+secretEnvName(name)).FontSize(9).TextColor(t.TextMuted).SingleLine()
+				ui.Column().Style(s.Gap(3), s.Grow(1)).Children(func() {
+					ui.Text(name).Style(s.Font("monospace"), s.FontSize(12), s.FontWeight(s.Bold), s.SingleLine(true))
+					ui.Text(L("值：")+"••••••••  ·  "+L("终端 ")+"{{secret."+name+"}}  ·  "+L("编排 ")+secretEnvName(name)).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 				})
-				if ui.Button(c, L("查看")).Clicked() {
+				ui.Button(L("查看")).OnClick(func() {
 					d.openSecretForm("reveal", name)
-				}
-				if ui.Button(c, L("覆盖")).Clicked() {
+				})
+				ui.Button(L("覆盖")).OnClick(func() {
 					d.openSecretForm("overwrite", name)
-				}
-				if ui.Button(c, L("删除")).Clicked() {
+				})
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
+				if ui.Button(L("删除")).Clicked() {
 					if err := d.app.DeleteSecretVariable(name); err != nil {
 						d.settingsErr = err.Error()
 						return
@@ -92,7 +99,7 @@ func (d *desk) settingsSecretsPanel(c *ui.Context) {
 		}
 	})
 	if d.secretModal {
-		d.secretModalView(c)
+		d.secretModalView()
 	}
 }
 
@@ -107,11 +114,11 @@ func (d *desk) openSecretForm(mode, name string) {
 	d.secretModal = true
 }
 
-func (d *desk) secretModalView(c *ui.Context) {
+func (d *desk) secretModalView() {
 	if !d.secretModal {
 		return
 	}
-	t := c.Theme()
+
 	f := &d.secretForm
 	title, subtitle := L("新增加密变量"), L("加密保存，代码里只出现变量名")
 	switch f.Mode {
@@ -124,66 +131,75 @@ func (d *desk) secretModalView(c *ui.Context) {
 		title, subtitle = L("查看加密变量"), L("输入保护密码后才显示明文")
 		f.Name = normalizeSecretName(f.Name)
 	}
-	modalCard(c, modalOptions{
+	modalCard(modalOptions{
 		Open:     &d.secretModal,
 		Width:    520,
 		Title:    title,
 		Subtitle: subtitle,
 	}, func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.Mode == "protect" {
 			if d.app.SecretProtectionEnabled() {
-				ui.Field(c, L("原保护密码"), func() {
-					ui.TextInput(c, &f.OldPassword).Height(34).Password().Label(L("原保护密码"))
+				ui.Field(L("原保护密码"), func() {
+					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.OldPassword in a *ui.Signal and pass it
+					ui.TextInput(&f.OldPassword).Password(true).Style(s.Height(34)).Label(L("原保护密码"))
 				})
 			}
-			ui.Field(c, L("新保护密码"), func() {
-				ui.TextInput(c, &f.NewPassword).Height(34).Password().Placeholder(L("至少 6 位")).Label(L("新保护密码"))
+			ui.Field(L("新保护密码"), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.NewPassword in a *ui.Signal and pass it
+				ui.TextInput(&f.NewPassword).Password(true).Placeholder(L("至少 6 位")).Style(s.Height(34)).Label(L("新保护密码"))
 			})
-			ui.Field(c, L("确认新密码"), func() {
-				ui.TextInput(c, &f.Confirm).Height(34).Password().Label(L("确认新密码"))
+			ui.Field(L("确认新密码"), func() {
+				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Confirm in a *ui.Signal and pass it
+				ui.TextInput(&f.Confirm).Password(true).Style(s.Height(34)).Label(L("确认新密码"))
 			})
-			ui.Text(c, L("保护密码只保存在本机配置的哈希中，用于查看门禁；忘记后需要清空加密变量重新添加。")).FontSize(10).TextColor(t.TextMuted)
+			ui.Text(L("保护密码只保存在本机配置的哈希中，用于查看门禁；忘记后需要清空加密变量重新添加。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		} else {
 			if f.Mode == "add" {
-				ui.Field(c, L("变量名"), func() {
-					ui.TextInput(c, &f.Name).Height(34).Placeholder(L("例如 DEPLOY_TOKEN")).Label(L("变量名")).Font("monospace")
+				ui.Field(L("变量名"), func() {
+					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Name in a *ui.Signal and pass it
+					ui.TextInput(&f.Name).Placeholder(L("例如 DEPLOY_TOKEN")).Style(s.Height(34), s.Font("monospace")).Label(L("变量名"))
 				}).Description(L("字母开头，只能包含字母、数字和下划线；会自动转成大写。"))
 			} else {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, L("变量名")).FontSize(10).TextColor(t.TextMuted).Width(70)
-					ui.Text(c, f.Name).Font("monospace").FontSize(12).Bold()
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Text(L("变量名")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Width(70))
+					ui.Text(f.Name).Style(s.Font("monospace"), s.FontSize(12), s.FontWeight(s.Bold))
 				})
 			}
 			if f.Mode == "reveal" && f.Revealed != "" {
-				ui.Text(c, L("明文（关闭后不再显示）")).FontSize(10).TextColor(t.TextMuted)
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, f.Revealed).Font("monospace").FontSize(11).Selectable().MaxLines(6).Grow(1)
-					if ui.Button(c, L("复制")).Clicked() {
+				ui.Text(L("明文（关闭后不再显示）")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Text(f.Revealed).Style(s.Font("monospace"), s.FontSize(11), s.MaxLines(6), s.Grow(1)).Selectable()
+					ui.Button(L("复制")).OnClick(func() {
 						mygo.Clipboard.WriteText(f.Revealed)
 						d.toast(L("已复制到剪贴板"))
-					}
+					})
 				})
 			} else if f.Mode == "reveal" || f.Mode == "overwrite" {
-				ui.Field(c, L("保护密码"), func() {
-					ui.TextInput(c, &f.Password).Height(34).Password().Label(L("保护密码"))
+				ui.Field(L("保护密码"), func() {
+					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Password in a *ui.Signal and pass it
+					ui.TextInput(&f.Password).Password(true).Style(s.Height(34)).Label(L("保护密码"))
 				})
 				if f.Mode == "overwrite" {
-					ui.Field(c, L("新的加密内容"), func() {
-						ui.TextArea(c, &f.Value).Height(90).Placeholder(L("整段覆盖原值")).Label(L("新的加密内容")).Font("monospace")
+					ui.Field(L("新的加密内容"), func() {
+						// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep f.Value in a *ui.Signal and pass it
+						ui.TextArea(&f.Value).Placeholder(L("整段覆盖原值")).Style(s.Height(90), s.Font("monospace")).Label(L("新的加密内容"))
 					})
 				}
 			} else {
-				ui.Field(c, L("加密内容"), func() {
-					ui.TextArea(c, &f.Value).Height(90).Placeholder(L("密码、Token 或密钥")).Label(L("加密内容")).Font("monospace")
+				ui.Field(L("加密内容"), func() {
+					// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep f.Value in a *ui.Signal and pass it
+					ui.TextArea(&f.Value).Placeholder(L("密码、Token 或密钥")).Style(s.Height(90), s.Font("monospace")).Label(L("加密内容"))
 				})
 			}
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.Err != "" {
-			ui.Text(c, f.Err).FontSize(11).TextColor(t.Danger).Selectable()
+			ui.Text(f.Err).Style(s.FontSize(11), s.TextColor(s.Palette.Danger)).Selectable()
 		}
 	}, func() {
-		modalSpacer(c)
-		modalCancelButton(c, func() { d.secretModal = false })
+		modalSpacer()
+		modalCancelButton(func() { d.secretModal = false })
 		action := L("保存")
 		switch f.Mode {
 		case "protect":
@@ -193,9 +209,9 @@ func (d *desk) secretModalView(c *ui.Context) {
 		case "overwrite":
 			action = L("覆盖")
 		}
-		if ui.PrimaryButton(c, action).Clicked() {
+		ui.PrimaryButton(action).OnClick(func() {
 			d.submitSecretForm()
-		}
+		})
 	})
 }
 

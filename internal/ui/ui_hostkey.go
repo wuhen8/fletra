@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -85,42 +86,43 @@ func (d *desk) resolveHostKeyPrompt(decision HostKeyDecision) {
 	d.showNextHostKeyPrompt()
 }
 
-func (d *desk) hostKeyModalView(c *ui.Context) {
+func (d *desk) hostKeyModalView() {
 	if !d.hostKeyModal || d.hostKeyCurrent == nil {
 		return
 	}
 	req := d.hostKeyCurrent
-	t := c.Theme()
+
 	resolved := false
-	modalCard(c, modalOptions{
+	modalCard(modalOptions{
 		Open:         &d.hostKeyModal,
 		Width:        520,
 		Title:        L("首次连接，确认主机指纹"),
 		Subtitle:     req.address,
 		SubtitleMono: true,
 	}, func() {
-		ui.Text(c, L("这是第一次连接这台服务器。请与服务器管理员核对下面的指纹；确认后再选择保存，或仅本次登录。")).
-			FontSize(11).TextColor(t.TextMuted)
-		ui.Column(c).Padding(12, 14).Gap(6).Radius(9).Background(t.SurfaceHover).Border(1, t.Border).Children(func() {
-			ui.Text(c, L("SHA256 指纹")).FontSize(10).TextColor(t.TextMuted)
-			ui.Text(c, req.fingerprint).Font("monospace").FontSize(12).Selectable()
-			ui.Text(c, req.keyType).Font("monospace").FontSize(10).TextColor(t.TextMuted)
+		ui.Text(L("这是第一次连接这台服务器。请与服务器管理员核对下面的指纹；确认后再选择保存，或仅本次登录。")).
+			Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+		ui.Column().Style(s.Padding(12, 14), s.Gap(6), s.Radius(9), s.Background(s.Palette.SurfaceHover), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
+			ui.Text(L("SHA256 指纹")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+			ui.Text(req.fingerprint).Style(s.Font("monospace"), s.FontSize(12)).Selectable()
+			ui.Text(req.keyType).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		})
 	}, func() {
-		ui.Text(c, L("保存后会固定此指纹，之后变化会阻止登录；单次登录不会写入记录，下次仍会询问。")).
-			FontSize(10).TextColor(t.TextMuted).Grow(1)
-		modalCancelButton(c, func() {
+		ui.Text(L("保存后会固定此指纹，之后变化会阻止登录；单次登录不会写入记录，下次仍会询问。")).
+			Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+		modalCancelButton(func() {
 			resolved = true
 			d.resolveHostKeyPrompt(HostKeyDecisionCancel)
 		})
-		if ui.Button(c, L("单次登录")).Clicked() {
+		// TODO(mygo 1.0): this handler changes resolved, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		ui.Button(L("单次登录")).OnClick(func() {
 			resolved = true
 			d.resolveHostKeyPrompt(HostKeyDecisionOnce)
-		}
-		if ui.PrimaryButton(c, L("保存并连接")).Clicked() {
+		})
+		ui.PrimaryButton(L("保存并连接")).OnClick(func() {
 			resolved = true
 			d.resolveHostKeyPrompt(HostKeyDecisionSave)
-		}
+		})
 	})
 	if !resolved && !d.hostKeyModal {
 		d.resolveHostKeyPrompt(HostKeyDecisionCancel)

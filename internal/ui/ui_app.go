@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/agentproto"
 	"github.com/wuhen8/fletra/internal/hostimport"
@@ -165,6 +166,10 @@ type hostExecState struct {
 	Cancel     func()
 }
 
+// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 type desk struct {
 	app *App
 	win *mygo.Window
@@ -194,6 +199,7 @@ type desk struct {
 	sidePanelTab     string
 	sidePanelByTab   map[string]string
 	sidePanelWidth   float32
+	ver              *ui.Signal[int]
 	minWindowW       int
 	minWindowH       int
 	windowGrowQueued bool
@@ -666,6 +672,7 @@ func (d *desk) update(fn func()) {
 	if d.win != nil && !d.win.IsDestroyed() {
 		d.win.Update(func() {
 			safe()
+			d.bumpView()
 			d.refreshAuxWindows()
 		})
 		return
@@ -689,6 +696,7 @@ func (d *desk) refreshAuxWindows() {
 		// A window can be closed between the check and the native call, and
 		// a stale surface must never take the whole app down with it.
 		defer d.recoverCrash(where)
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		w.Invalidate()
 	}
 	if w := d.editor; w != nil {
@@ -708,7 +716,7 @@ func (d *desk) invalidate() {
 		return
 	}
 	if d.win != nil && !d.win.IsDestroyed() {
-		d.win.Invalidate()
+		d.bumpView()
 	}
 	d.refreshAuxWindows()
 }
@@ -906,7 +914,8 @@ func (d *desk) toastErr(msg string) {
 	d.noticeAction, d.noticeActionFn = "", nil
 }
 
-func (d *desk) showPendingToast(c *ui.Context) {
+func (d *desk) showPendingToast() {
+	c := ui.Current()
 	if d.notice == "" {
 		return
 	}
@@ -922,7 +931,9 @@ func (d *desk) showPendingToast(c *ui.Context) {
 
 // appShortcuts registers the window-wide keys. Dialogs build their own
 // shortcuts, so a save in the file editor wins over the page shortcut.
-func (d *desk) appShortcuts(c *ui.Context) {
+func (d *desk) appShortcuts() {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
 	c.OnWindowShortcut(ui.Cmd, ui.KeyN, func() { d.openNewHost() })
 	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyN, func() { d.newFlow() })
 	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyT, func() { d.newTask() })
@@ -1069,84 +1080,105 @@ func (d *desk) syncWindowMinimum() {
 	})
 }
 
-func (d *desk) view(c *ui.Context) {
+// rootView makes the version signal the whole view rebuilds on: MyGo 1.0
+// runs a view once, while Fletra changes its state in plain fields and had
+// MyGo 0.11 rebuild the tree after every change. One Dynamic that reads the
+// version keeps that model until the hot paths move to signals of their own.
+func (d *desk) rootView() {
+	d.ver = ui.NewSignal(0)
+	ui.Dynamic(func() {
+		d.ver.Get()
+		d.view()
+	})
+}
+
+// bumpView rebuilds the view, on the main thread.
+func (d *desk) bumpView() {
+	if d.ver == nil {
+		return
+	}
+	d.ver.Set(d.ver.Get() + 1)
+}
+
+func (d *desk) view() {
 	if d.win == nil {
 		d.uiMu.Lock()
 		defer d.uiMu.Unlock()
 	}
 	defer d.recoverCrash("view")
-	d.viewContent(c)
+	d.viewContent()
 }
 
-func (d *desk) viewContent(c *ui.Context) {
-	applyModernTheme(c, d.settings.Theme)
+func (d *desk) viewContent() {
+	applyModernTheme(d.settings.Theme)
 	d.syncWindowMinimum()
-	d.showPendingToast(c)
-	d.appShortcuts(c)
-	ui.Row(c).Fill().Clip().Children(func() {
-		d.sidebar(c)
-		d.main(c)
+	d.showPendingToast()
+	d.appShortcuts()
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip)).Children(func() {
+		d.sidebar()
+		d.main()
 	})
-	d.hostModalView(c)
-	d.csvImportView(c)
-	d.credentialModalView(c)
-	d.fileEditorView(c)
-	d.commandsModalView(c)
-	d.blockSecretPickerView(c)
-	d.authModalView(c)
-	d.hostKeyModalView(c)
-	d.promptView(c)
-	d.confirmView(c)
-	d.pastePromptView(c)
-	d.quitModalView(c)
+	d.hostModalView()
+	d.csvImportView()
+	d.credentialModalView()
+	d.fileEditorView()
+	d.commandsModalView()
+	d.blockSecretPickerView()
+	d.authModalView()
+	d.hostKeyModalView()
+	d.promptView()
+	d.confirmView()
+	d.pastePromptView()
+	d.quitModalView()
 }
 
-func (d *desk) sidebar(c *ui.Context) {
-	t := c.Theme()
+func (d *desk) sidebar() {
 	width := leftRailWidth
 	if !d.leftCollapsed {
 		width += leftSidebarWidth
 	}
-	ui.Row(c).Width(width).FillHeight().Background(t.Background).
-		BorderWidth(0, 1, 0, 0).BorderColor(t.Border).Children(func() {
-		d.leftNav(c)
+	ui.Row().Style(s.Width(width), s.Height(s.Fill), s.Background(s.Palette.Background), s.BorderColor(s.Palette.
+		Border), s.BorderWidth(0, 1, 0, 0)).Children(func() {
+		d.leftNav()
 		if d.leftCollapsed {
 			return
 		}
 		switch d.section {
 		case "flows":
-			d.flowSidebar(c)
+			d.flowSidebar()
 			return
 		case "tasks":
-			d.taskSidebar(c)
+			d.taskSidebar()
 			return
 		}
-		d.hostSidebar(c)
+		d.hostSidebar()
 	})
 }
 
-func (d *desk) leftNav(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c).Width(leftRailWidth).FillHeight().Padding(4, 4).Gap(4).Children(func() {
-		home := ui.Row(c).Size(28, 28).Radius(8).Background(t.Accent).AlignItems(ui.Center).Justify(ui.Center).
+func (d *desk) leftNav() {
+	ui.Column().Style(s.Width(leftRailWidth), s.Height(s.Fill), s.Padding(4, 4), s.Gap(4)).Children(func() {
+		home := ui.Row().Style(s.Width(28), s.Height(28), s.Radius(8), s.Background(s.Palette.Accent), s.Align(s.Center), s.Justify(s.Center)).
 			Children(func() {
-				ui.Icon(c, iconTerminal).Size(15, 15).TextColor(t.AccentText)
+				ui.Icon(iconTerminal).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.AccentText))
 			})
 		home.Tooltip(d.homeTooltip())
-		if home.Clicked() {
+		home.OnClick(func() {
 			d.homeAction()
-		}
-		ui.Box(c).Height(2)
+		})
+		ui.Box().Style(s.Height(2))
 		nav := func(icon *ui.SVG, label, section string) {
 			active := d.section == section && d.screen != screenSettings
-			btn := ui.Column(c).Size(34, 36).Radius(8).Padding(2, 1).
-				AlignItems(ui.Center).Justify(ui.Center).Gap(1).Border(0, t.Border)
+			btn := ui.Column().Style(s.Width(34), s.Height(36), s.Radius(8), s.Padding(2, 1), s.Align(s.Center), s.Justify(s.Center), s.Gap(1), s.BorderWidth(0), s.BorderColor(s.Palette.
+				Border))
 			if active {
-				btn.Background(t.Accent.Alpha(0.10))
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+				btn.Background(s.Palette.Accent.Alpha(0.10))
 			}
 			btn.Children(func() {
-				ui.Icon(c, icon).Size(13, 13).TextColor(ternary(active, t.Accent, t.TextMuted))
-				ui.Text(c, label).FontSize(9).NoWrap().TextColor(ternary(active, t.Accent, t.TextMuted))
+				// TODO(mygo 1.0): .TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(icon).Style(s.Width(13), s.Height(13), s.TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)))
+				// TODO(mygo 1.0): .TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(label).Style(s.FontSize(9), s.NoWrap(true), s.TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)))
 			})
 			tip := label
 			if active {
@@ -1186,23 +1218,26 @@ func (d *desk) leftNav(c *ui.Context) {
 					d.openHostsSection()
 				}
 			})
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if btn.Hovered() && !active {
-				btn.Background(t.SurfaceHover)
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+				btn.Background(s.Palette.SurfaceHover)
 			}
 		}
 		nav(iconServer, L("主机"), "hosts")
 		nav(iconLayers, L("编排"), "flows")
 		nav(iconPlay, L("任务"), "tasks")
-		ui.Row(c).Grow(1)
-		btn := ui.Column(c).Size(34, 34).Radius(8).Padding(2, 1).Border(0, t.Border).
-			AlignItems(ui.Center).Justify(ui.Center).Gap(1)
+		ui.Row().Style(s.Grow(1))
+		btn := ui.Column().Style(s.Width(34), s.Height(34), s.Radius(8), s.Padding(2, 1), s.BorderWidth(0), s.BorderColor(s.Palette.Border), s.Align(s.Center), s.Justify(s.Center), s.Gap(1))
 		btn.Children(func() {
-			ui.Icon(c, iconSettings).Size(13, 13).TextColor(t.TextMuted)
-			ui.Text(c, L("设置")).FontSize(9).NoWrap().TextColor(t.TextMuted)
+			ui.Icon(iconSettings).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.TextMuted))
+			ui.Text(L("设置")).Style(s.FontSize(9), s.NoWrap(true), s.TextColor(s.Palette.TextMuted))
 		})
 		btn.OnClick(func() { d.openSettings() })
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if btn.Hovered() {
-			btn.Background(t.SurfaceHover)
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+			btn.Background(s.Palette.SurfaceHover)
 		}
 	})
 }
@@ -1219,26 +1254,27 @@ func (d *desk) openHostsSection() {
 	d.goOverview()
 }
 
-func (d *desk) hostSidebar(c *ui.Context) {
-	t := c.Theme()
+func (d *desk) hostSidebar() {
 	d.hostRects = map[string]ui.Rect{}
 	d.groupRects = map[string]ui.Rect{}
-	ui.Column(c).Width(leftSidebarWidth).FillHeight().Children(func() {
-		ui.Row(c).Padding(12, 10, 8, 10).Gap(5).AlignItems(ui.Center).Children(func() {
-			ui.Column(c).Gap(3).Grow(1).Children(func() {
-				ui.Text(c, "Fletra").FontSize(16).Bold()
-				ui.Text(c, L("编排 · 终端 · 文件")).FontSize(9).TextColor(t.TextMuted)
+	ui.Column().Style(s.Width(leftSidebarWidth), s.Height(s.Fill)).Children(func() {
+		ui.Row().Style(s.Padding(12, 10, 8, 10), s.Gap(5), s.Align(s.Center)).Children(func() {
+			ui.Column().Style(s.Gap(3), s.Grow(1)).Children(func() {
+				ui.Text("Fletra").Style(s.FontSize(16), s.FontWeight(s.Bold))
+				ui.Text(L("编排 · 终端 · 文件")).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted))
 			})
-			if iconButtonSmall(c, iconChevronLeft, L("收起左侧列表")).Clicked() {
+			// TODO(mygo 1.0): this handler changes d.leftCollapsed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+			iconButtonSmall(iconChevronLeft, L("收起左侧列表")).OnClick(func() {
 				d.leftCollapsed = true
-			}
+			})
 		})
-		ui.TextInput(c, &d.search).Height(32).Placeholder(L("搜索名称、地址、分组")).Label(L("搜索主机")).Padding(0, 12, 4, 10)
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.search in a *ui.Signal and pass it
+		ui.TextInput(&d.search).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机"))
 
 		groups := d.hostGroups()
-		ui.Row(c).Padding(12, 3).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, L("主机")).FontSize(10).Bold().TextColor(t.TextMuted).Grow(1)
-			ui.Textf(c, L("%d 台 · %d 组"), len(d.hosts), len(groups)).FontSize(11).TextColor(t.TextMuted)
+		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Text(L("主机")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+			ui.Textf(L("%d 台 · %d 组"), len(d.hosts), len(groups)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		})
 
 		rows := d.sideRows()
@@ -1254,59 +1290,63 @@ func (d *desk) hostSidebar(c *ui.Context) {
 			}
 			return rows[i].label
 		}
-		list := ui.List(c, &d.sidebarList, len(rows), func(i int) {
-			d.sideRowView(c, rows[i])
-		}).Grow(1).Padding(0, 5, 0, 0)
+		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+		list := ui.List(&d.sidebarList, len(rows), func(i int) {
+			d.sideRowView(rows[i])
+		}).Style(s.Grow(1), s.Padding(0, 5, 0, 0))
 		// Right-clicking the empty part of the list is a top-level action:
 		// create a group, or create an ungrouped connection.
 		list.PopoverMenu(func(m *ui.Menu) {
-			if m.Item(L("新建分组")).Icon(groupMenuNew).Chosen() {
+			m.Item(L("新建分组")).Icon(groupMenuNew).OnClick(func() {
 				d.promptNewGroup(nil)
-			}
-			if m.Item(L("新建连接")).Icon(groupMenuNewHost).Chosen() {
+			})
+			m.Item(L("新建连接")).Icon(groupMenuNewHost).OnClick(func() {
 				d.openNewHostInGroup("")
-			}
+			})
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if n := len(d.hosts); n > 0 {
 			hint := L("单击选中 · 双击连接")
 			if d.multiSelecting {
 				hint = L("勾选复选框增减 · 右键连接或删除")
 			}
-			ui.Text(c, hint).FontSize(9).TextColor(t.TextMuted).MaxLines(2).Padding(12, 0, 12, 3)
+			ui.Text(hint).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.MaxLines(2), s.Padding(12, 0, 12, 3))
 		}
 
-		divider(c)
-		ui.Column(c).Padding(10).Gap(6).Children(func() {
+		divider()
+		ui.Column().Style(s.Padding(10), s.Gap(6)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.multiSelecting {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Badge(c, fmt.Sprintf("%d", d.selection.Len())).Background(t.Accent).TextColor(t.AccentText)
-					ui.Text(c, L("台主机已选择")).FontSize(12).TextColor(t.TextMuted).Grow(1)
-					if ui.Button(c, L("清空")).Clicked() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Badge(fmt.Sprintf("%d", d.selection.Len())).Style(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))
+					ui.Text(L("台主机已选择")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+					ui.Button(L("清空")).OnClick(func() {
 						d.clearHostSelection()
-					}
+					})
 				})
-				ui.Row(c).Gap(6).Children(func() {
-					if ui.Button(c, L("批量操作")).Grow(1).Clicked() {
+				ui.Row().Style(s.Gap(6)).Children(func() {
+					// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
+					if ui.Button(L("批量操作")).Style(s.Grow(1)).Clicked() {
 						d.openBatch(0)
 						return
 					}
-					if primaryIconButton(c, iconPlug, L("连接所选")).Grow(1).Clicked() {
+					primaryIconButton(iconPlug, L("连接所选")).Style(s.Grow(1)).OnClick(func() {
 						d.connectHosts(d.selectedIDs())
-					}
+					})
 				})
 			}
-			ui.Row(c).Gap(7).Children(func() {
-				if primaryIconButton(c, iconPlus, L("新建主机")).Grow(1).Clicked() {
+			ui.Row().Style(s.Gap(7)).Children(func() {
+				primaryIconButton(iconPlus, L("新建主机")).Style(s.Grow(1)).OnClick(func() {
 					d.openNewHost()
-				}
-				if labeledIconButton(c, iconPlay, L("任务")).Clicked() {
+				})
+				labeledIconButton(iconPlay, L("任务")).OnClick(func() {
 					d.openTasks()
-				}
+				})
 			})
 		})
 	})
 	if d.hostDrag.active {
-		d.hostDragGhost(c)
+		d.hostDragGhost()
 	}
 }
 
@@ -1398,40 +1438,43 @@ func (d *desk) groupSelectedCount(group string) int {
 	return n
 }
 
-func (d *desk) sideRowView(c *ui.Context, sr sideRow) {
+func (d *desk) sideRowView(sr sideRow) {
 	if sr.host != nil {
-		d.hostRowAt(c, *sr.host, 20)
+		d.hostRowAt(*sr.host, 20)
 		return
 	}
-	d.groupRow(c, sr.group, sr.label)
+	d.groupRow(sr.group, sr.label)
 }
 
-func (d *desk) groupRow(c *ui.Context, group, name string) {
-	t := c.Theme()
+func (d *desk) groupRow(group, name string) {
 	total := len(d.hostsInGroup(group))
 	chosen := d.groupSelectedCount(group)
 	expanded := d.groupExpanded(group)
 	dropTarget := d.hostDrag.active && d.hostDrag.hasTarget && d.hostDrag.target == normalizeGroupName(group)
-	nameColor := t.Text
-	countColor := t.TextMuted
+	nameColor := s.Palette.Text
+	countColor := s.Palette.TextMuted
 	if dropTarget {
-		nameColor = t.Accent
-		countColor = t.Accent
+		nameColor = s.Palette.Accent
+		countColor = s.Palette.Accent
 	}
 
-	row := ui.Row(c).Padding(6, 7, 6, 7).Gap(5).AlignItems(ui.Center).Radius(9).Children(func() {
+	row := ui.Row().Style(s.Padding(6, 7, 6, 7), s.Gap(5), s.Align(s.Center), s.Radius(9)).Children(func() {
 		degree := float32(0)
 		if expanded {
 			degree = 90
 		}
-		ui.Icon(c, iconChevron).Size(12, 12).TextColor(t.TextMuted).Rotate(degree)
-		ui.Icon(c, iconFolder).Size(14, 14).TextColor(t.Accent)
-		ui.Text(c, name).FontSize(12).Bold().TextColor(nameColor).SingleLine().Grow(1)
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		ui.Icon(iconChevron).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted)).Rotate(degree)
+		ui.Icon(iconFolder).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Accent))
+		ui.Text(name).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(nameColor), s.SingleLine(true), s.Grow(1))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.multiSelecting && chosen > 0 {
-			ui.Badge(c, fmt.Sprintf("%d/%d", chosen, total)).Background(t.Accent.Alpha(0.1)).TextColor(t.Accent)
+			// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Badge(fmt.Sprintf("%d/%d", chosen, total)).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.Accent))
 		} else {
-			ui.Textf(c, "%d", total).FontSize(10).TextColor(countColor)
+			ui.Textf("%d", total).Style(s.FontSize(10), s.TextColor(countColor))
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.multiSelecting {
 			state := ui.CheckOff
 			if total > 0 {
@@ -1442,7 +1485,9 @@ func (d *desk) groupRow(c *ui.Context, group, name string) {
 					state = ui.CheckMixed
 				}
 			}
-			cb := ui.CheckboxState(c, &state, "").Label(L("选择本组") + " " + name).Disabled(total == 0)
+			// TODO(mygo 1.0): ui.CheckboxState takes a signal in 1.0, not a pointer: keep state in a *ui.Signal and pass it
+			cb := ui.CheckboxState(&state, "").Label(L("选择本组") + " " + name).Disabled(total == 0)
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			if cb.Changed() {
 				if state == ui.CheckOn {
 					d.expandedGroups[group] = true
@@ -1452,15 +1497,21 @@ func (d *desk) groupRow(c *ui.Context, group, name string) {
 			}
 		}
 	})
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if dropTarget {
-		row.Background(t.Accent.Alpha(0.18)).Border(1, t.Accent.Alpha(0.46))
+		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		row.Background(s.Palette.Accent.Alpha(0.18)).Border(1, s.Palette.Accent.Alpha(0.46))
 	} else if row.Hovered() {
-		row.Background(t.SurfaceHover)
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		row.Background(s.Palette.SurfaceHover)
 	}
 	row.Draw(func(_ *ui.Painter, r ui.Rect) {
 		d.groupRects[group] = r
 	})
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
 	if row.Clicked() {
+		// TODO(mygo 1.0): ClickModifiers is gone: in the element's .OnClick, ui.Current().Modifiers() returns the keys its click was made with
 		if multiSelectModifier(row.ClickModifiers()) {
 			d.multiSelecting = true
 			if d.selection.Len() == 0 {
@@ -1473,59 +1524,61 @@ func (d *desk) groupRow(c *ui.Context, group, name string) {
 		d.toggleGroup(group)
 	}
 	row.PopoverMenu(func(m *ui.Menu) {
-		if m.Item(L("新建连接")).Icon(groupMenuNewHost).Chosen() {
+		m.Item(L("新建连接")).Icon(groupMenuNewHost).OnClick(func() {
 			d.openNewHostInGroup(group)
-		}
-		if m.Item(L("新建分组")).Icon(groupMenuNew).Chosen() {
+		})
+		m.Item(L("新建分组")).Icon(groupMenuNew).OnClick(func() {
 			d.promptNewGroup(nil)
-		}
-		if m.Item(L("重命名分组")).Icon(groupMenuRename).Disabled(group == "").Chosen() {
+		})
+		m.Item(L("重命名分组")).Icon(groupMenuRename).Disabled(group == "").OnClick(func() {
 			d.promptRenameGroup(group)
-		}
-		if m.Item(L("删除分组")).Icon(groupMenuDelete).Danger().Disabled(group == "").Chosen() {
+		})
+		m.Item(L("删除分组")).Icon(groupMenuDelete).Danger().Disabled(group == "").OnClick(func() {
 			d.removeGroupNow(group)
-		}
+		})
 		m.Separator()
-		if m.Item(L("导入主机到「") + name + "」").Chosen() {
+		m.Item(L("导入主机到「") + name + "」").OnClick(func() {
 			d.openCSVImportForGroup(group)
-		}
-		if m.Item(L("新建任务并选中整组")).Chosen() {
+		})
+		m.Item(L("新建任务并选中整组")).OnClick(func() {
 			if len(d.hostsInGroup(group)) == 0 {
 				d.toastErr(L("该分组没有主机"))
 			} else {
 				d.newTaskForGroup(group)
 			}
-		}
+		})
 	})
 }
 
-func (d *desk) hostRowAt(c *ui.Context, h HostSummary, indent int) {
-	t := c.Theme()
+func (d *desk) hostRowAt(h HostSummary, indent int) {
 	current := (d.screen == screenHost || d.screen == screenTerms) && d.current == h.ID
 	chosen := d.selection.Has(h.ID)
 	st := d.status[h.ID]
-	cursor := ui.CursorGrab
+	cursor := s.CursorGrab
 	if d.hostDrag.active && d.hostDrag.sourceID == h.ID {
-		cursor = ui.CursorGrabbing
+		cursor = s.CursorGrabbing
 	}
 
-	row := ui.Row(c).Padding(5, 7, 5, float32(8+indent)).Gap(7).AlignItems(ui.Center).Radius(9).Cursor(cursor).Children(func() {
-		hostProtocolTile(c, hostproto.ProtocolOf(h), st, true)
-		ui.Column(c).Gap(1).Grow(1).Children(func() {
-			ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, h.Name).FontSize(12).SingleLine().Grow(1).Tooltip(L("拖动更换分组"))
+	row := ui.Row().Style(s.Padding(5, 7, 5, float32(8+indent)), s.Gap(7), s.Align(s.Center), s.Radius(9), s.Cursor(cursor)).Children(func() {
+		hostProtocolTile(hostproto.ProtocolOf(h), st, true)
+		ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
+			ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+				ui.Text(h.Name).Style(s.FontSize(12), s.SingleLine(true), s.Grow(1)).Tooltip(L("拖动更换分组"))
 				if h.HasKey {
-					ui.Icon(c, iconKey).Size(12, 12).TextColor(t.TextMuted).Tooltip(h.AuthLabel)
+					ui.Icon(iconKey).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted)).Tooltip(h.AuthLabel)
 				}
 				if h.HasPassword {
-					ui.Icon(c, iconLock).Size(12, 12).TextColor(t.TextMuted).Tooltip(h.AuthLabel)
+					ui.Icon(iconLock).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted)).Tooltip(h.AuthLabel)
 				}
 			})
-			ui.Text(c, hostTileDetail(h)).FontSize(10).TextColor(t.TextMuted).SingleLine().
+			ui.Text(hostTileDetail(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).
 				Tooltip(hostProtocolLine(h))
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.multiSelecting {
-			cb := ui.Checkbox(c, &chosen, "").Label(L("选择 ") + h.Name)
+			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep chosen in a *ui.Signal and pass it
+			cb := ui.Checkbox(&chosen, "").Label(L("选择 ") + h.Name)
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			if cb.Changed() {
 				if chosen {
 					d.selection.Add(h.ID)
@@ -1536,19 +1589,26 @@ func (d *desk) hostRowAt(c *ui.Context, h HostSummary, indent int) {
 			}
 		}
 	})
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if chosen {
-		row.Background(t.Accent.Alpha(0.16))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		row.Background(s.Palette.Accent.Alpha(0.16))
 	} else if current {
-		row.Background(t.Accent.Alpha(0.10))
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		row.Background(s.Palette.Accent.Alpha(0.10))
 	} else if row.Hovered() {
-		row.Background(t.SurfaceHover)
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		row.Background(s.Palette.SurfaceHover)
 	}
+	// TODO(mygo 1.0): DoubleClicked() is gone: use .OnPointer and the event's click count
 	if row.DoubleClicked() {
 		d.selectSingleHost(h.ID)
 		d.openHostDoubleClick(h)
 		return
 	}
+	// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … }) (left as it is: the if has an init, an else, or leaves the function)
 	if row.Clicked() {
+		// TODO(mygo 1.0): ClickModifiers is gone: in the element's .OnClick, ui.Current().Modifiers() returns the keys its click was made with
 		if multiSelectModifier(row.ClickModifiers()) {
 			d.multiSelecting = true
 			if chosen {
@@ -1569,7 +1629,9 @@ func (d *desk) hostRowAt(c *ui.Context, h HostSummary, indent int) {
 	row.Draw(func(_ *ui.Painter, r ui.Rect) {
 		d.hostRects[h.ID] = r
 	})
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	row.HandleInput(func(ev ui.InputEvent) bool {
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		switch ev.Kind {
 		case ui.InputPointerDown:
 			if ev.Button != 0 {
@@ -1631,15 +1693,15 @@ func (d *desk) hostRowAt(c *ui.Context, h HostSummary, indent int) {
 		return false
 	})
 	row.PopoverMenu(func(m *ui.Menu) {
-		if m.Item(L("连接")).Chosen() {
+		m.Item(L("连接")).OnClick(func() {
 			d.connectHosts(targets)
-		}
+		})
 		// Editing applies to one host only, so a multi-selection leaves it out
 		// instead of guessing which row the user meant.
 		if len(targets) == 1 {
-			if m.Item(L("编辑主机")).Chosen() {
+			m.Item(L("编辑主机")).OnClick(func() {
 				d.editHost(h)
-			}
+			})
 		}
 		deleteLabel := L("删除")
 		if hostproto.IsAgent(h.Protocol) && len(targets) == 1 {
@@ -1657,47 +1719,46 @@ func (d *desk) hostRowAt(c *ui.Context, h HostSummary, indent int) {
 				deleteLabel = L("隐藏")
 			}
 		}
-		if m.Item(deleteLabel).Chosen() {
+		m.Item(deleteLabel).OnClick(func() {
 			d.confirmDeleteHosts(targets)
-		}
+		})
 	})
 }
 
-func (d *desk) main(c *ui.Context) {
-	ui.Column(c).Grow(1).FillHeight().Clip().Children(func() {
+func (d *desk) main() {
+	ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Overflow(s.Clip)).Children(func() {
 		switch d.screen {
 		case screenFlow, screenTask, screenBatch:
-			d.mainHeader(c)
+			d.mainHeader()
 		}
 		switch d.screen {
 		case screenHost, screenTerms, screenLocal, screenBatch, screenSettings:
 			if d.hasMainTabs() {
-				d.tabBar(c)
+				d.tabBar()
 			}
 		}
 		switch d.screen {
 		case screenHost:
-			d.hostView(c)
+			d.hostView()
 		case screenTerms:
-			d.termsView(c)
+			d.termsView()
 		case screenFlow:
-			d.flowView(c)
+			d.flowView()
 		case screenTask:
-			d.taskView(c)
+			d.taskView()
 		case screenBatch:
-			d.batchView(c)
+			d.batchView()
 		case screenLocal:
-			d.localView(c)
+			d.localView()
 		case screenSettings:
-			d.settingsView(c)
+			d.settingsView()
 		default:
-			d.overviewView(c)
+			d.overviewView()
 		}
 	})
 }
 
-func (d *desk) mainHeader(c *ui.Context) {
-	t := c.Theme()
+func (d *desk) mainHeader() {
 	title, subtitle := L("总览"), L("所有主机与运行状态")
 	switch d.screen {
 	case screenHost:
@@ -1753,117 +1814,122 @@ func (d *desk) mainHeader(c *ui.Context) {
 		subtitle = L("终端、连接、凭据与日志偏好")
 	}
 
-	ui.Row(c).Padding(14, 22).Gap(12).AlignItems(ui.Center).Background(t.Background).
-		BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+	ui.Row().Style(s.Padding(14, 22), s.Gap(12), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(s.Palette.
+		Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 		if d.screen != screenOverview && d.screen != screenFlow && d.screen != screenTask {
-			if iconButton(c, iconArrowLeft, L("返回总览")).Clicked() {
+			iconButton(iconArrowLeft, L("返回总览")).OnClick(func() {
 				d.goOverview()
-			}
+			})
 		}
-		ui.Column(c).Gap(2).Grow(1).Children(func() {
-			ui.Text(c, title).FontSize(20).Bold().SingleLine()
-			ui.Text(c, subtitle).FontSize(11).TextColor(t.TextMuted).SingleLine()
+		ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+			ui.Text(title).Style(s.FontSize(20), s.FontWeight(s.Bold), s.SingleLine(true))
+			ui.Text(subtitle).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
 		if d.screen == screenTask {
-			taskRunStateBadge(c, d, d.taskDraft)
+			taskRunStateBadge(d, d.taskDraft)
 		}
 
 		if len(d.tabs) == 0 && d.screen != screenFlow && d.screen != screenTask {
-			if iconButton(c, iconTerminal, L("新建本地终端")).Clicked() {
+			iconButton(iconTerminal, L("新建本地终端")).OnClick(func() {
 				d.openLocalTerminal()
-			}
+			})
 		}
 
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch d.screen {
 		case screenOverview:
-			if labeledIconButton(c, iconSettings, L("设置")).Clicked() {
+			labeledIconButton(iconSettings, L("设置")).OnClick(func() {
 				d.openSettings()
-			}
-			if primaryIconButton(c, iconPlus, L("新建主机")).Clicked() {
+			})
+			primaryIconButton(iconPlus, L("新建主机")).OnClick(func() {
 				d.openNewHost()
-			}
+			})
 		case screenHost:
 			if h, ok := d.host(d.current); ok {
-				if labeledIconButton(c, iconEdit, L("编辑")).Clicked() {
+				labeledIconButton(iconEdit, L("编辑")).OnClick(func() {
 					d.editHost(h)
-				}
-				if labeledIconButton(c, iconTrash, L("删除")).Clicked() {
+				})
+				labeledIconButton(iconTrash, L("删除")).OnClick(func() {
 					d.confirmDeleteHost(h)
-				}
+				})
 			}
 		case screenTerms:
 			if h, ok := d.host(d.current); ok {
-				if labeledIconButton(c, iconActivity, L("主机概况")).Clicked() {
+				// TODO(mygo 1.0): this handler changes d.sidePanel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				labeledIconButton(iconActivity, L("主机概况")).OnClick(func() {
 					d.openHost(h.ID)
 					d.sidePanel = sidePanelStats
 					d.loadHostStats(h, true)
-				}
+				})
 			}
 		case screenFlow:
-			if labeledIconButton(c, iconCheck, L("保存")).Clicked() {
+			labeledIconButton(iconCheck, L("保存")).OnClick(func() {
 				d.saveFlowDraft(false)
-			}
-			if labeledIconButton(c, iconDownload, L("导出")).Clicked() {
+			})
+			labeledIconButton(iconDownload, L("导出")).OnClick(func() {
 				d.exportCurrentFlow()
-			}
+			})
 			if d.flowDraft.ID != "" {
-				if primaryIconButton(c, iconPlay, L("创建任务")).Clicked() {
+				primaryIconButton(iconPlay, L("创建任务")).OnClick(func() {
 					d.newTaskForFlow(d.flowDraft.ID)
-				}
-				if iconButton(c, iconTrash, L("删除编排")).Clicked() {
+				})
+				iconButton(iconTrash, L("删除编排")).OnClick(func() {
 					d.deleteFlow(d.flowDraft.ID)
-				}
+				})
 			}
 		case screenTask:
 			if d.taskRunning {
-				stop := labeledIconButton(c, iconStop, ternary(d.taskStopping, L("停止中…"), L("停止")))
+				stop := labeledIconButton(iconStop, ternary(d.taskStopping, L("停止中…"), L("停止")))
 				stop.Disabled(d.taskStopping)
-				if stop.Clicked() {
+				stop.OnClick(func() {
 					d.stopTaskRun()
-				}
+				})
 			} else {
-				if labeledIconButton(c, iconCheck, L("保存")).Clicked() {
+				labeledIconButton(iconCheck, L("保存")).OnClick(func() {
 					d.saveTaskDraft(false)
-				}
-				if primaryIconButton(c, iconPlay, L("运行任务")).Clicked() {
+				})
+				primaryIconButton(iconPlay, L("运行任务")).OnClick(func() {
 					d.startTaskRun()
-				}
+				})
 				if d.taskDraft.ID != "" {
-					if iconButton(c, iconTrash, L("删除任务")).Clicked() {
+					iconButton(iconTrash, L("删除任务")).OnClick(func() {
 						d.deleteTask(d.taskDraft.ID)
-					}
+					})
 				}
 			}
 		case screenBatch:
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if d.batchRunning {
-				if ui.Button(c, L("停止")).OnClick(d.stopBatch).Clicked() {
-				}
-			} else if labeledIconButton(c, iconLayers, L("重新选择")).Clicked() {
+				ui.Button(L("停止")).OnClick(d.stopBatch).OnClick(func() {
+				})
+			} else if labeledIconButton(iconLayers, L("重新选择")).Clicked() {
 				d.goOverview()
 			}
 		case screenLocal:
+			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if ls := d.currentLocalSession(); ls != nil {
 				if h, ok := d.localBoundHost(ls); ok {
-					if labeledIconButton(c, iconTransfer, L("SFTP")).Clicked() {
+					labeledIconButton(iconTransfer, L("SFTP")).OnClick(func() {
 						d.sidePanel = sidePanelFiles
 						d.resetFilePanelForHost(h.ID)
 						if !d.tempTargetWaiting(h) && !d.filesLoaded {
 							d.loadFiles(h.ID, d.filesDir)
 						}
-					}
-					if labeledIconButton(c, iconActivity, L("概况")).Clicked() {
+					})
+					labeledIconButton(iconActivity, L("概况")).OnClick(func() {
 						d.sidePanel = sidePanelStats
 						d.loadHostStats(h, true)
-					}
+					})
 				}
+				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 				if d.localSessionRunning(ls) {
-					if labeledIconButton(c, iconRefresh, L("重启")).Clicked() {
+					labeledIconButton(iconRefresh, L("重启")).OnClick(func() {
 						d.restartLocalSession(ls.ID)
-					}
-				} else if primaryIconButton(c, iconPlay, L("启动")).Clicked() {
+					})
+				} else if primaryIconButton(iconPlay, L("启动")).Clicked() {
 					d.startLocalSession(ls)
 				}
-			} else if primaryIconButton(c, iconPlay, L("新建")).Clicked() {
+			} else if primaryIconButton(iconPlay, L("新建")).Clicked() {
 				d.openLocalTerminal()
 			}
 		}
@@ -1972,6 +2038,7 @@ func (d *desk) resetFilePanelForSession(session, id string) {
 	d.filesDir = ""
 	d.filesHome = ""
 	d.filesParent = ""
+	// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	d.fileTable = ui.ListState{}
 	if saved, ok := d.filePanels[session]; ok {
 		d.filesLoaded = saved.Loaded
@@ -2035,93 +2102,98 @@ func (d *desk) openHost(id string) {
 	}
 }
 
-func (d *desk) overviewView(c *ui.Context) {
-	t := c.Theme()
-	ui.Scroll(c).Grow(1).Padding(22).Gap(16).Children(func() {
+func (d *desk) overviewView() {
+	ui.ScrollView().Style(s.Grow(1), s.Padding(22), s.Gap(16)).Children(func() {
 		// Hero
-		hero := ui.Column(c).Padding(26).Gap(14).Radius(18).
-			LinearGradient(ui.LinearGradient{Angle: 125, From: t.Accent.Alpha(0.14), To: t.Surface}).
-			Border(1, t.Accent.Alpha(0.22)).Children(func() {
-			ui.Text(c, L("编排写内容，任务选主机")).FontSize(24).Bold()
-			ui.Text(c, L("编排包保存脚本、输入文件和结果路径；任务选择编排包与主机，保存后可反复运行。日志按任务名称和 ID 生成。")).
-				FontSize(13).TextColor(t.TextMuted).MaxLines(3)
-			ui.Row(c).Gap(8).Children(func() {
-				if primaryIconButton(c, iconLayers, L("新建编排包")).Clicked() {
+		// TODO(mygo 1.0): .LinearGradient(ui.LinearGradient{Angle: 125, From: s.Palette.Accent.Alpha(0.14), To: s.Palette.Surface}) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, ui.GradientFill(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Border(s.Palette.Accent.Alpha(0.22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		hero := ui.Column().Style(s.Padding(26), s.Gap(14), s.Radius(18), ui.GradientFill(ui.LinearGradient{Angle: 125, From: s.Palette.
+			Accent.Alpha(0.14), To: s.Palette.
+			Surface}), s.BorderWidth(1), s.BorderColor(s.Palette.
+			Accent.Alpha(0.22))).Children(func() {
+			ui.Text(L("编排写内容，任务选主机")).Style(s.FontSize(24), s.FontWeight(s.Bold))
+			ui.Text(L("编排包保存脚本、输入文件和结果路径；任务选择编排包与主机，保存后可反复运行。日志按任务名称和 ID 生成。")).
+				Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted), s.MaxLines(3))
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				primaryIconButton(iconLayers, L("新建编排包")).OnClick(func() {
 					d.newFlow()
-				}
-				if labeledIconButton(c, iconPlay, L("任务中心")).Clicked() {
+				})
+				labeledIconButton(iconPlay, L("任务中心")).OnClick(func() {
 					d.openTasks()
-				}
-				if labeledIconButton(c, iconTerminal, L("本地终端")).Clicked() {
+				})
+				labeledIconButton(iconTerminal, L("本地终端")).OnClick(func() {
 					d.openLocalTerminal()
-				}
+				})
 			})
 		})
 		_ = hero
 
-		ui.Row(c).Gap(12).Children(func() {
-			d.statCard(c, L("主机"), fmt.Sprintf("%d", len(d.hosts)), L("已纳管"))
-			d.statCard(c, L("已连接"), fmt.Sprintf("%d", d.connectedCount()), L("当前会话"))
-			d.statCard(c, L("任务"), fmt.Sprintf("%d", len(d.tasks)), L("可重复运行"))
+		ui.Row().Style(s.Gap(12)).Children(func() {
+			d.statCard(L("主机"), fmt.Sprintf("%d", len(d.hosts)), L("已纳管"))
+			d.statCard(L("已连接"), fmt.Sprintf("%d", d.connectedCount()), L("当前会话"))
+			d.statCard(L("任务"), fmt.Sprintf("%d", len(d.tasks)), L("可重复运行"))
 			if d.settings.LogEnabled {
-				d.statCard(c, L("执行日志"), L("已开启"), L("设置中管理"))
+				d.statCard(L("执行日志"), L("已开启"), L("设置中管理"))
 			} else {
-				d.statCard(c, L("执行日志"), L("已关闭"), L("设置中可开启"))
+				d.statCard(L("执行日志"), L("已关闭"), L("设置中可开启"))
 			}
 		})
 
 		// Hosts
-		card(c, func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				sectionTitle(c, L("主机"), fmt.Sprintf(L("%d 台主机，按分组与名称排序"), len(d.hosts)))
-				ui.Row(c).Grow(1)
+		card(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				sectionTitle(L("主机"), fmt.Sprintf(L("%d 台主机，按分组与名称排序"), len(d.hosts)))
+				ui.Row().Style(s.Grow(1))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if len(d.hosts) > 0 {
-					if ui.Button(c, L("全选")).Clicked() {
+					// TODO(mygo 1.0): this handler changes d.multiSelecting, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+					ui.Button(L("全选")).OnClick(func() {
 						for _, h := range d.filteredHosts() {
 							d.selection.Add(h.ID)
 						}
 						d.multiSelecting = d.selection.Len() > 0
-					}
-					if ui.Button(c, L("清空")).Clicked() {
+					})
+					ui.Button(L("清空")).OnClick(func() {
 						d.clearHostSelection()
-					}
+					})
 				}
 			})
 			if len(d.hosts) == 0 {
-				d.emptyHosts(c)
+				d.emptyHosts()
 				return
 			}
-			d.overviewHostsTable(c)
+			d.overviewHostsTable()
 		})
 
-		ui.Row(c).Gap(12).Children(func() {
-			ui.Column(c).Grow(1).Children(func() {
-				card(c, func() {
-					ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-						ui.Row(c).Size(34, 34).Radius(9).Background(t.Accent.Alpha(0.12)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-							ui.Icon(c, iconSettings).Size(19, 19).TextColor(t.Accent)
+		ui.Row().Style(s.Gap(12)).Children(func() {
+			ui.Column().Style(s.Grow(1)).Children(func() {
+				card(func() {
+					ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+						// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Row().Style(s.Width(34), s.Height(34), s.Radius(9), s.Background(s.Palette.Accent.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+							ui.Icon(iconSettings).Style(s.Width(19), s.Height(19), s.TextColor(s.Palette.Accent))
 						})
-						ui.Column(c).Gap(2).Grow(1).Children(func() {
-							ui.Text(c, L("运行设置")).FontSize(14).Bold()
-							ui.Text(c, L("日志、SSH 配置同步与凭据库")).FontSize(11).TextColor(t.TextMuted)
+						ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+							ui.Text(L("运行设置")).Style(s.FontSize(14), s.FontWeight(s.Bold))
+							ui.Text(L("日志、SSH 配置同步与凭据库")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 						})
 					})
-					ui.Text(c, d.settingsSummary()).FontSize(12).TextColor(t.TextMuted)
-					ui.Text(c, d.settingsTerminalSummary()).FontSize(12).TextColor(t.TextMuted).SingleLine()
-					ui.Text(c, d.settingsSSHSummary()).FontSize(12).TextColor(t.TextMuted).SingleLine()
-					ui.Row(c).Children(func() {
-						if ui.Button(c, L("打开设置")).Clicked() {
+					ui.Text(d.settingsSummary()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+					ui.Text(d.settingsTerminalSummary()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+					ui.Text(d.settingsSSHSummary()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+					ui.Row().Children(func() {
+						ui.Button(L("打开设置")).OnClick(func() {
 							d.openSettings()
-						}
+						})
 					})
 				})
 			})
-			ui.Column(c).Grow(1).Children(func() {
-				card(c, func() {
-					ui.Text(c, L("编排与任务")).FontSize(14).Bold()
-					d.flowRow(c, "1", L("编排包"), L("脚本、输入文件、结果路径；可导出给别人"))
-					d.flowRow(c, "2", L("任务"), L("选择编排包，再按分组或单机选择主机"))
-					d.flowRow(c, "3", L("运行"), L("保存后可重复执行，日志按任务名称和 ID 生成"))
+			ui.Column().Style(s.Grow(1)).Children(func() {
+				card(func() {
+					ui.Text(L("编排与任务")).Style(s.FontSize(14), s.FontWeight(s.Bold))
+					d.flowRow("1", L("编排包"), L("脚本、输入文件、结果路径；可导出给别人"))
+					d.flowRow("2", L("任务"), L("选择编排包，再按分组或单机选择主机"))
+					d.flowRow("3", L("运行"), L("保存后可重复执行，日志按任务名称和 ID 生成"))
 				})
 			})
 		})
@@ -2145,31 +2217,30 @@ func (d *desk) connectedCount() int {
 	return n
 }
 
-func (d *desk) statCard(c *ui.Context, label, value, hint string) {
-	t := c.Theme()
-	ui.Column(c).Grow(1).Padding(16).Gap(4).Radius(14).Background(t.Surface).
-		Border(1, t.Border).Shadow(0, 4, 14, 0, ui.RGBA(24, 21, 30, 0.05)).Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(t.TextMuted)
-		ui.Text(c, value).FontSize(19).Bold().SingleLine()
-		ui.Text(c, hint).FontSize(10).TextColor(t.TextMuted)
+func (d *desk) statCard(label, value, hint string) {
+	ui.Column().Style(s.Grow(1), s.Padding(16), s.Gap(4), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Border), s.Shadow(s.BoxShadow{X: 0, Y: 4, Blur: 14, Spread: 0, Color: s.RGBA(24, 21, 30, 0.05)})).Children(func() {
+		ui.Text(label).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+		ui.Text(value).Style(s.FontSize(19), s.FontWeight(s.Bold), s.SingleLine(true))
+		ui.Text(hint).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 	})
 }
 
-func (d *desk) flowRow(c *ui.Context, n, title, desc string) {
-	t := c.Theme()
-	ui.Row(c).Gap(9).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).Size(22, 22).Radius(11).Background(t.Accent.Alpha(0.12)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Text(c, n).FontSize(11).Bold().TextColor(t.Accent)
+func (d *desk) flowRow(n, title, desc string) {
+	ui.Row().Style(s.Gap(9), s.Align(s.Center)).Children(func() {
+		// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(s.Width(22), s.Height(22), s.Radius(11), s.Background(s.Palette.Accent.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Text(n).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent))
 		})
-		ui.Column(c).Gap(1).Grow(1).Children(func() {
-			ui.Text(c, title).FontSize(12).Bold()
-			ui.Text(c, desc).FontSize(10).TextColor(t.TextMuted).SingleLine()
+		ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
+			ui.Text(title).Style(s.FontSize(12), s.FontWeight(s.Bold))
+			ui.Text(desc).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
 	})
 }
 
-func (d *desk) overviewHostsTable(c *ui.Context) {
-	t := c.Theme()
+func (d *desk) overviewHostsTable() {
+	c := ui.Current()
 	hosts := d.hosts
 	if d.overviewAt >= len(hosts) || d.overviewAt < 0 {
 		d.overviewAt = -1
@@ -2189,6 +2260,7 @@ func (d *desk) overviewHostsTable(c *ui.Context) {
 		{Title: L("主机密钥"), Width: 200},
 		{Title: L("操作"), Width: 110},
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	if w, _ := c.Size(); w < 1250 {
 		cols = []ui.TableColumn{
 			{Title: L("主机")},
@@ -2199,69 +2271,73 @@ func (d *desk) overviewHostsTable(c *ui.Context) {
 			{Title: L("操作"), Width: 96},
 		}
 	}
-	table := ui.Table(c, &d.hostTable, cols, len(hosts), func(row, col int) {
+	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
+	table := ui.Table(&d.hostTable, cols, len(hosts), func(row, col int) {
 		h := hosts[row]
 		st := d.status[h.ID]
 		chosen := d.hostTable.CellSelected(row, col)
-		textColor, mutedColor := t.Text, t.TextMuted
+		textColor, mutedColor := s.Palette.Text, s.Palette.TextMuted
 		if chosen {
-			textColor, mutedColor = t.AccentText, t.AccentText.Alpha(0.82)
+			textColor, mutedColor = s.Palette.AccentText, s.Palette.AccentText.Alpha(0.82)
 		}
-		cell := ui.Box(c).FillWidth().FillHeight().Children(func() {
+		cell := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			switch col {
 			case 0:
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(5, 5).Children(func() {
-					hostProtocolTile(c, hostproto.ProtocolOf(h), st, false)
-					ui.Column(c).Gap(1).Children(func() {
-						ui.Text(c, h.Name).FontSize(12).Bold().TextColor(textColor).SingleLine()
-						ui.Text(c, hostTileDetail(h)).FontSize(10).TextColor(mutedColor).SingleLine().
+				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(5, 5)).Children(func() {
+					hostProtocolTile(hostproto.ProtocolOf(h), st, false)
+					ui.Column().Style(s.Gap(1)).Children(func() {
+						ui.Text(h.Name).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(textColor), s.SingleLine(true))
+						ui.Text(hostTileDetail(h)).Style(s.FontSize(10), s.TextColor(mutedColor), s.SingleLine(true)).
 							Tooltip(hostProtocolLine(h))
 					})
 				})
 			case 1:
-				ui.Text(c, valueOr(h.Group, "—")).FontSize(11).TextColor(mutedColor).SingleLine()
+				ui.Text(valueOr(h.Group, "—")).Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
 			case 2:
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if chosen {
-					ui.Text(c, authShort(h)).FontSize(11).TextColor(t.AccentText)
+					ui.Text(authShort(h)).Style(s.FontSize(11), s.TextColor(s.Palette.AccentText))
 				} else {
-					ui.Row(c).Padding(2, 0).Children(func() {
-						pill(c, authShort(h), t.Accent)
+					ui.Row().Style(s.Padding(2, 0)).Children(func() {
+						pill(authShort(h), s.Palette.Accent)
 					})
 				}
 			case 3:
-				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-					hostPresenceDot(c, st)
-					color := hostPresenceColor(c, st)
+				ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+					hostPresenceDot(st)
+					color := hostPresenceColor(st)
 					if chosen {
-						color = t.AccentText
+						color = s.Palette.AccentText
 					}
-					ui.Text(c, statusText(st)).FontSize(11).TextColor(color)
+					// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(statusText(st)).Style(s.FontSize(11), s.TextColor(color))
 				})
 			case 4:
 				fp := "—"
 				if hostproto.ProtocolOf(h) == ProtocolSSH {
 					fp = shortFingerprint(h.Fingerprint)
 				}
-				ui.Text(c, fp).Font("monospace").FontSize(10).TextColor(mutedColor).SingleLine()
+				ui.Text(fp).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(mutedColor), s.SingleLine(true))
 			case 5:
-				ui.Row(c).Gap(3).AlignItems(ui.Center).Children(func() {
+				ui.Row().Style(s.Gap(3), s.Align(s.Center)).Children(func() {
 					openLabel := L("连接")
 					if hostproto.IsFTP(h.Protocol) {
 						openLabel = L("打开")
 					}
-					if ui.Button(c, openLabel).Clicked() {
+					ui.Button(openLabel).OnClick(func() {
 						d.openHostPrimary(h)
-					}
+					})
 					deleteIcon, deleteLabel := iconTrash, L("删除主机")
 					if hostproto.IsAgent(h.Protocol) {
 						deleteIcon, deleteLabel = iconEyeOff, L("隐藏 Agent")
 					}
-					if iconButton(c, deleteIcon, deleteLabel).Clicked() {
+					iconButton(deleteIcon, deleteLabel).OnClick(func() {
 						d.confirmDeleteHosts([]string{h.ID})
-					}
+					})
 				})
 			}
 		})
+		// TODO(mygo 1.0): RowDoubleClicked is gone: the collection's .OnActivate(func(item T) { … }) runs on a double click and on Enter
 		if cell.RowDoubleClicked() {
 			d.openHostDoubleClick(h)
 		}
@@ -2273,7 +2349,9 @@ func (d *desk) overviewHostsTable(c *ui.Context) {
 	if tableHeight > 250 {
 		tableHeight = 250
 	}
+	// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 	table.Height(tableHeight)
+	// TODO(mygo 1.0): Submitted() is gone: run the code in .OnSubmit(func() { … })
 	if table.Submitted() && d.overviewAt >= 0 && d.overviewAt < len(hosts) {
 		d.openHostPrimary(hosts[d.overviewAt])
 	}
@@ -2298,21 +2376,21 @@ func statusText(st string) string {
 	}
 }
 
-func (d *desk) emptyHosts(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c).Padding(28, 32).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).Size(44, 44).Radius(22).Background(t.Accent.Alpha(0.1)).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			ui.Icon(c, iconServer).Size(22, 22).TextColor(t.Accent)
+func (d *desk) emptyHosts() {
+	ui.Column().Style(s.Padding(28, 32), s.Gap(10), s.Align(s.Center)).Children(func() {
+		// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(s.Width(44), s.Height(44), s.Radius(22), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Icon(iconServer).Style(s.Width(22), s.Height(22), s.TextColor(s.Palette.Accent))
 		})
-		ui.Text(c, L("还没有主机")).FontSize(15).Bold()
-		ui.Text(c, L("先添加一台服务器，再选择凭据或填写密码/私钥，即可自动登录。")).FontSize(12).TextColor(t.TextMuted)
-		ui.Row(c).Gap(8).Children(func() {
-			if primaryIconButton(c, iconPlus, L("添加第一台主机")).Clicked() {
+		ui.Text(L("还没有主机")).Style(s.FontSize(15), s.FontWeight(s.Bold))
+		ui.Text(L("先添加一台服务器，再选择凭据或填写密码/私钥，即可自动登录。")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		ui.Row().Style(s.Gap(8)).Children(func() {
+			primaryIconButton(iconPlus, L("添加第一台主机")).OnClick(func() {
 				d.openNewHost()
-			}
-			if labeledIconButton(c, iconSettings, L("设置同步")).Clicked() {
+			})
+			labeledIconButton(iconSettings, L("设置同步")).OnClick(func() {
 				d.openSettings()
-			}
+			})
 		})
 	})
 }

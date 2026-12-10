@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -18,9 +19,9 @@ func TestUITransferQueueShot(t *testing.T) {
 		{ID: 3, Kind: transferFolder, HostID: h.ID, HostName: "prod-web-1", Title: "logs", LocalPath: "/tmp/logs.zip", Status: transferFailed, Done: 9 << 20, Err: "读取远程文件失败：connection reset by peer"},
 		{ID: 4, Kind: transferUpload, HostID: h.ID, HostName: "prod-web-1", Title: "nginx.conf", RemoteDir: "/etc/nginx", Status: transferDone, Total: 12 << 10, Done: 12 << 10},
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Padding(14).Width(360).Children(func() {
-			d.transferQueueView(c, hostSummaryOr(d, h.ID), false)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(14), s.Width(360)).Children(func() {
+			d.transferQueueView(hostSummaryOr(d, h.ID), false)
 		})
 	}, 390, 560)
 	tt.Frame()
