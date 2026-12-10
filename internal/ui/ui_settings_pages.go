@@ -199,10 +199,10 @@ func (d *desk) settingsLanguagePanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&label), opts).Label(L("界面语言"))
-			{
+			selectValue(label, opts, func(v string) {
+				label = v
 				d.settings.Language = languageCode(label)
-			}
+			}).Label(L("界面语言"))
 		}).Description(L("当前支持简体中文和 English。语言偏好保存在配置中，下次启动继续使用。"))
 		ui.Text(L("新增语言只需增加对应的语言包，不需要修改各个页面。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		divider()
@@ -230,10 +230,10 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&label), opts).Label(L("字号"))
-			{
+			selectValue(label, opts, func(v string) {
+				label = v
 				d.settings.TerminalFontSize = terminalFontSizeValue(label)
-			}
+			}).Label(L("字号"))
 		}).Description(L("终端字符大小；修改后列数和行数会按窗口重新计算。"))
 		ui.Field(L("行高"), func() {
 			label := terminalLineHeightLabel(d.settings.TerminalLineHeight)
@@ -244,10 +244,10 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&label), opts).Label(L("行高"))
-			{
+			selectValue(label, opts, func(v string) {
+				label = v
 				d.settings.TerminalLineHeight = terminalLineHeightValue(label)
-			}
+			}).Label(L("行高"))
 		}).Description(L("行高倍数，默认 1.22；调大后每屏显示的行数会减少。"))
 		ui.Field(L("内边距"), func() {
 			label := terminalPaddingLabel(d.settings.TerminalPadding)
@@ -258,10 +258,10 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&label), opts).Label(L("内边距"))
-			{
+			selectValue(label, opts, func(v string) {
+				label = v
 				d.settings.TerminalPadding = terminalPaddingValue(label)
-			}
+			}).Label(L("内边距"))
 		}).Description(L("终端内容与画布边缘之间的留白，单位像素。"))
 		ui.Field(L("配色"), func() {
 			label := terminalThemeLabel(d.settings.TerminalTheme)
@@ -269,10 +269,10 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&label), opts).Label(L("配色"))
-			{
+			selectValue(label, opts, func(v string) {
+				label = v
 				d.settings.TerminalTheme = terminalThemeValue(label)
-			}
+			}).Label(L("配色"))
 		}).Description(L("配色同时决定背景、默认前景、光标和选区颜色。"))
 		ui.Field(L("光标"), func() {
 			label := terminalCursorLabel(d.settings.TerminalCursorStyle)
@@ -280,10 +280,10 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&label), opts).Label(L("光标"))
-			{
+			selectValue(label, opts, func(v string) {
+				label = v
 				d.settings.TerminalCursorStyle = terminalCursorValue(label)
-			}
+			}).Label(L("光标"))
 		}).Description(L("光标形状只影响显示，不改变输入或程序行为。"))
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.settings.TerminalDisableIME in a *ui.Signal and pass it
 		ui.Checkbox(bindBool(&d.settings.TerminalDisableIME), L("关闭输入法组合（适合 Vim 普通模式）"))
@@ -297,10 +297,10 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&label), opts).Label(L("回滚缓冲"))
-			{
+			selectValue(label, opts, func(v string) {
+				label = v
 				d.settings.TerminalScrollback = terminalScrollbackValue(label)
-			}
+			}).Label(L("回滚缓冲"))
 		}).Description(L("向上回看保留的最大行数；保存后应用到已打开终端，缓冲越大占用内存越多。"))
 		ui.Text(L("修改会实时预览；点击页面底部保存设置后写入配置。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 	})
@@ -312,24 +312,24 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep viewLabel in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&viewLabel), opts).Label(L("默认终端视图"))
-			{
+			selectValue(viewLabel, opts, func(v string) {
+				viewLabel = v
 				if viewLabel == L("平铺视图") {
 					d.settings.TerminalView = "tiles"
 				} else {
 					d.settings.TerminalView = "tabs"
 				}
-			}
+			}).Label(L("默认终端视图"))
 		}).Description(L("标签视图一次显示一个主机；平铺视图把所有已打开主机平铺在一个窗口里。"))
 		ui.Field(L("本地终端 Shell"), func() {
 			label := localShellLabel(d.settings.LocalShell)
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&label), localShellOptions()).Label(L("本地终端 Shell"))
-			{
+			selectValue(label, localShellOptions(), func(v string) {
+				label = v
 				d.settings.LocalShell = localShellValue(label)
-			}
+			}).Label(L("本地终端 Shell"))
 		}).Description(localShellDescription())
 		ui.Text(L("同步输入只在平铺视图的终端菜单中提供；标签视图不广播输入；平铺时已打开的所有终端（含本地终端）一起同步。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		divider()
@@ -345,22 +345,18 @@ func (d *desk) settingsTerminalPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep rightClick in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&rightClick), opts).Label(L("终端右键行为"))
-			{
+			selectValue(rightClick, opts, func(v string) {
+				rightClick = v
 				d.settings.RightClickPaste = rightClick == L("直接粘贴")
-			}
+			}).Label(L("终端右键行为"))
 		}).Description(L("直接粘贴只在终端已连接时生效；未连接时右键仍会显示菜单。"))
-		pasteConfirm := !d.settings.SkipMultilinePasteConfirm
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep pasteConfirm in a *ui.Signal and pass it
-		ui.Checkbox(bindBool(&pasteConfirm), L("粘贴多行文本前先确认"))
-		if pasteConfirm == d.settings.SkipMultilinePasteConfirm {
-			d.settings.SkipMultilinePasteConfirm = !pasteConfirm
-		}
+		checkValue(!d.settings.SkipMultilinePasteConfirm, L("粘贴多行文本前先确认"), func(v bool) {
+			d.settings.SkipMultilinePasteConfirm = !v
+		})
 		ui.Text(L("多行内容会先打开预览，可编辑、去掉代码围栏后再发送；单行文本始终直接粘贴。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
-		alwaysAsk := !d.settings.SkipCloseConfirm
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep alwaysAsk in a *ui.Signal and pass it
-		ui.Checkbox(bindBool(&alwaysAsk), L("关闭连接中的终端前先确认"))
-		d.settings.SkipCloseConfirm = !alwaysAsk
+		checkValue(!d.settings.SkipCloseConfirm, L("关闭连接中的终端前先确认"), func(v bool) {
+			d.settings.SkipCloseConfirm = !v
+		})
 		ui.Text(L("关闭确认弹窗里的「下次不再询问」会关闭这项提醒，可随时在这里重新开启。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		divider()
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -414,10 +410,10 @@ func (d *desk) settingsSSHPanel() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&label), opts).Label(L("SSH 同步目标分组"))
-			{
+			selectValue(label, opts, func(v string) {
+				label = v
 				d.settings.SSHConfigGroup = label
-			}
+			}).Label(L("SSH 同步目标分组"))
 		}).Description(L("默认同步到「ssh_config」，分组不存在时会自动创建；改选分组后，之前由 SSH 配置同步的主机会跟着移动。"))
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Button(L("立即同步")).OnClick(func() {

@@ -163,14 +163,14 @@ func (d *desk) agentHostModalView() {
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep group in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				ui.Select(bindStr(&group), opts).Label(L("分组"))
-				{
+				selectValue(group, opts, func(v string) {
+					group = v
 					if group == L("未分组") {
 						d.hostForm.Group = ""
 					} else {
 						d.hostForm.Group = group
 					}
-				}
+				}).Label(L("分组"))
 			}).Style(s.Grow(1))
 		})
 		ui.Row().Style(s.Gap(10)).Children(func() {

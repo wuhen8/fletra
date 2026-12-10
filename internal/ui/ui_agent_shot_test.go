@@ -32,7 +32,7 @@ func agentShotHost(t *testing.T, d *desk) (HostSummary, string) {
 		t.Fatal(err)
 	}
 	ts := d.termFor(h.ID)
-	ts.shell = agentShotWriter{}
+	ts.setShell(agentShotWriter{})
 	ts.emu.WriteString("\x1b[38;5;114medge@agent-01\x1b[0m:\x1b[38;5;111m~\x1b[0m$ uname -a\r\n")
 	ts.emu.WriteString("Linux edge-01 6.1.0-18-amd64 x86_64 GNU/Linux\r\n")
 	ts.emu.WriteString("\x1b[38;5;114medge@agent-01\x1b[0m:\x1b[38;5;111m~\x1b[0m$ systemctl status nginx --no-pager\r\n")

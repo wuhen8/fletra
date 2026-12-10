@@ -158,10 +158,11 @@ func (d *desk) credentialModalView() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep authOpt in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&authOpt), []string{L("仅密码"), L("仅密钥")}).Label(L("认证方式"))
-			{
+			selectValue(authOpt, []string{L("仅密码"), L("仅密钥")}, func(v string) {
+				authOpt = v
 				f.AuthMode = authModeFromLabel(authOpt)
-			}
+				d.invalidate()
+			}).Label(L("认证方式"))
 		}).Description(L("凭据只保存一种认证方式；密钥登录可再填可选密钥口令。"))
 
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic

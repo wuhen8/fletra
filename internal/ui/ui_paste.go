@@ -118,13 +118,10 @@ func (d *desk) pastePromptView() {
 		ui.TextArea(bindStr(&p.Text)).Style(s.Height(260), s.Font("monospace")).Label(L("待粘贴内容")).AutoFocus()
 		ui.Text(L("可以直接修改内容；清空后不会发送任何字符。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 	}, func() {
-		alwaysAsk := !d.settings.SkipMultilinePasteConfirm
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep alwaysAsk in a *ui.Signal and pass it
-		ui.Checkbox(bindBool(&alwaysAsk), L("粘贴多行时先确认"))
-		if alwaysAsk == d.settings.SkipMultilinePasteConfirm {
-			d.settings.SkipMultilinePasteConfirm = !alwaysAsk
+		checkValue(!d.settings.SkipMultilinePasteConfirm, L("粘贴多行时先确认"), func(v bool) {
+			d.settings.SkipMultilinePasteConfirm = !v
 			d.saveSettings(true)
-		}
+		})
 		ui.Row().Style(s.Grow(1))
 		modalCancelButton(d.closePastePrompt)
 		ui.PrimaryButton(L("粘贴")).OnClick(func() {

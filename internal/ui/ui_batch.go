@@ -147,8 +147,8 @@ func (d *desk) batchGroupPicker(width float32) {
 	// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
 	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	ui.Select(bindStr(&choice), opts).Label(L("分组")).Style(style.Width(width)).Disabled(d.batchRunning)
-	{
+	selectValue(choice, opts, func(v string) {
+		choice = v
 		if choice == opts[0] {
 			return
 		}
@@ -156,6 +156,7 @@ func (d *desk) batchGroupPicker(width float32) {
 		n := d.selectGroup(choice)
 		if n == 0 {
 			d.toastErr(L("该分组没有主机"))
+			d.invalidate()
 			return
 		}
 		d.toast(fmt.Sprintf(L("已加入分组「%s」的 %d 台主机"), choice, n))
@@ -164,7 +165,8 @@ func (d *desk) batchGroupPicker(width float32) {
 			kind = "login"
 		}
 		d.prepareBatch(d.selectedIDs(), kind)
-	}
+		d.invalidate()
+	}).Label(L("分组")).Style(style.Width(width)).Disabled(d.batchRunning)
 }
 
 func containsOption(list []string, value string) bool {
@@ -201,10 +203,10 @@ func (d *desk) batchLoginForm() {
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				ui.Select(bindStr(&opt), []string{L("按主机配置"), L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}).Label(L("本次认证方式"))
-				{
+				selectValue(opt, []string{L("按主机配置"), L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}, func(v string) {
+					opt = v
 					d.batchAuthMode = authModeChoice(opt)
-				}
+				}).Label(L("本次认证方式"))
 			}).Style(style.Width(220))
 			ui.Field(L("本次密码（可选）"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.batchPassword in a *ui.Signal and pass it
@@ -273,14 +275,14 @@ func (d *desk) batchExecForm() {
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep mode in a *ui.Signal and pass it
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			ui.Select(bindStr(&mode), []string{L("普通用户执行"), L("root 执行")}).Label(L("批量执行身份")).Style(style.Width(180))
-			{
+			selectValue(mode, []string{L("普通用户执行"), L("root 执行")}, func(v string) {
+				mode = v
 				if mode == L("root 执行") {
 					d.batchExecAs = ExecAsRoot
 				} else {
 					d.batchExecAs = ExecAsUser
 				}
-			}
+			}).Label(L("批量执行身份")).Style(style.Width(180))
 			ui.Row().Style(style.Grow(1))
 			ui.Text(L("登录用户是 root 时直接执行；普通用户需要已保存 root 执行密码，用 su 提权")).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 		})
@@ -297,17 +299,19 @@ func (d *desk) batchExecForm() {
 				}
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				ui.Select(bindStr(&opt), append([]string{placeholder}, groups...)).Label(L("按分组选择")).Style(style.Width(180))
-				{
+				selectValue(opt, append([]string{placeholder}, groups...), func(v string) {
+					opt = v
 					if opt == placeholder {
 						d.groupPick = ""
-					} else {
-						d.groupPick = opt
-						d.selectGroup(opt)
-						d.prepareBatch(d.selectedIDs(), "exec")
-						d.toast(fmt.Sprintf(L("已选中分组「%s」，可直接运行"), opt))
+						d.invalidate()
+						return
 					}
-				}
+					d.groupPick = opt
+					d.selectGroup(opt)
+					d.prepareBatch(d.selectedIDs(), "exec")
+					d.toast(fmt.Sprintf(L("已选中分组「%s」，可直接运行"), opt))
+					d.invalidate()
+				}).Label(L("按分组选择")).Style(style.Width(180))
 				ui.Button(L("选中整组")).OnClick(func() {
 					if d.groupPick == "" {
 						d.toastErr(L("请先选择分组"))

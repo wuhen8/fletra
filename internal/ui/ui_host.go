@@ -564,14 +564,14 @@ func (d *desk) hostModalView() {
 							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
 							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 							// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-							ui.Select(bindStr(&opt), opts).Label(L("分组")).Style(s.Grow(1))
-							{
+							selectValue(opt, opts, func(v string) {
+								opt = v
 								if opt == ungrouped {
 									d.hostForm.Group = ""
 								} else {
 									d.hostForm.Group = opt
 								}
-							}
+							}).Label(L("分组")).Style(s.Grow(1))
 							ui.Button(L("新建")).OnClick(func() {
 								d.promptNewGroup(func(name string) { d.hostForm.Group = name })
 							})
@@ -583,8 +583,8 @@ func (d *desk) hostModalView() {
 					// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep protocolOpt in a *ui.Signal and pass it
 					// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					ui.Select(bindStr(&protocolOpt), []string{"SSH", "Telnet", L("串口"), "FTP"}).Label(L("协议"))
-					{
+					selectValue(protocolOpt, []string{"SSH", "Telnet", L("串口"), "FTP"}, func(v string) {
+						protocolOpt = v
 						old := d.hostForm.Protocol
 						switch protocolOpt {
 						case "Telnet":
@@ -614,7 +614,8 @@ func (d *desk) hostModalView() {
 								d.hostForm.Port = ""
 							}
 						}
-					}
+						d.invalidate()
+					}).Label(L("协议"))
 				}).Description(d.protocolDescription())
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if d.hostForm.Protocol == ProtocolSSH {
@@ -637,15 +638,16 @@ func (d *desk) hostModalView() {
 						choice := opts[cur]
 						// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
 						// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-						ui.Select(bindStr(&choice), opts).Label(L("登录凭据"))
-						{
+						selectValue(choice, opts, func(v string) {
+							choice = v
 							for i, name := range opts {
 								if name == choice {
 									d.hostForm.CredentialID = ids[i]
 									break
 								}
 							}
-						}
+							d.invalidate()
+						}).Label(L("登录凭据"))
 					}).Description(L("选择凭据后，登录用户名、密码和私钥都使用该凭据；下面的主机字段不会生效。"))
 					if d.hostForm.CredentialID != "" {
 						if cv := d.credentialByID(d.hostForm.CredentialID); cv != nil {
@@ -685,10 +687,11 @@ func (d *desk) hostModalView() {
 						ui.Field(L("认证方式"), func() {
 							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep authOpt in a *ui.Signal and pass it
 							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-							ui.Select(bindStr(&authOpt), []string{L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}).Label(L("认证方式"))
-							{
+							selectValue(authOpt, []string{L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}, func(v string) {
+								authOpt = v
 								d.hostForm.AuthMode = authModeFromLabel(authOpt)
-							}
+								d.invalidate()
+							}).Label(L("认证方式"))
 						}).Description(L("自动模式只使用已配置的私钥和密码，不会探测系统默认身份。"))
 
 						ui.Field(L("私钥文件"), func() {
@@ -776,15 +779,15 @@ func (d *desk) hostModalView() {
 						choice := opts[cur]
 						// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
 						// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-						ui.Select(bindStr(&choice), opts).Label(L("登录后执行代码块"))
-						{
+						selectValue(choice, opts, func(v string) {
+							choice = v
 							for i, name := range opts {
 								if name == choice {
 									d.hostForm.LoginBlockID = ids[i]
 									break
 								}
 							}
-						}
+						}).Label(L("登录后执行代码块"))
 					}).Description(L("SSH 终端登录成功后自动执行一次，与手动点击代码块使用同一套解析和发送逻辑；只写入当前会话，不广播，失败会显示在终端和状态栏。"))
 
 					ui.Field(L("root 执行密码（编排 su 用）"), func() {
@@ -882,10 +885,10 @@ func (d *desk) hostModalView() {
 							}
 							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
 							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-							ui.Select(bindStr(&opt), opts).Label(L("检测到的串口"))
-							{
+							selectValue(opt, opts, func(v string) {
+								opt = v
 								d.hostForm.SerialPort = opt
-							}
+							}).Label(L("检测到的串口"))
 						})
 					}
 					ui.Row().Style(s.Gap(10)).Children(func() {
@@ -907,19 +910,19 @@ func (d *desk) hostModalView() {
 						ui.Field(L("校验位"), func() {
 							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep parityOpt in a *ui.Signal and pass it
 							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-							ui.Select(bindStr(&parityOpt), []string{L("无校验"), L("奇校验"), L("偶校验")}).Label(L("校验位"))
-							{
+							selectValue(parityOpt, []string{L("无校验"), L("奇校验"), L("偶校验")}, func(v string) {
+								parityOpt = v
 								d.hostForm.SerialParity = hostproto.SerialParityValue(parityOpt)
-							}
+							}).Label(L("校验位"))
 						}).Style(s.Grow(1))
 						flowOpt := hostproto.SerialFlowLabel(d.hostForm.SerialFlow)
 						ui.Field(L("流控"), func() {
 							// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep flowOpt in a *ui.Signal and pass it
 							// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-							ui.Select(bindStr(&flowOpt), []string{L("无流控"), L("硬件 RTS/CTS"), L("软件 XON/XOFF")}).Label(L("流控"))
-							{
+							selectValue(flowOpt, []string{L("无流控"), L("硬件 RTS/CTS"), L("软件 XON/XOFF")}, func(v string) {
+								flowOpt = v
 								d.hostForm.SerialFlow = hostproto.SerialFlowValue(flowOpt)
-							}
+							}).Label(L("流控"))
 						}).Style(s.Grow(1))
 					})
 				}

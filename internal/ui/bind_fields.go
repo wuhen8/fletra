@@ -36,3 +36,19 @@ func bindF64(p *float64) *ui.Signal[float64] {
 	ui.Watch(func() float64 { return s.Get() }, func(v, _ float64) { *p = v })
 	return s
 }
+
+// selectValue is a Select over labels whose choice the app maps to its own
+// state. MyGo 1.0 runs a view once, so the mapping has to happen in OnChange;
+// a bare block after the call would only ever see the value the form opened
+// with.
+func selectValue(initial string, options []string, apply func(string)) ui.Element {
+	s := ui.NewSignal(initial)
+	return ui.Select(s, options).OnChange(func() { apply(s.Get()) })
+}
+
+// checkValue is a Checkbox whose value is not a plain field, for the same
+// reason: OnChange is where the user's toggle reaches app state.
+func checkValue(initial bool, label string, apply func(bool)) ui.Element {
+	s := ui.NewSignal(initial)
+	return ui.Checkbox(s, label).OnChange(func() { apply(s.Get()) })
+}

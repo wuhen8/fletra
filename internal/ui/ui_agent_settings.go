@@ -87,11 +87,11 @@ func (d *desk) settingsAgentPanel() {
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep timeout in a *ui.Signal and pass it
 				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				ui.Select(bindStr(&timeout), opts).Label(L("一次性命令超时（秒）"))
-				{
-					v, _ := strconv.Atoi(timeout)
-					d.settings.MQTTCommandTimeoutSec = v
-				}
+				selectValue(timeout, opts, func(v string) {
+					timeout = v
+					n, _ := strconv.Atoi(timeout)
+					d.settings.MQTTCommandTimeoutSec = n
+				}).Label(L("一次性命令超时（秒）"))
 			}).Style(s.Grow(1))
 			ui.Field(L("默认分组"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.MQTTDefaultGroup in a *ui.Signal and pass it

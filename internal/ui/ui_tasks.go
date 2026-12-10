@@ -244,14 +244,14 @@ func (d *desk) taskSettingsCard() {
 			ui.Field(L("并发数"), func() {
 				n := fmt.Sprintf("%d", taskConcurrency(d.taskDraft.Concurrency))
 				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep n in a *ui.Signal and pass it
-				sel := ui.Select(bindStr(&n), []string{"8", "16", "32", "64", "128"}).Label(L("任务并发数")).Style(s.Width(90))
-				sel.Disabled(d.taskRunning)
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				{
-					if v, err := strconv.Atoi(n); err == nil {
-						d.taskDraft.Concurrency = taskConcurrency(v)
+				sel := selectValue(n, []string{"8", "16", "32", "64", "128"}, func(v string) {
+					n = v
+					if iv, err := strconv.Atoi(n); err == nil {
+						d.taskDraft.Concurrency = taskConcurrency(iv)
 					}
-				}
+					d.invalidate()
+				}).Label(L("任务并发数")).Style(s.Width(90))
+				sel.Disabled(d.taskRunning)
 			}).Style(s.Width(90))
 			ui.Textf(L("%d 台目标 · 最多同时 %d 台"), d.taskTargetCount(d.taskDraft), taskConcurrency(d.taskDraft.Concurrency)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 		})
@@ -262,14 +262,13 @@ func (d *desk) taskSettingsCard() {
 				minutes = fmt.Sprintf("%d", d.taskDraft.TimeoutMinutes)
 			}
 			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep minutes in a *ui.Signal and pass it
-			sel := ui.Select(bindStr(&minutes), taskTimeoutChoices).Label(L("任务超时")).Style(s.Width(110))
-			sel.Disabled(d.taskRunning)
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			{
-				if v, err := strconv.Atoi(minutes); err == nil {
-					d.taskDraft.TimeoutMinutes = v
+			sel := selectValue(minutes, taskTimeoutChoices, func(v string) {
+				minutes = v
+				if iv, err := strconv.Atoi(minutes); err == nil {
+					d.taskDraft.TimeoutMinutes = iv
 				}
-			}
+			}).Label(L("任务超时")).Style(s.Width(110))
+			sel.Disabled(d.taskRunning)
 		}).Style(s.Width(110))
 		ui.Text(L("整个任务的最长运行时间；到点后所有主机都会停止。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 	})
@@ -321,12 +320,12 @@ func (d *desk) taskFlowCard() {
 			}
 		}
 		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
-		sel := ui.Select(bindStr(&label), labels).Label(L("选择编排包"))
-		sel.Disabled(d.taskRunning)
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		{
+		sel := selectValue(label, labels, func(v string) {
+			label = v
 			d.taskDraft.FlowID = ids[label]
-		}
+			d.invalidate()
+		}).Label(L("选择编排包"))
+		sel.Disabled(d.taskRunning)
 		flow, ok := d.flowByID(d.taskDraft.FlowID)
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !ok {
