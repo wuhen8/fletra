@@ -122,6 +122,8 @@ func hostPassphraseKey(id string) string { return core.HostPassphraseKey(id) }
 
 func hostRootPasswordKey(id string) string { return core.HostRootPasswordKey(id) }
 
+func hostProxyPasswordKey(id string) string { return core.HostProxyPasswordKey(id) }
+
 func credentialPasswordKey(id string) string { return core.CredentialPasswordKey(id) }
 
 func credentialPassphraseKey(id string) string { return core.CredentialPassphraseKey(id) }

@@ -224,7 +224,17 @@ type HostConfig struct {
 	KeyPath         string `json:"keyPath"`
 	CertificatePath string `json:"certificatePath,omitempty"`
 	ProxyJump       string `json:"proxyJump,omitempty"`
-	FTPS            bool   `json:"ftps,omitempty"`
+	// ProxyType routes SSH through a SOCKS5 or HTTP CONNECT proxy: "socks5"
+	// or "http". Empty connects directly. ProxyJump and a proxy combine:
+	// the first jump is dialed through the proxy.
+	ProxyType     string `json:"proxyType,omitempty"`
+	ProxyAddress  string `json:"proxyAddress,omitempty"`
+	ProxyPort     int    `json:"proxyPort,omitempty"`
+	ProxyUsername string `json:"proxyUsername,omitempty"`
+	// ProxyPassword is only held in memory while connecting; the vault is the
+	// source of truth.
+	ProxyPassword string `json:"-"`
+	FTPS          bool   `json:"ftps,omitempty"`
 	// KeepAliveInterval and KeepAliveCountMax follow OpenSSH's
 	// ServerAliveInterval/ServerAliveCountMax. Zero values mean the app
 	// defaults (30 seconds and 3 failed probes); KeepAliveDisabled turns
@@ -268,6 +278,11 @@ type HostSummary struct {
 	KeyPath           string `json:"keyPath"`
 	CertificatePath   string `json:"certificatePath"`
 	ProxyJump         string `json:"proxyJump"`
+	ProxyType         string `json:"proxyType,omitempty"`
+	ProxyAddress      string `json:"proxyAddress,omitempty"`
+	ProxyPort         int    `json:"proxyPort,omitempty"`
+	ProxyUsername     string `json:"proxyUsername,omitempty"`
+	HasProxyPassword  bool   `json:"hasProxyPassword,omitempty"`
 	FTPS              bool   `json:"ftps"`
 	KeepAliveInterval int    `json:"keepAliveInterval"`
 	KeepAliveCountMax int    `json:"keepAliveCountMax"`
@@ -308,6 +323,12 @@ type HostInput struct {
 	KeyPath              string `json:"keyPath"`
 	CertificatePath      string `json:"certificatePath"`
 	ProxyJump            string `json:"proxyJump"`
+	ProxyType            string `json:"proxyType,omitempty"`
+	ProxyAddress         string `json:"proxyAddress,omitempty"`
+	ProxyPort            int    `json:"proxyPort,omitempty"`
+	ProxyUsername        string `json:"proxyUsername,omitempty"`
+	ProxyPassword        string `json:"proxyPassword,omitempty"`
+	ProxyPasswordChanged bool   `json:"proxyPasswordChanged,omitempty"`
 	FTPS                 bool   `json:"ftps"`
 	KeepAliveInterval    int    `json:"keepAliveInterval"`
 	KeepAliveCountMax    int    `json:"keepAliveCountMax"`

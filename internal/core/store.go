@@ -50,7 +50,8 @@ func newCredentialID() string { return store.NewCredentialID() }
 
 func hostPasswordKey(id string) string { return store.HostPasswordKey(id) }
 
-func hostPassphraseKey(id string) string { return store.HostPassphraseKey(id) }
+func hostPassphraseKey(id string) string    { return store.HostPassphraseKey(id) }
+func hostProxyPasswordKey(id string) string { return store.HostProxyPasswordKey(id) }
 
 func hostRootPasswordKey(id string) string { return store.HostRootPasswordKey(id) }
 

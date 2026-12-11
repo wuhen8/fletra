@@ -868,8 +868,9 @@ func (v *Vault) saveLocked() error {
 	return WriteFileAtomic(v.path, sealed, 0o600)
 }
 
-func HostPasswordKey(id string) string   { return "host/" + id + "/password" }
-func HostPassphraseKey(id string) string { return "host/" + id + "/passphrase" }
+func HostPasswordKey(id string) string      { return "host/" + id + "/password" }
+func HostProxyPasswordKey(id string) string { return "host/" + id + "/proxy-password" }
+func HostPassphraseKey(id string) string    { return "host/" + id + "/passphrase" }
 func HostRootPasswordKey(id string) string {
 	return "host/" + id + "/root-password"
 }

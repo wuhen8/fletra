@@ -18,7 +18,7 @@ import (
 func (h *Hub) dialTransport(ctx context.Context, host HostConfig, timeout time.Duration) (net.Conn, []*ssh.Client, error) {
 	targetAddr := h.hostAddr(host)
 	if strings.TrimSpace(host.ProxyJump) == "" {
-		raw, err := (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", targetAddr)
+		raw, err := h.dialOutbound(ctx, host, targetAddr, timeout)
 		if err != nil {
 			return nil, nil, fmt.Errorf(L("无法连接 %s：%w"), targetAddr, err)
 		}
@@ -34,6 +34,19 @@ func (h *Hub) dialTransport(ctx context.Context, host HostConfig, timeout time.D
 			closeProxyClients(clients)
 			return nil, nil, fmt.Errorf(L("跳板机 %q 配置无效：%w"), spec, err)
 		}
+		// A bare user@host jump has no saved proxy of its own; the first hop
+		// uses the target host's proxy settings, matching the "proxy first,
+		// then jump" order promised in the editor.
+		if parent == nil && strings.HasPrefix(jump.ID, "proxy:") && host.ProxyType != "" {
+			jump.ProxyType = host.ProxyType
+			jump.ProxyAddress = host.ProxyAddress
+			jump.ProxyPort = host.ProxyPort
+			jump.ProxyUsername = host.ProxyUsername
+			jump.ProxyPassword = host.ProxyPassword
+			if jump.ProxyPassword == "" && host.ID != "" {
+				jump.ProxyPassword = h.store.Vault().Get(hostProxyPasswordKey(host.ID))
+			}
+		}
 		client, err := h.openProxyClient(ctx, jump, parent, timeout)
 		if err != nil {
 			closeProxyClients(clients)
@@ -43,7 +56,7 @@ func (h *Hub) dialTransport(ctx context.Context, host HostConfig, timeout time.D
 		parent = client
 	}
 	if parent == nil {
-		raw, err := (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", targetAddr)
+		raw, err := h.dialOutbound(ctx, host, targetAddr, timeout)
 		if err != nil {
 			return nil, nil, fmt.Errorf(L("无法连接 %s：%w"), targetAddr, err)
 		}
@@ -155,7 +168,7 @@ func (h *Hub) openProxyClient(ctx context.Context, jump HostConfig, parent *ssh.
 			return nil, fmt.Errorf(L("通过上一级跳板机连接 %s 失败：%w"), addr, err)
 		}
 	} else {
-		raw, err = (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", addr)
+		raw, err = h.dialOutbound(ctx, jump, addr, timeout)
 		if err != nil {
 			return nil, fmt.Errorf(L("无法连接跳板机 %s：%w"), addr, err)
 		}

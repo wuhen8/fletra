@@ -146,6 +146,31 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 			}
 		}
 	}
+	proxyType := strings.ToLower(strings.TrimSpace(in.ProxyType))
+	if proxyType == "none" {
+		proxyType = ""
+	}
+	proxyAddress := strings.TrimSpace(in.ProxyAddress)
+	proxyPort := in.ProxyPort
+	proxyUsername := strings.TrimSpace(in.ProxyUsername)
+	if protocol == ProtocolSSH && proxyType != "" {
+		if proxyType != "socks5" && proxyType != "http" {
+			return HostSummary{}, errors.New(L("代理类型仅支持 SOCKS5 或 HTTP"))
+		}
+		if proxyAddress == "" {
+			return HostSummary{}, errors.New(L("请填写代理服务器地址"))
+		}
+		if proxyPort == 0 {
+			if proxyType == "socks5" {
+				proxyPort = 1080
+			} else {
+				proxyPort = 8080
+			}
+		}
+		if proxyPort < 1 || proxyPort > 65535 {
+			return HostSummary{}, errors.New(L("代理端口需在 1 到 65535 之间"))
+		}
+	}
 	keepAliveInterval := in.KeepAliveInterval
 	if keepAliveInterval <= 0 {
 		keepAliveInterval = 30
@@ -174,6 +199,10 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		KeyPath:           keyPath,
 		CertificatePath:   expandHome(strings.TrimSpace(in.CertificatePath)),
 		ProxyJump:         strings.TrimSpace(in.ProxyJump),
+		ProxyType:         proxyType,
+		ProxyAddress:      proxyAddress,
+		ProxyPort:         proxyPort,
+		ProxyUsername:     proxyUsername,
 		FTPS:              in.FTPS,
 		KeepAliveInterval: keepAliveInterval,
 		KeepAliveCountMax: keepAliveCountMax,
@@ -234,6 +263,10 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		hc.KeyPath = ""
 		hc.CertificatePath = ""
 		hc.ProxyJump = ""
+		hc.ProxyType = ""
+		hc.ProxyAddress = ""
+		hc.ProxyPort = 0
+		hc.ProxyUsername = ""
 		hc.FTPS = false
 		hc.LoginBlockID = ""
 		hc.KeepAliveInterval = 0
@@ -253,6 +286,7 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		_ = vault.Delete(hostPasswordKey(id))
 		_ = vault.Delete(hostPassphraseKey(id))
 		_ = vault.Delete(hostRootPasswordKey(id))
+		_ = vault.Delete(hostProxyPasswordKey(id))
 	}
 	if in.PasswordChanged && (protocol == ProtocolSSH || protocol == ProtocolFTP) {
 		if err := vault.Set(hostPasswordKey(id), in.Password); err != nil {
@@ -268,6 +302,15 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		if err := vault.Set(hostRootPasswordKey(id), in.RootPassword); err != nil {
 			return HostSummary{}, err
 		}
+	}
+	if protocol == ProtocolSSH && hc.ProxyType != "" {
+		if in.ProxyPasswordChanged {
+			if err := vault.Set(hostProxyPasswordKey(id), in.ProxyPassword); err != nil {
+				return HostSummary{}, err
+			}
+		}
+	} else {
+		_ = vault.Delete(hostProxyPasswordKey(id))
 	}
 	if hc.Group != "" {
 		_ = h.app.Store.AddGroup(hc.Group)

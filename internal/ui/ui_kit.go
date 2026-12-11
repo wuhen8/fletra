@@ -380,7 +380,18 @@ func hostProtocolLine(h HostSummary) string {
 	case ProtocolAgent:
 		return hostproto.Label(h.Protocol) + " · " + hostLogin(h)
 	default:
-		return hostLogin(h)
+		line := hostLogin(h)
+		if h.ProxyJump != "" {
+			line += " · " + L("跳板机") + " " + h.ProxyJump
+		}
+		if h.ProxyType != "" {
+			port := h.ProxyPort
+			if port == 0 {
+				port = 1080
+			}
+			line += " · " + L("代理") + " " + strings.ToUpper(h.ProxyType) + " " + fmt.Sprintf("%s:%d", h.ProxyAddress, port)
+		}
+		return line
 	}
 }
 

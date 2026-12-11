@@ -748,6 +748,63 @@ func (d *desk) hostModalView() {
 						ui.TextInput(bindStr(&d.hostForm.ProxyJump)).Placeholder(L("主机别名，或 user@bastion:22")).Style(s.Height(34)).Label(L("跳板机"))
 					}).Description(L("通过跳板机建立 SSH 连接；可填已导入的主机别名或 user@host:port。"))
 
+					proxyOpts := []string{L("不使用"), "SOCKS5", "HTTP"}
+					proxyIDs := []string{"", "socks5", "http"}
+					proxyCur := 0
+					for i, id := range proxyIDs {
+						if id == d.hostForm.ProxyType {
+							proxyCur = i
+						}
+					}
+					proxyChoice := proxyOpts[proxyCur]
+					ui.Field(L("代理服务器"), func() {
+						selectValue(proxyChoice, proxyOpts, func(v string) {
+							proxyChoice = v
+							for i, name := range proxyOpts {
+								if name == v {
+									d.hostForm.ProxyType = proxyIDs[i]
+									break
+								}
+							}
+							d.invalidate()
+						}).Label(L("代理类型"))
+					}).Description(L("SSH 可经 SOCKS5 或 HTTP CONNECT 代理连接；留空为直连。代理与跳板机同时填写时，先连代理，再由第一级跳板机转发。"))
+					if d.hostForm.ProxyType != "" {
+						ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
+							ui.Field(L("代理地址"), func() {
+								ui.TextInput(bindStr(&d.hostForm.ProxyAddress)).Placeholder("127.0.0.1").Style(s.Height(34)).Label(L("代理地址"))
+							}).Style(s.Grow(1))
+							ui.Field(L("代理端口"), func() {
+								placeholder := "1080"
+								if d.hostForm.ProxyType == "http" {
+									placeholder = "8080"
+								}
+								ui.TextInput(bindStr(&d.hostForm.ProxyPort)).Placeholder(placeholder).Style(s.Height(34), s.Width(100)).Label(L("代理端口"))
+							})
+						})
+						ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
+							ui.Field(L("代理用户名"), func() {
+								ui.TextInput(bindStr(&d.hostForm.ProxyUsername)).Placeholder(L("可选")).Style(s.Height(34)).Label(L("代理用户名"))
+							}).Style(s.Grow(1))
+							ui.Field(L("代理密码"), func() {
+								pw := ui.TextInput(bindStr(&d.hostForm.ProxyPassword))
+								if d.hostForm.HasProxyPassword {
+									pw.Placeholder(L("已保存，留空保持不变"))
+								} else {
+									pw.Placeholder(L("可选"))
+								}
+								pw.Style(s.Height(34)).Label(L("代理密码"))
+								if !d.hostForm.ShowProxyPassword {
+									pw.Password(true)
+								}
+								ui.Checkbox(bindBool(&d.hostForm.ShowProxyPassword), L("显示"))
+							}).Style(s.Grow(1))
+						})
+						if d.hostForm.ID != "" && d.hostForm.HasProxyPassword {
+							ui.Checkbox(bindBool(&d.hostForm.ClearProxyPassword), L("清除已保存的代理密码"))
+						}
+					}
+
 					ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 						ui.Field(L("保活间隔（秒）"), func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.KeepAliveInterval in a *ui.Signal and pass it
@@ -1046,6 +1103,11 @@ func (d *desk) editHost(h HostSummary) {
 		KeyPath:           h.KeyPath,
 		CertificatePath:   h.CertificatePath,
 		ProxyJump:         h.ProxyJump,
+		ProxyType:         h.ProxyType,
+		ProxyAddress:      h.ProxyAddress,
+		ProxyPort:         ternary(h.ProxyPort > 0, fmt.Sprintf("%d", h.ProxyPort), ""),
+		ProxyUsername:     h.ProxyUsername,
+		HasProxyPassword:  h.HasProxyPassword,
 		FTPS:              h.FTPS,
 		KeepAliveInterval: keepAliveIntervalValue(h),
 		KeepAliveCountMax: keepAliveCountValue(h),
@@ -1053,6 +1115,7 @@ func (d *desk) editHost(h HostSummary) {
 	}
 	d.serialPorts = serialport.Candidates()
 	d.hostModal = true
+	d.invalidate()
 }
 
 func keepAliveIntervalValue(h HostSummary) string {
@@ -1177,6 +1240,16 @@ func (d *desk) saveHost() {
 	if f.ClearRootPassword {
 		f.RootPassword = ""
 	}
+	proxyPort := 0
+	if s := strings.TrimSpace(f.ProxyPort); s != "" {
+		v, err := strconv.Atoi(s)
+		if err != nil || v < 1 || v > 65535 {
+			d.hostForm.Err = L("代理端口需在 1 到 65535 之间")
+			d.invalidate()
+			return
+		}
+		proxyPort = v
+	}
 	in := HostInput{
 		ID:                   f.ID,
 		Name:                 strings.TrimSpace(f.Name),
@@ -1196,6 +1269,12 @@ func (d *desk) saveHost() {
 		KeyPath:              strings.TrimSpace(f.KeyPath),
 		CertificatePath:      strings.TrimSpace(f.CertificatePath),
 		ProxyJump:            strings.TrimSpace(f.ProxyJump),
+		ProxyType:            strings.TrimSpace(f.ProxyType),
+		ProxyAddress:         strings.TrimSpace(f.ProxyAddress),
+		ProxyPort:            proxyPort,
+		ProxyUsername:        strings.TrimSpace(f.ProxyUsername),
+		ProxyPassword:        f.ProxyPassword,
+		ProxyPasswordChanged: strings.TrimSpace(f.ProxyPassword) != "" || f.ClearProxyPassword,
 		FTPS:                 f.FTPS,
 		KeepAliveInterval:    keepAliveInterval,
 		KeepAliveCountMax:    keepAliveCountMax,
@@ -1214,6 +1293,12 @@ func (d *desk) saveHost() {
 		in.KeyPath = ""
 		in.CertificatePath = ""
 		in.ProxyJump = ""
+		in.ProxyType = ""
+		in.ProxyAddress = ""
+		in.ProxyPort = 0
+		in.ProxyUsername = ""
+		in.ProxyPassword = ""
+		in.ProxyPasswordChanged = false
 		in.FTPS = false
 		in.KeepAliveInterval = 0
 		in.KeepAliveCountMax = 0
