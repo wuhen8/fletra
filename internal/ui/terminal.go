@@ -2987,7 +2987,7 @@ func (d *desk) terminalScroll(ts *termState, ev ui.ScrollEvent) bool {
 	before := ts.scroll
 	d.scrollTerminal(ts, ui.InputEvent{X: ev.X, Y: ev.Y, Mods: ev.Mods}, lines)
 	if ts.scroll != before {
-		d.requestTerminalFrame()
+		d.requestTerminalFrame(ts)
 	}
 	if ts.sel.dragging {
 		if pos, row, col, edge, dist, ok := ts.selectionPointer(ev.X, ev.Y); ok {
@@ -2995,6 +2995,7 @@ func (d *desk) terminalScroll(ts *termState, ev ui.ScrollEvent) bool {
 			ts.sel.edge, ts.sel.edgeDist = edge, dist
 			ts.sel.focus = pos
 			ts.sel.active = ts.sel.focus != ts.sel.anchor
+			d.requestTerminalFrame(ts)
 			if edge == 0 {
 				ts.stopSelectionAutoScroll()
 			} else {
@@ -3005,13 +3006,18 @@ func (d *desk) terminalScroll(ts *termState, ev ui.ScrollEvent) bool {
 	return true
 }
 
-// requestTerminalFrame asks for a frame after the viewport moved. The scroll
-// offset lives beside the view's signals, so MyGo has no reason to draw by
-// itself: without this the wheel changed the offset at once but the screen
-// kept the old rows until an unrelated frame, which felt like a frozen
-// terminal. invalidate also refreshes detached terminal windows.
-func (d *desk) requestTerminalFrame() {
+// requestTerminalFrame asks for a frame after the viewport or selection
+// changed. Both live beside the view's signals, so MyGo has no reason to draw
+// by itself: without this the wheel changed the offset but the screen kept the
+// old rows, and a drag showed no highlight until the release rebuilt the view.
+// Repainting the terminal element is enough and, unlike invalidate, it does
+// not take the element away while a pointer drag is in progress.
+func (d *desk) requestTerminalFrame(ts *termState) {
 	if d == nil || d.shuttingDown {
+		return
+	}
+	if ts != nil && ts.handle.Valid() {
+		ts.handle.Repaint()
 		return
 	}
 	d.invalidate()
@@ -3032,7 +3038,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 		return
 	case ui.InputPointerDown:
 		if ts.scrollbarPress(ev.X, ev.Y) {
-			d.requestTerminalFrame()
+			d.requestTerminalFrame(ts)
 			return
 		}
 		// The link modifier wins over mouse reporting, the way Cmd+click
@@ -3076,6 +3082,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 				} else {
 					ts.selectWordAt(pos)
 				}
+				d.requestTerminalFrame(ts)
 			}
 			return
 		}
@@ -3088,12 +3095,13 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 				block:      ev.Mods&ui.Alt != 0,
 				pointerRow: pos.line - top, pointerCol: pos.x,
 			}
+			d.requestTerminalFrame(ts)
 		}
 		return
 	case inputPointerMove:
 		if ts.barDrag {
 			ts.scrollFromBar(ev.Y)
-			d.requestTerminalFrame()
+			d.requestTerminalFrame(ts)
 			return
 		}
 		if ts.mouseDown && ts.modes.reporting() && ev.Button >= 0 && !ev.Canceled {
@@ -3114,6 +3122,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 		ts.sel.edge, ts.sel.edgeDist = edge, dist
 		ts.sel.focus = pos
 		ts.sel.active = ts.sel.focus != ts.sel.anchor
+		d.requestTerminalFrame(ts)
 		if edge == 0 {
 			ts.stopSelectionAutoScroll()
 			return
@@ -3156,6 +3165,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 		if ts.sel.active && !ev.Canceled && d.settings.AutoCopySelection {
 			d.copyTerminal(ts)
 		}
+		d.requestTerminalFrame(ts)
 		return
 	case ui.InputKeyDown:
 		if isTermSearchChord(ev) {
