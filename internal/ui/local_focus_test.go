@@ -78,3 +78,29 @@ func TestTabReachesFocusedLocalTerminal(t *testing.T) {
 		t.Fatalf("Tab did not reach the shell, wrote %q", got)
 	}
 }
+
+func TestTabStaysInTerminalFromToolbarFocus(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	defer d.closeAllLocalTerminals()
+
+	ls := seedLocalSession(t, d)
+	w := &fakeTermWriter{}
+	ls.Term.shell = w
+	d.focusLocalSession(ls.ID)
+
+	tt := ui.NewTester(d.rootView, 1200, 800)
+	frameT(d, tt)
+	if !tt.Focused("本地终端 sh") {
+		t.Fatalf("local terminal did not take the initial focus: %q", tt.Texts())
+	}
+	if err := tt.Click("展开代码块"); err != nil {
+		t.Fatalf("click toolbar: %v", err)
+	}
+	frameT(d, tt)
+	tt.Key(0, ui.KeyTab)
+	frameT(d, tt)
+	if got := w.String(); !strings.HasSuffix(got, "\t") {
+		t.Fatalf("Tab left the terminal instead of completing, wrote %q (screen=%s termFocus=%s)", got, d.screen, d.termFocus)
+	}
+}

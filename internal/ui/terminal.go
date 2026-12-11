@@ -2932,6 +2932,11 @@ func (d *desk) terminalCanvasBox(label string, ts *termState, input func(ui.Inpu
 		Focusable().FocusRing(false).Label(label)
 	d.wireTerminal(ts, canvas, input)
 	ts.handle = canvas
+	canvas.OnFocus(func(on bool) {
+		if on {
+			d.textFocus = false
+		}
+	})
 	canvas.Draw(func(p *ui.Painter, r ui.Rect) {
 		d.drawTerminalLocked(p, r, ts, ts.handle.Focused())
 	})

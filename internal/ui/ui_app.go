@@ -258,6 +258,7 @@ type desk struct {
 	dockDragY         float32
 	rootEl            ui.Element
 	pointerHeld       bool
+	textFocus         bool
 	dirty             bool
 	scrollStates      map[string]*ui.ScrollState
 	tipHold           bool
@@ -1214,6 +1215,7 @@ func (d *desk) viewContent() {
 		d.sidebar()
 		d.main()
 	})
+	root.OnKey(d.terminalTabFallback)
 	d.rootEl = root
 	// A view built by hand holds no signal of its own for most state: build
 	// it again once the input that changed that state is handled.
@@ -1223,6 +1225,7 @@ func (d *desk) viewContent() {
 	// frame kept hover and tooltips from ever settling; changes that come
 	// from outside input call d.update/invalidate themselves.
 	ui.OnFrame(func(ui.Frame) bool {
+		d.keepTerminalKeyboardFocus()
 		if d.tipHold {
 			return true
 		}
@@ -1381,7 +1384,8 @@ func (d *desk) hostSidebar() {
 			})
 		})
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.search in a *ui.Signal and pass it
-		ui.TextInput(bindStr(&d.search)).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机"))
+		search := ui.TextInput(bindStr(&d.search)).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机"))
+		d.trackTextFocus(search)
 
 		groups := d.hostGroups()
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {

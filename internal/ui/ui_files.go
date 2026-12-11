@@ -184,6 +184,7 @@ func (d *desk) filesTab(h HostSummary) {
 			var input *ui.TextInputElement
 			ui.Column().Style(s.Grow(1)).Children(func() {
 				input = ui.TextInput(bindStr(&d.filesPath))
+				d.trackTextFocus(input.Element)
 				input.Placeholder("/var/www").Style(s.Height(34), s.Font("monospace"), s.Width(s.Fill)).Label(L("远程目录"))
 				// Typing over a path should replace it, not splice into the
 				// middle of the old one. Focus starts with the whole path
