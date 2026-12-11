@@ -55,9 +55,16 @@ func (d *desk) modalOpen() bool {
 }
 
 // trackTextFocus remembers that a text field of the terminal screen holds
-// the focus, so the frame's focus keeper leaves it alone.
-func (d *desk) trackTextFocus(el ui.Element) {
-	el.OnFocus(func(on bool) { d.textFocus = on })
+// the focus, so the frame's focus keeper leaves it alone. MyGo's OnFocus
+// setter replaces the previous callback, so any field that also needs its
+// own focus handler passes it here instead of calling OnFocus again.
+func (d *desk) trackTextFocus(el ui.Element, also ...func(bool)) {
+	el.OnFocus(func(on bool) {
+		d.textFocus = on
+		for _, fn := range also {
+			fn(on)
+		}
+	})
 }
 
 // keepTerminalKeyboardFocus gives the keyboard back to the terminal when the

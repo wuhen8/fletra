@@ -184,16 +184,16 @@ func (d *desk) filesTab(h HostSummary) {
 			var input *ui.TextInputElement
 			ui.Column().Style(s.Grow(1)).Children(func() {
 				input = ui.TextInput(bindStr(&d.filesPath))
-				d.trackTextFocus(input.Element)
-				input.Placeholder("/var/www").Style(s.Height(34), s.Font("monospace"), s.Width(s.Fill)).Label(L("远程目录"))
 				// Typing over a path should replace it, not splice into the
 				// middle of the old one. Focus starts with the whole path
-				// selected, as a location bar does.
-				input.OnFocus(func(focused bool) {
+				// selected, as a location bar does. Register both handlers in
+				// one call: a second OnFocus would replace the focus keeper's.
+				d.trackTextFocus(input.Element, func(focused bool) {
 					if focused {
 						input.SetTextSelection(0, math.MaxInt)
 					}
 				})
+				input.Placeholder("/var/www").Style(s.Height(34), s.Font("monospace"), s.Width(s.Fill)).Label(L("远程目录"))
 			})
 			input.OnSubmit(func() {
 				target := strings.TrimSpace(d.filesPath)
