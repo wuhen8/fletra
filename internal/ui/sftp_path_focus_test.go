@@ -34,8 +34,11 @@ func TestSFTPPathKeepsFocusAfterClickFrame(t *testing.T) {
 	// The frame after the click ran the terminal focus keeper. It must not
 	// pull the keyboard back before the first keystroke.
 	frameT(d, tt)
-	tt.Type("/tmp/after-frame")
-	if d.filesPath != "/tmp/after-frame" {
-		t.Fatalf("path draft = %q, typing was stolen after the click frame", d.filesPath)
+	for _, ch := range []string{"/", "t", "m", "p"} {
+		tt.Type(ch)
+		frameT(d, tt)
+	}
+	if d.filesPath != "/tmp" {
+		t.Fatalf("path draft = %q, want /tmp: each rebuild selected the text again", d.filesPath)
 	}
 }

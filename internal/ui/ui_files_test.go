@@ -851,7 +851,13 @@ func TestSFTPPathInputFocusSelectsAll(t *testing.T) {
 	if err := tt.Click("远程目录"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Type("/srv/next")
+	// The click handler selects the path after the event, as a location bar
+	// does; the next frame is where a user starts typing.
+	frameT(d, tt)
+	for _, ch := range strings.Split("/srv/next", "") {
+		tt.Type(ch)
+		frameT(d, tt)
+	}
 	if d.filesPath != "/srv/next" {
 		t.Fatalf("typing into the focused path gave %q, want /srv/next", d.filesPath)
 	}
