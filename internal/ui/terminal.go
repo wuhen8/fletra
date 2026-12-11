@@ -197,6 +197,7 @@ type termState struct {
 	cancel         context.CancelFunc
 
 	scroll          int
+	scrollAccum     float64
 	lastHistory     int
 	lastDropped     uint64
 	modes           termRemoteModes
@@ -2960,19 +2961,34 @@ func (d *desk) terminalPointer(ts *termState, ev ui.PointerEvent, input func(ui.
 }
 
 func (d *desk) terminalScroll(ts *termState, ev ui.ScrollEvent) bool {
-	step := float32(18)
-	if !ev.Precise {
-		step = 60
-	}
-	lines := int(ev.DY / step)
-	if lines == 0 && ev.DY != 0 {
-		if ev.DY > 0 {
+	var lines int
+	if ev.Precise {
+		// A touchpad reports pixels, many times a frame. Turning each event
+		// into a whole line made a slow drag jump a row per event and a fast
+		// one race; keep the fraction so the view follows the fingers.
+		cell := float64(ts.geom.cellH)
+		if cell <= 0 {
+			cell = 18
+		}
+		ts.scrollAccum += float64(ev.DY) / cell
+		lines = int(ts.scrollAccum)
+		ts.scrollAccum -= float64(lines)
+	} else {
+		// A wheel notch reports whole or fractional notches, not pixels.
+		ts.scrollAccum = 0
+		lines = int(ev.DY / 60)
+		if lines == 0 && ev.DY != 0 {
 			lines = 1
-		} else {
-			lines = -1
+			if ev.DY < 0 {
+				lines = -1
+			}
 		}
 	}
+	before := ts.scroll
 	d.scrollTerminal(ts, ui.InputEvent{X: ev.X, Y: ev.Y, Mods: ev.Mods}, lines)
+	if ts.scroll != before {
+		d.requestTerminalFrame()
+	}
 	if ts.sel.dragging {
 		if pos, row, col, edge, dist, ok := ts.selectionPointer(ev.X, ev.Y); ok {
 			ts.sel.pointerRow, ts.sel.pointerCol = row, col
@@ -2987,6 +3003,18 @@ func (d *desk) terminalScroll(ts *termState, ev ui.ScrollEvent) bool {
 		}
 	}
 	return true
+}
+
+// requestTerminalFrame asks for a frame after the viewport moved. The scroll
+// offset lives beside the view's signals, so MyGo has no reason to draw by
+// itself: without this the wheel changed the offset at once but the screen
+// kept the old rows until an unrelated frame, which felt like a frozen
+// terminal. invalidate also refreshes detached terminal windows.
+func (d *desk) requestTerminalFrame() {
+	if d == nil || d.shuttingDown {
+		return
+	}
+	d.invalidate()
 }
 
 func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
@@ -3004,6 +3032,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 		return
 	case ui.InputPointerDown:
 		if ts.scrollbarPress(ev.X, ev.Y) {
+			d.requestTerminalFrame()
 			return
 		}
 		// The link modifier wins over mouse reporting, the way Cmd+click
@@ -3064,6 +3093,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 	case inputPointerMove:
 		if ts.barDrag {
 			ts.scrollFromBar(ev.Y)
+			d.requestTerminalFrame()
 			return
 		}
 		if ts.mouseDown && ts.modes.reporting() && ev.Button >= 0 && !ev.Canceled {
