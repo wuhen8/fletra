@@ -83,6 +83,9 @@ func seedLocalSession(t *testing.T, d *desk) *localSession {
 	d.screen = screenLocal
 	ls.ShellPath = "/bin/sh"
 	ls.Term = newTermState()
+	// Opening a local session asks for the terminal focus; the view focuses
+	// once on that request instead of on every rebuild.
+	ls.Term.wantFocus = true
 	d.ensureLocalTab(ls.ID, ls.Title)
 	return ls
 }

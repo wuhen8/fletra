@@ -180,11 +180,12 @@ func (d *desk) localTerminalPane(ls *localSession) {
 				})
 			default:
 				canvas := d.localTerminalCanvas(ls, ts, ts.handle.Focused())
-				if running && !ts.search.active {
-					if ts.wantFocus {
-						ts.wantFocus = false
-						ts.handle.Focus()
-					}
+				if running && !ts.search.active && ts.wantFocus {
+					// Focus once, on request. AutoFocus here used to run on
+					// every rebuild and pulled the focus back from the sidebar
+					// search and other fields while the terminal stayed open.
+					ts.wantFocus = false
+					ts.handle.Focus()
 					canvas.AutoFocus()
 				}
 			}
