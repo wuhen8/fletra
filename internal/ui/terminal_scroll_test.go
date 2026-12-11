@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -250,5 +251,45 @@ func TestLinkLookupOnAltScreenUsesVisibleScreen(t *testing.T) {
 	ts.feed([]byte("\x1b]8;;https://example.com/alt\x1b\\click\x1b]8;;\x1b\\"))
 	if got := termLinkAt(ts, termPos{line: 0, x: 1}); got != "https://example.com/alt" {
 		t.Fatalf("link at the visible row = %q", got)
+	}
+}
+
+func TestTerminalScrollReusesRowCanvases(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{
+		Name: "scroll-perf", Address: "10.0.0.99", Port: 22,
+		Username: "deploy", AuthMode: AuthPassword, Password: "x", PasswordChanged: true,
+	})
+	d.reloadHosts()
+	d.openHost(h.ID)
+	ts := d.termFor(h.ID)
+	ts.shell = &captureTermWriter{}
+	for i := 0; i < 80; i++ {
+		ts.feed([]byte("line " + strconv.Itoa(i) + "\r\n"))
+	}
+	d.status[h.ID] = "connected"
+
+	tt := ui.NewTester(d.rootView, 1200, 800)
+	frameT(d, tt)
+	rows := len(ts.frameRows)
+	if rows < 6 {
+		t.Fatalf("terminal laid out only %d rows", rows)
+	}
+	before := append([]*ui.Canvas(nil), ts.frameRows...)
+
+	ts.scroll = 3
+	frameT(d, tt)
+	if got, want := ts.frameRows[0], before[rows-3]; got != want {
+		t.Fatal("scrolling up did not move the existing top row canvas down")
+	}
+	if got, want := ts.frameRows[3], before[0]; got != want {
+		t.Fatal("scrolling up repainted a row that only moved")
+	}
+
+	ts.scroll = 0
+	frameT(d, tt)
+	if got, want := ts.frameRows[0], before[0]; got != want {
+		t.Fatal("scrolling back to live did not restore the row canvases")
 	}
 }

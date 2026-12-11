@@ -781,6 +781,34 @@ func (ts *termState) releaseFrameCache() {
 	ts.frameDrawnAt = time.Time{}
 }
 
+// rotateTerminalRows moves the row canvases with a viewport shift. A
+// positive shift shows later lines: the first rows leave and the last rows
+// enter. Reversing three ranges rotates in place, so a wheel event allocates
+// nothing.
+func rotateTerminalRows(rows []*ui.Canvas, shift int) {
+	n := len(rows)
+	if n < 2 || shift == 0 {
+		return
+	}
+	if shift >= n || shift <= -n {
+		for i := range rows {
+			rows[i] = nil
+		}
+		return
+	}
+	if shift < 0 {
+		shift += n
+	}
+	reverse := func(a []*ui.Canvas) {
+		for i, j := 0, len(a)-1; i < j; i, j = i+1, j-1 {
+			a[i], a[j] = a[j], a[i]
+		}
+	}
+	reverse(rows[:shift])
+	reverse(rows[shift:])
+	reverse(rows)
+}
+
 // paintTerminalRow paints one row into a row canvas. Coordinates are canvas
 // pixels: the caller passes a device-scaled cell grid so retina text stays
 // sharp when the canvas is composited back into the window.
@@ -1055,10 +1083,6 @@ func drawTerminal(p *ui.Painter, r ui.Rect, ts *termState, focused bool, appeara
 		ts.sel.block != ts.frameSelection.block ||
 		ts.sel.anchor != ts.frameSelection.anchor ||
 		ts.sel.focus != ts.frameSelection.focus
-	// While following live output the active screen's row diff is enough:
-	// a line moving into scrollback usually changes the rows it left behind.
-	// A scrolled viewport shows history rows, so any history growth shifts it.
-	historyShifted := ts.scroll > 0 && history != ts.frameHistory
 	searchKey := ""
 	if ts.search.active {
 		searchKey = ts.search.query + "\x00" + strconv.Itoa(ts.search.index) + "\x00" +
@@ -1075,10 +1099,25 @@ func drawTerminal(p *ui.Painter, r ui.Rect, ts *termState, focused bool, appeara
 	// GPU may have dropped the canvases' textures in that time, so repaint the
 	// rows once even if the terminal content itself did not change.
 	staleFrame := !ts.frameDrawnAt.IsZero() && time.Since(ts.frameDrawnAt) > 3*time.Second
-	dirtyAll := geometryChanged || ts.scroll != ts.frameScroll || historyShifted ||
-		ts.emu.IsAltScreen() != ts.frameAlt || selChanged || searchChanged ||
+	mustFull := geometryChanged || ts.emu.IsAltScreen() != ts.frameAlt || selChanged || searchChanged ||
 		appearance != ts.frameAppearance || ts.emu.ReverseVideo() != ts.frameReverse || imagesChanged ||
 		ts.frameForceDirty || staleFrame
+	// A wheel or scrollbar move only shifts the visible window over the
+	// scrollback. The row canvases already hold their absolute buffer lines,
+	// so move the pointers with the window and repaint only the rows that
+	// enter at the edges. Repainting every visible row on each wheel event
+	// made momentum scrolling crawl on Retina displays.
+	scrollShift, scrollFull := 0, false
+	if !mustFull && ts.scroll != ts.frameScroll {
+		shift := (history - ts.scroll) - (ts.frameHistory - ts.frameScroll)
+		if shift > -rows && shift < rows {
+			scrollShift = shift
+			rotateTerminalRows(ts.frameRows, shift)
+		} else {
+			scrollFull = true
+		}
+	}
+	dirtyAll := mustFull || scrollFull
 	if len(ts.frameDirty) != rows {
 		ts.frameDirty = make([]bool, rows)
 	}
@@ -1086,7 +1125,16 @@ func drawTerminal(p *ui.Painter, r ui.Rect, ts *termState, focused bool, appeara
 	for i := range dirtyRows {
 		dirtyRows[i] = false
 	}
-	anyDirty := dirtyAll
+	if scrollShift > 0 {
+		for i := rows - scrollShift; i < rows; i++ {
+			dirtyRows[i] = true
+		}
+	} else if scrollShift < 0 {
+		for i := 0; i < -scrollShift; i++ {
+			dirtyRows[i] = true
+		}
+	}
+	anyDirty := dirtyAll || scrollShift != 0
 	if dirtyAll {
 		for i := range dirtyRows {
 			dirtyRows[i] = true
