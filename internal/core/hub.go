@@ -232,7 +232,7 @@ func (h *Hub) ClientAs(ctx context.Context, hostID string, override *auth.Overri
 	}
 	dialCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	raw, proxies, err := h.dialTransport(dialCtx, host, timeout)
+	raw, proxies, err := h.dialTransport(dialCtx, host, timeout, plan.Username)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -300,7 +300,7 @@ func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, overr
 		conn.dialRaw = nil
 		conn.dialMu.Unlock()
 	}()
-	raw, proxies, err := h.dialTransport(dialCtx, host, timeout)
+	raw, proxies, err := h.dialTransport(dialCtx, host, timeout, plan.Username)
 	if err != nil {
 		h.forget(conn)
 		return err

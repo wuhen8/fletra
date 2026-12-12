@@ -300,6 +300,9 @@ func (d *desk) hostConnectionCard(h HostSummary) {
 		if h.ProxyJump != "" {
 			statLine(L("跳板机"), h.ProxyJump)
 		}
+		if h.ProxyCommand != "" {
+			statLine(L("代理命令"), proxyCommandStatus(h))
+		}
 		ui.Row().Style(s.Gap(7)).Children(func() {
 			ui.Button(L("编辑主机")).OnClick(func() {
 				d.editHost(h)

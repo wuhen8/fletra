@@ -146,9 +146,30 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 			}
 		}
 	}
+	proxyJump := strings.TrimSpace(in.ProxyJump)
+	if strings.EqualFold(proxyJump, "none") {
+		proxyJump = ""
+	}
 	proxyType := strings.ToLower(strings.TrimSpace(in.ProxyType))
 	if proxyType == "none" {
 		proxyType = ""
+	}
+	proxyCommand := strings.TrimSpace(in.ProxyCommand)
+	proxyCommandEnabled := in.ProxyCommandEnabled && proxyCommand != ""
+	if protocol == ProtocolSSH {
+		if len(proxyCommand) > 8192 {
+			return HostSummary{}, errors.New(L("代理命令过长（最多 8192 字节）"))
+		}
+		if strings.ContainsAny(proxyCommand, "\r\n") {
+			return HostSummary{}, errors.New(L("代理命令不能包含换行"))
+		}
+		if proxyCommand != "" && (proxyJump != "" || proxyType != "") {
+			return HostSummary{}, errors.New(L("代理命令不能与跳板机或 SOCKS/HTTP 代理同时使用"))
+		}
+	} else {
+		proxyJump = ""
+		proxyCommand = ""
+		proxyCommandEnabled = false
 	}
 	proxyAddress := strings.TrimSpace(in.ProxyAddress)
 	proxyPort := in.ProxyPort
@@ -186,31 +207,33 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		return HostSummary{}, errors.New(L("保活失败次数需在 1 到 100 之间"))
 	}
 	hc := HostConfig{
-		ID:                id,
-		Name:              name,
-		Protocol:          protocol,
-		Address:           address,
-		Port:              port,
-		SerialPort:        serialDevice,
-		Username:          strings.TrimSpace(in.Username),
-		CredentialID:      credentialID,
-		Group:             strings.TrimSpace(in.Group),
-		AuthMode:          mode,
-		KeyPath:           keyPath,
-		CertificatePath:   expandHome(strings.TrimSpace(in.CertificatePath)),
-		ProxyJump:         strings.TrimSpace(in.ProxyJump),
-		ProxyType:         proxyType,
-		ProxyAddress:      proxyAddress,
-		ProxyPort:         proxyPort,
-		ProxyUsername:     proxyUsername,
-		FTPS:              in.FTPS,
-		KeepAliveInterval: keepAliveInterval,
-		KeepAliveCountMax: keepAliveCountMax,
-		KeepAliveDisabled: in.KeepAliveDisabled,
-		LoginBlockID:      loginBlockID,
-		AutoTrustHostKey:  autoTrustHostKey,
-		Source:            source,
-		CreatedAt:         created,
+		ID:                  id,
+		Name:                name,
+		Protocol:            protocol,
+		Address:             address,
+		Port:                port,
+		SerialPort:          serialDevice,
+		Username:            strings.TrimSpace(in.Username),
+		CredentialID:        credentialID,
+		Group:               strings.TrimSpace(in.Group),
+		AuthMode:            mode,
+		KeyPath:             keyPath,
+		CertificatePath:     expandHome(strings.TrimSpace(in.CertificatePath)),
+		ProxyJump:           proxyJump,
+		ProxyCommand:        proxyCommand,
+		ProxyCommandEnabled: proxyCommandEnabled,
+		ProxyType:           proxyType,
+		ProxyAddress:        proxyAddress,
+		ProxyPort:           proxyPort,
+		ProxyUsername:       proxyUsername,
+		FTPS:                in.FTPS,
+		KeepAliveInterval:   keepAliveInterval,
+		KeepAliveCountMax:   keepAliveCountMax,
+		KeepAliveDisabled:   in.KeepAliveDisabled,
+		LoginBlockID:        loginBlockID,
+		AutoTrustHostKey:    autoTrustHostKey,
+		Source:              source,
+		CreatedAt:           created,
 	}
 	if protocol == ProtocolSerial {
 		baud := in.SerialBaud
@@ -263,6 +286,8 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		hc.KeyPath = ""
 		hc.CertificatePath = ""
 		hc.ProxyJump = ""
+		hc.ProxyCommand = ""
+		hc.ProxyCommandEnabled = false
 		hc.ProxyType = ""
 		hc.ProxyAddress = ""
 		hc.ProxyPort = 0

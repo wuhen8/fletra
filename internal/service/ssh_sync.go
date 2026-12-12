@@ -78,24 +78,34 @@ func (h *Hosts) SyncSSHConfig(path, group string) (SSHConfigSyncResult, error) {
 			port = 22
 		}
 		loginBlockID := ""
+		proxyCommandEnabled := false
 		if found {
 			loginBlockID = existing.LoginBlockID
+			// Re-syncing the same imported command must not silently disable a
+			// command the user has already confirmed. A changed command starts
+			// unconfirmed again.
+			if existing.ProxyCommandEnabled &&
+				strings.TrimSpace(existing.ProxyCommand) == strings.TrimSpace(item.ProxyCommand) {
+				proxyCommandEnabled = true
+			}
 		}
 		in := HostInput{
-			Name:              name,
-			Address:           address,
-			Port:              port,
-			Username:          strings.TrimSpace(item.User),
-			Group:             group,
-			AuthMode:          AuthAuto,
-			KeyPath:           item.IdentityFile,
-			CertificatePath:   item.CertificateFile,
-			ProxyJump:         firstNonEmpty(item.ProxyJump, item.Proxy),
-			KeepAliveInterval: item.KeepAliveInterval,
-			KeepAliveCountMax: item.KeepAliveCountMax,
-			KeepAliveDisabled: item.KeepAliveDisabled,
-			LoginBlockID:      loginBlockID,
-			Source:            "ssh-config",
+			Name:                name,
+			Address:             address,
+			Port:                port,
+			Username:            strings.TrimSpace(item.User),
+			Group:               group,
+			AuthMode:            AuthAuto,
+			KeyPath:             item.IdentityFile,
+			CertificatePath:     item.CertificateFile,
+			ProxyJump:           item.ProxyJump,
+			ProxyCommand:        item.ProxyCommand,
+			ProxyCommandEnabled: proxyCommandEnabled,
+			KeepAliveInterval:   item.KeepAliveInterval,
+			KeepAliveCountMax:   item.KeepAliveCountMax,
+			KeepAliveDisabled:   item.KeepAliveDisabled,
+			LoginBlockID:        loginBlockID,
+			Source:              "ssh-config",
 		}
 		if found {
 			in.ID = existing.ID
@@ -113,13 +123,4 @@ func (h *Hosts) SyncSSHConfig(path, group string) (SSHConfigSyncResult, error) {
 		}
 	}
 	return result, nil
-}
-
-func firstNonEmpty(v ...string) string {
-	for _, s := range v {
-		if strings.TrimSpace(s) != "" {
-			return strings.TrimSpace(s)
-		}
-	}
-	return ""
 }

@@ -149,3 +149,96 @@ func TestSettingsRequireTaskLogDirectories(t *testing.T) {
 		t.Fatalf("persisted task log settings = %+v", got)
 	}
 }
+
+func TestProxyCommandPersistsAndClearsForNonSSH(t *testing.T) {
+	d, err := newDesk(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{
+		Name: "proxy-cmd", Address: "10.0.0.8", Port: 22, Username: "deploy",
+		AuthMode: AuthAuto, ProxyCommand: "nc %h %p", ProxyCommandEnabled: true,
+	})
+	if h.ProxyCommand != "nc %h %p" || !h.ProxyCommandEnabled {
+		t.Fatalf("summary = %+v", h)
+	}
+	hc, err := d.app.Store.Host(h.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hc.ProxyCommand != "nc %h %p" || !hc.ProxyCommandEnabled {
+		t.Fatalf("stored host = %+v", hc)
+	}
+	if _, err := NewHosts(d.app).Save(HostInput{
+		Name: "bad-route", Address: "10.0.0.9", Port: 22, Username: "deploy",
+		ProxyJump: "bastion", ProxyCommand: "nc %h %p",
+	}); err == nil || !strings.Contains(err.Error(), "不能与跳板机") {
+		t.Fatalf("conflict err = %v", err)
+	}
+	tel := saveHost(t, d.app, HostInput{
+		Name: "telnet-cmd", Protocol: ProtocolTelnet, Address: "10.0.0.10", Port: 23,
+		ProxyCommand: "nc %h %p", ProxyCommandEnabled: true,
+	})
+	thc, err := d.app.Store.Host(tel.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if thc.ProxyCommand != "" || thc.ProxyCommandEnabled {
+		t.Fatalf("non-SSH host kept proxy command: %+v", thc)
+	}
+}
+
+func TestSSHSyncKeepsProxyCommandPendingUntilConfirmed(t *testing.T) {
+	d, err := newDesk(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.app.Close()
+	cfg := filepath.Join(t.TempDir(), "config")
+	if err := os.WriteFile(cfg, []byte("Host cmd\n  HostName 192.0.2.60\n  User deploy\n  ProxyCommand nc %h %p\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := NewHosts(d.app).SyncSSHConfig(cfg, "本地")
+	if err != nil || res.Added != 1 {
+		t.Fatalf("sync = %+v err=%v", res, err)
+	}
+	if !strings.Contains(strings.Join(res.Warnings, " "), "默认不执行") {
+		t.Fatalf("warnings = %v", res.Warnings)
+	}
+	d.reloadHosts()
+	h := d.hosts[0]
+	if h.ProxyCommand != "nc %h %p" || h.ProxyCommandEnabled {
+		t.Fatalf("imported host = %+v", h)
+	}
+	if _, err := NewHosts(d.app).Save(HostInput{
+		ID: h.ID, Name: h.Name, Address: h.Address, Port: h.Port,
+		Username: h.StoredUsername, AuthMode: AuthAuto,
+		ProxyCommand: h.ProxyCommand, ProxyCommandEnabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewHosts(d.app).SyncSSHConfig(cfg, "本地"); err != nil {
+		t.Fatal(err)
+	}
+	confirmed, err := d.app.Store.Host(h.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !confirmed.ProxyCommandEnabled {
+		t.Fatalf("confirmation was lost on resync: %+v", confirmed)
+	}
+	if err := os.WriteFile(cfg, []byte("Host cmd\n  HostName 192.0.2.60\n  User deploy\n  ProxyCommand nc -w 5 %h %p\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewHosts(d.app).SyncSSHConfig(cfg, "本地"); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := d.app.Store.Host(h.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed.ProxyCommandEnabled {
+		t.Fatalf("changed command stayed enabled: %+v", changed)
+	}
+}

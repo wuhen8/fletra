@@ -736,6 +736,11 @@ func (d *desk) hostModalView() {
 						d.textField(&d.hostForm.ProxyJump).Placeholder(L("主机别名，或 user@bastion:22")).Style(s.Height(34)).Label(L("跳板机"))
 					}).Description(L("通过跳板机建立 SSH 连接；可填已导入的主机别名或 user@host:port。"))
 
+					ui.Field(L("代理命令（ProxyCommand，可选）"), func() {
+						d.textField(&d.hostForm.ProxyCommand).Placeholder("ssh -W %h:%p bastion").Style(s.Height(34), s.Font("monospace")).Label(L("代理命令"))
+						ui.Checkbox(bindBool(&d.hostForm.ProxyCommandEnabled), L("启用这条代理命令"))
+					}).Description(L("启动本地程序，用它的标准输入/输出承载 SSH 流量；支持 %h、%p、%r、%% 占位符。不能与跳板机或 SOCKS/HTTP 代理同时使用。新填写或从 SSH 配置导入的命令默认不执行，勾选后才生效；图形界面启动时建议填写程序完整路径。"))
+
 					proxyOpts := []string{L("不使用"), "SOCKS5", "HTTP"}
 					proxyIDs := []string{"", "socks5", "http"}
 					proxyCur := 0
@@ -1045,34 +1050,36 @@ func (d *desk) editHost(h HostSummary) {
 		flow = SerialFlowNone
 	}
 	d.hostForm = hostForm{
-		ID:                h.ID,
-		Name:              h.Name,
-		Group:             h.Group,
-		Protocol:          protocol,
-		AgentID:           h.AgentID,
-		Address:           h.Address,
-		Port:              ternary(protocol == ProtocolSerial, "", fmt.Sprintf("%d", port)),
-		SerialPort:        h.SerialPort,
-		SerialBaud:        fmt.Sprintf("%d", baud),
-		SerialDataBits:    fmt.Sprintf("%d", bits),
-		SerialStopBits:    fmt.Sprintf("%d", stop),
-		SerialParity:      parity,
-		SerialFlow:        flow,
-		Username:          ternary(h.StoredUsername != "", h.StoredUsername, h.Username),
-		CredentialID:      h.CredentialID,
-		AuthMode:          h.AuthMode,
-		KeyPath:           h.KeyPath,
-		CertificatePath:   h.CertificatePath,
-		ProxyJump:         h.ProxyJump,
-		ProxyType:         h.ProxyType,
-		ProxyAddress:      h.ProxyAddress,
-		ProxyPort:         ternary(h.ProxyPort > 0, fmt.Sprintf("%d", h.ProxyPort), ""),
-		ProxyUsername:     h.ProxyUsername,
-		HasProxyPassword:  h.HasProxyPassword,
-		FTPS:              h.FTPS,
-		KeepAliveInterval: keepAliveIntervalValue(h),
-		KeepAliveCountMax: keepAliveCountValue(h),
-		LoginBlockID:      h.LoginBlockID,
+		ID:                  h.ID,
+		Name:                h.Name,
+		Group:               h.Group,
+		Protocol:            protocol,
+		AgentID:             h.AgentID,
+		Address:             h.Address,
+		Port:                ternary(protocol == ProtocolSerial, "", fmt.Sprintf("%d", port)),
+		SerialPort:          h.SerialPort,
+		SerialBaud:          fmt.Sprintf("%d", baud),
+		SerialDataBits:      fmt.Sprintf("%d", bits),
+		SerialStopBits:      fmt.Sprintf("%d", stop),
+		SerialParity:        parity,
+		SerialFlow:          flow,
+		Username:            ternary(h.StoredUsername != "", h.StoredUsername, h.Username),
+		CredentialID:        h.CredentialID,
+		AuthMode:            h.AuthMode,
+		KeyPath:             h.KeyPath,
+		CertificatePath:     h.CertificatePath,
+		ProxyJump:           h.ProxyJump,
+		ProxyCommand:        h.ProxyCommand,
+		ProxyCommandEnabled: h.ProxyCommandEnabled,
+		ProxyType:           h.ProxyType,
+		ProxyAddress:        h.ProxyAddress,
+		ProxyPort:           ternary(h.ProxyPort > 0, fmt.Sprintf("%d", h.ProxyPort), ""),
+		ProxyUsername:       h.ProxyUsername,
+		HasProxyPassword:    h.HasProxyPassword,
+		FTPS:                h.FTPS,
+		KeepAliveInterval:   keepAliveIntervalValue(h),
+		KeepAliveCountMax:   keepAliveCountValue(h),
+		LoginBlockID:        h.LoginBlockID,
 	}
 	d.serialPorts = serialport.Candidates()
 	d.hostModal = true
@@ -1230,6 +1237,8 @@ func (d *desk) saveHost() {
 		KeyPath:              strings.TrimSpace(f.KeyPath),
 		CertificatePath:      strings.TrimSpace(f.CertificatePath),
 		ProxyJump:            strings.TrimSpace(f.ProxyJump),
+		ProxyCommand:         strings.TrimSpace(f.ProxyCommand),
+		ProxyCommandEnabled:  f.ProxyCommandEnabled,
 		ProxyType:            strings.TrimSpace(f.ProxyType),
 		ProxyAddress:         strings.TrimSpace(f.ProxyAddress),
 		ProxyPort:            proxyPort,
@@ -1254,6 +1263,8 @@ func (d *desk) saveHost() {
 		in.KeyPath = ""
 		in.CertificatePath = ""
 		in.ProxyJump = ""
+		in.ProxyCommand = ""
+		in.ProxyCommandEnabled = false
 		in.ProxyType = ""
 		in.ProxyAddress = ""
 		in.ProxyPort = 0

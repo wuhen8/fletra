@@ -21,7 +21,7 @@ Fletra 是编排优先的 SSH 工作台：把一组主机上的重复操作写�
 - **编排与任务**：编排包只保存脚本、执行身份、输入文件和结果路径；任务把编排包、主机和并发绑定，可反复运行、逐台停止/重试，并导出 CSV。
 - **多协议终端**：SSH、Telnet、串口、本地 Shell 和 MQTT Agent 共用终端；支持多会话标签、独立终端窗口、平铺、搜索、回滚、图片协议和可配置外观。
 - **文件工作台**：SFTP/FTP 浏览、上传下载、传输队列、断点续传、目录打包，以及独立多标签文本编辑器。
-- **主机与凭据**：分组、CSV/TSV 导入、`~/.ssh/config` 同步、凭据库、ProxyJump、主机密钥校验和 root `su` 提权。
+- **主机与凭据**：分组、CSV/TSV 导入、`~/.ssh/config` 同步、凭据库、ProxyJump、ProxyCommand、主机密钥校验和 root `su` 提权。
 - **Agent 与自动化**：MQTT Agent 自动发现；加密变量、代码块动作和登录后自动执行。
 - **原生与跨平台**：Go + MyGo Native UI，单二进制，无 WebView；macOS、Linux、Windows 使用同一套终端与文件栈。
 
@@ -84,7 +84,8 @@ make ci        # test + vet
 - FTP 主机只提供文件管理，不参与主机概况、批量执行或编排任务。
 - 交互式代码块只支持当前激活终端；批量执行和编排任务没有 PTY。
 - 内置编辑器最大支持 32 MB，只处理 UTF-8、UTF-16 和 GB18030 文本。
-- `ProxyCommand` 暂不支持；`ProxyJump` 支持多级串联，但跳板机必须已有可用凭据。
+- `ProxyCommand` 按主机配置，SSH 流量经本地命令的标准输入/输出传输；支持 `%h`、`%p`、`%r`、`%%`，不能与跳板机或 SOCKS/HTTP 代理同时使用。从 SSH 配置导入的命令默认不执行，需在主机编辑器确认；GUI 启动时建议填写程序完整路径。
+- `ProxyJump` 支持多级串联，但跳板机必须已有可用凭据。
 - 主机概况按 Linux `/proc` 和常用系统命令采集；BSD/macOS 主机可能只显示连接信息。
 
 完整列表见 [docs/LIMITS.md](docs/LIMITS.md)。

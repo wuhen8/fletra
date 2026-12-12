@@ -382,6 +382,9 @@ func hostProtocolLine(h HostSummary) string {
 		if h.ProxyJump != "" {
 			line += " · " + L("跳板机") + " " + h.ProxyJump
 		}
+		if h.ProxyCommand != "" {
+			line += " · " + L("代理命令") + " " + proxyCommandStatus(h)
+		}
 		if h.ProxyType != "" {
 			port := h.ProxyPort
 			if port == 0 {
@@ -391,6 +394,13 @@ func hostProtocolLine(h HostSummary) string {
 		}
 		return line
 	}
+}
+
+func proxyCommandStatus(h HostSummary) string {
+	if h.ProxyCommandEnabled {
+		return L("已启用")
+	}
+	return L("待确认")
 }
 
 func authShort(h HostSummary) string {

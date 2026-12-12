@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"strconv"
@@ -14,9 +15,24 @@ import (
 
 // dialTransport opens a TCP stream to the target. A plain host is dialed
 // directly; a ProxyJump host is reached through one or more SSH servers, as
-// OpenSSH's -J does.
-func (h *Hub) dialTransport(ctx context.Context, host HostConfig, timeout time.Duration) (net.Conn, []*ssh.Client, error) {
+// OpenSSH's -J does. ProxyCommand runs a local program whose stdin/stdout
+// carry the SSH stream.
+func (h *Hub) dialTransport(ctx context.Context, host HostConfig, timeout time.Duration, loginUser string) (net.Conn, []*ssh.Client, error) {
 	targetAddr := h.hostAddr(host)
+	if strings.TrimSpace(host.ProxyCommand) != "" {
+		if strings.TrimSpace(host.ProxyJump) != "" || strings.TrimSpace(host.ProxyType) != "" {
+			return nil, nil, errors.New(L("代理命令不能与跳板机或 SOCKS/HTTP 代理同时使用"))
+		}
+		if !host.ProxyCommandEnabled {
+			return nil, nil, fmt.Errorf(L("主机 %s 的代理命令尚未确认启用，请在编辑主机中勾选“启用代理命令”"), host.Name)
+		}
+		raw, err := h.dialProxyCommand(ctx, host, loginUser, targetAddr, timeout)
+		if err != nil {
+			return nil, nil, fmt.Errorf(L("通过代理命令连接 %s 失败：%w"), targetAddr, err)
+		}
+		setTCPNoDelay(raw)
+		return raw, nil, nil
+	}
 	if strings.TrimSpace(host.ProxyJump) == "" {
 		raw, err := h.dialOutbound(ctx, host, targetAddr, timeout)
 		if err != nil {
@@ -162,7 +178,21 @@ func (h *Hub) openProxyClient(ctx context.Context, jump HostConfig, parent *ssh.
 	}
 	addr := h.hostAddr(jump)
 	var raw net.Conn
-	if parent != nil {
+	if strings.TrimSpace(jump.ProxyCommand) != "" {
+		if strings.TrimSpace(jump.ProxyJump) != "" || strings.TrimSpace(jump.ProxyType) != "" {
+			return nil, errors.New(L("跳板机的代理命令不能与跳板机或 SOCKS/HTTP 代理同时使用"))
+		}
+		if !jump.ProxyCommandEnabled {
+			return nil, fmt.Errorf(L("跳板机 %s 的代理命令尚未确认启用"), jump.Name)
+		}
+		if parent != nil {
+			return nil, fmt.Errorf(L("多级跳板链中的非首级跳板机 %s 不能使用代理命令"), jump.Name)
+		}
+		raw, err = h.dialProxyCommand(ctx, jump, plan.Username, addr, timeout)
+		if err != nil {
+			return nil, fmt.Errorf(L("通过代理命令连接跳板机 %s 失败：%w"), addr, err)
+		}
+	} else if parent != nil {
 		raw, err = parent.DialContext(ctx, "tcp", addr)
 		if err != nil {
 			return nil, fmt.Errorf(L("通过上一级跳板机连接 %s 失败：%w"), addr, err)

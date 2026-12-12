@@ -19,14 +19,15 @@ import (
 // SSHConfigHost is one concrete Host entry from ssh_config, after applying
 // wildcard/default blocks and expanding the common % tokens.
 type SSHConfigHost struct {
-	Alias             string
-	HostName          string
-	User              string
-	Port              int
-	IdentityFile      string
-	CertificateFile   string
-	Proxy             string
-	ProxyJump         string
+	Alias           string
+	HostName        string
+	User            string
+	Port            int
+	IdentityFile    string
+	CertificateFile string
+	ProxyJump       string
+	// ProxyCommand is imported but never executed until the user confirms it
+	// in the host editor.
 	ProxyCommand      string
 	KeepAliveInterval int
 	KeepAliveCountMax int
@@ -53,7 +54,8 @@ type sshConfigBlock struct {
 // ParseSSHConfig reads OpenSSH's config syntax and returns concrete host
 // aliases. It applies Include, wildcard blocks, first-value-wins and the
 // usual HostName/User/Port/IdentityFile/CertificateFile directives. ProxyJump
-// is imported and used; an external ProxyCommand is reported but not run.
+// is imported and used; ProxyCommand is imported but stays disabled until the
+// user confirms it in the host editor.
 func ParseSSHConfig(path string) (SSHConfigImport, error) {
 	expanded := expandHome(path)
 	abs, err := filepath.Abs(expanded)
@@ -100,12 +102,10 @@ func ParseSSHConfig(path string) (SSHConfigImport, error) {
 					hc.CertificateFile = expandSSHPath(val, hc.Alias, hc.User)
 				case "proxyjump":
 					if !strings.EqualFold(val, "none") && strings.TrimSpace(val) != "" {
-						hc.Proxy = val
 						hc.ProxyJump = val
 					}
 				case "proxycommand":
 					if !strings.EqualFold(val, "none") && strings.TrimSpace(val) != "" {
-						hc.Proxy = val
 						hc.ProxyCommand = val
 					}
 				case "serveraliveinterval":
@@ -149,10 +149,21 @@ func ParseSSHConfig(path string) (SSHConfigImport, error) {
 				hc.Warnings = append(hc.Warnings, i18n.L("证书文件不存在：")+hc.CertificateFile)
 			}
 		}
+		if hc.ProxyJump != "" && hc.ProxyCommand != "" {
+			// OpenSSH gives ProxyJump precedence when both are present.
+			// Mirror that instead of importing a route the client would not use.
+			hc.Warnings = append(hc.Warnings, i18n.L("ProxyJump 与 ProxyCommand 同时存在，已按 OpenSSH 规则使用 ProxyJump"))
+			hc.ProxyCommand = ""
+		}
 		if hc.ProxyCommand != "" {
-			hc.Warnings = append(hc.Warnings, i18n.L("ProxyCommand 暂不支持，导入后将是直连"))
+			hc.Warnings = append(hc.Warnings, i18n.L("ProxyCommand 已导入；新主机默认不执行，已确认的主机会保持启用"))
 		}
 		hosts = append(hosts, hc)
+	}
+	for _, hc := range hosts {
+		for _, warning := range hc.Warnings {
+			warnings = append(warnings, hc.Alias+"："+warning)
+		}
 	}
 	if len(hosts) == 0 {
 		warnings = append(warnings, i18n.L("没有找到可导入的具体 Host；Host *、通配符块不会作为主机导入"))

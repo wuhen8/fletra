@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -30,6 +31,29 @@ import (
 	"github.com/wuhen8/fletra/internal/auth"
 	"github.com/wuhen8/fletra/internal/textenc"
 )
+
+// TestMain doubles as a TCP relay when the test binary runs as a
+// ProxyCommand child. No test output is written in that mode.
+func TestMain(m *testing.M) {
+	if addr := os.Getenv("FLETRA_UI_PROXY_HELPER"); addr != "" {
+		runUIProxyCommandHelper(addr)
+		return
+	}
+	os.Exit(m.Run())
+}
+
+func runUIProxyCommandHelper(addr string) {
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		os.Exit(1)
+	}
+	defer conn.Close()
+	go func() {
+		_, _ = io.Copy(conn, os.Stdin)
+		_ = conn.Close()
+	}()
+	_, _ = io.Copy(os.Stdout, conn)
+}
 
 type testSSH struct {
 	suLog        string
@@ -1232,6 +1256,86 @@ func TestProxyJumpConnect(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	sessions.CloseShell(info.ShellID)
+}
+
+func TestProxyCommandConnect(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the helper uses POSIX environment assignment")
+	}
+	target := startTestSSH(t, "pw")
+	app := newTestApp(t)
+	saveTestDefaultCredential(t, app, testDefaultCredentialInput{
+		Username: "tester", Password: "pw", PasswordChanged: true,
+	})
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := "FLETRA_UI_PROXY_HELPER=" + shellQuote(target.listener.Addr().String()) + " " + shellQuote(exe) + " -test.run=^$"
+	host := saveHost(t, app, HostInput{
+		Name: "proxy-command", Address: "127.0.0.1", Port: target.port(),
+		ProxyCommand: command, ProxyCommandEnabled: true,
+	})
+	sessions := NewSessions(app)
+	res := sessions.Connect(context.Background(), host.ID)
+	if !res.Ok {
+		t.Fatalf("proxy command connect failed: %s", res.Error)
+	}
+	if st := app.Hub.Status(host.ID); !st.Connected {
+		t.Fatal("proxy command target not connected")
+	}
+	info, err := sessions.OpenShell(context.Background(), host.ID, 100, 30)
+	if err != nil {
+		t.Fatalf("proxy command shell: %v", err)
+	}
+	encoded := base64.StdEncoding.EncodeToString([]byte("echo command-$((2+5))\n"))
+	if err := sessions.WriteShell(info.ShellID, encoded); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		backlog, err := sessions.Backlog(info.ShellID)
+		if err == nil {
+			raw, _ := base64.StdEncoding.DecodeString(backlog)
+			if strings.Contains(string(raw), "command-7") {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("proxy command shell output not received: %q", backlog)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	sessions.CloseShell(info.ShellID)
+}
+
+func TestProxyJumpHostProxyCommand(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the helper uses POSIX environment assignment")
+	}
+	jump := startTestSSH(t, "pw")
+	target := startTestSSH(t, "pw")
+	app := newTestApp(t)
+	saveTestDefaultCredential(t, app, testDefaultCredentialInput{
+		Username: "tester", Password: "pw", PasswordChanged: true,
+	})
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := "FLETRA_UI_PROXY_HELPER=" + shellQuote(jump.listener.Addr().String()) + " " + shellQuote(exe) + " -test.run=^$"
+	saveHost(t, app, HostInput{
+		Name: "jump-cmd", Address: "127.0.0.1", Port: jump.port(),
+		ProxyCommand: command, ProxyCommandEnabled: true,
+	})
+	host := saveHost(t, app, HostInput{
+		Name: "behind-jump-cmd", Address: "127.0.0.1", Port: target.port(),
+		ProxyJump: "jump-cmd",
+	})
+	res := NewSessions(app).Connect(context.Background(), host.ID)
+	if !res.Ok {
+		t.Fatalf("target through proxy-command jump failed: %s", res.Error)
+	}
 }
 
 func TestOnDemandPasswordRecovery(t *testing.T) {

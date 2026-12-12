@@ -224,6 +224,12 @@ type HostConfig struct {
 	KeyPath         string `json:"keyPath"`
 	CertificatePath string `json:"certificatePath,omitempty"`
 	ProxyJump       string `json:"proxyJump,omitempty"`
+	// ProxyCommand is OpenSSH's ProxyCommand equivalent: a local command whose
+	// stdin/stdout carry the SSH stream. ProxyCommandEnabled must be true
+	// before it runs; commands imported from ssh_config stay disabled until
+	// the user confirms them in the host editor.
+	ProxyCommand        string `json:"proxyCommand,omitempty"`
+	ProxyCommandEnabled bool   `json:"proxyCommandEnabled,omitempty"`
 	// ProxyType routes SSH through a SOCKS5 or HTTP CONNECT proxy: "socks5"
 	// or "http". Empty connects directly. ProxyJump and a proxy combine:
 	// the first jump is dialed through the proxy.
@@ -258,47 +264,49 @@ type HostConfig struct {
 
 // HostSummary is a host as the app shows it. It never carries secrets.
 type HostSummary struct {
-	ID                string `json:"id"`
-	Name              string `json:"name"`
-	Protocol          string `json:"protocol"`
-	Address           string `json:"address"`
-	Port              int    `json:"port"`
-	SerialPort        string `json:"serialPort"`
-	SerialBaud        int    `json:"serialBaud"`
-	SerialDataBits    int    `json:"serialDataBits"`
-	SerialStopBits    int    `json:"serialStopBits"`
-	SerialParity      string `json:"serialParity"`
-	SerialFlow        string `json:"serialFlow"`
-	Username          string `json:"username"`
-	StoredUsername    string `json:"storedUsername,omitempty"`
-	CredentialID      string `json:"credentialId"`
-	CredentialName    string `json:"credentialName"`
-	Group             string `json:"group"`
-	AuthMode          string `json:"authMode"`
-	KeyPath           string `json:"keyPath"`
-	CertificatePath   string `json:"certificatePath"`
-	ProxyJump         string `json:"proxyJump"`
-	ProxyType         string `json:"proxyType,omitempty"`
-	ProxyAddress      string `json:"proxyAddress,omitempty"`
-	ProxyPort         int    `json:"proxyPort,omitempty"`
-	ProxyUsername     string `json:"proxyUsername,omitempty"`
-	HasProxyPassword  bool   `json:"hasProxyPassword,omitempty"`
-	FTPS              bool   `json:"ftps"`
-	KeepAliveInterval int    `json:"keepAliveInterval"`
-	KeepAliveCountMax int    `json:"keepAliveCountMax"`
-	KeepAliveDisabled bool   `json:"keepAliveDisabled"`
-	LoginBlockID      string `json:"loginBlockId"`
-	AgentID           string `json:"agentId,omitempty"`
-	HasPassword       bool   `json:"hasPassword"`
-	HasKeyPassphrase  bool   `json:"hasKeyPassphrase"`
-	HasKey            bool   `json:"hasKey"`
-	HasRootPassword   bool   `json:"hasRootPassword"`
-	AuthLabel         string `json:"authLabel"`
-	KeySource         string `json:"keySource"`
-	PasswordSource    string `json:"passwordSource"`
-	UsesDefault       bool   `json:"usesDefault"`
-	Fingerprint       string `json:"fingerprint"`
-	AutoTrustHostKey  bool   `json:"autoTrustHostKey"`
+	ID                  string `json:"id"`
+	Name                string `json:"name"`
+	Protocol            string `json:"protocol"`
+	Address             string `json:"address"`
+	Port                int    `json:"port"`
+	SerialPort          string `json:"serialPort"`
+	SerialBaud          int    `json:"serialBaud"`
+	SerialDataBits      int    `json:"serialDataBits"`
+	SerialStopBits      int    `json:"serialStopBits"`
+	SerialParity        string `json:"serialParity"`
+	SerialFlow          string `json:"serialFlow"`
+	Username            string `json:"username"`
+	StoredUsername      string `json:"storedUsername,omitempty"`
+	CredentialID        string `json:"credentialId"`
+	CredentialName      string `json:"credentialName"`
+	Group               string `json:"group"`
+	AuthMode            string `json:"authMode"`
+	KeyPath             string `json:"keyPath"`
+	CertificatePath     string `json:"certificatePath"`
+	ProxyJump           string `json:"proxyJump"`
+	ProxyCommand        string `json:"proxyCommand,omitempty"`
+	ProxyCommandEnabled bool   `json:"proxyCommandEnabled,omitempty"`
+	ProxyType           string `json:"proxyType,omitempty"`
+	ProxyAddress        string `json:"proxyAddress,omitempty"`
+	ProxyPort           int    `json:"proxyPort,omitempty"`
+	ProxyUsername       string `json:"proxyUsername,omitempty"`
+	HasProxyPassword    bool   `json:"hasProxyPassword,omitempty"`
+	FTPS                bool   `json:"ftps"`
+	KeepAliveInterval   int    `json:"keepAliveInterval"`
+	KeepAliveCountMax   int    `json:"keepAliveCountMax"`
+	KeepAliveDisabled   bool   `json:"keepAliveDisabled"`
+	LoginBlockID        string `json:"loginBlockId"`
+	AgentID             string `json:"agentId,omitempty"`
+	HasPassword         bool   `json:"hasPassword"`
+	HasKeyPassphrase    bool   `json:"hasKeyPassphrase"`
+	HasKey              bool   `json:"hasKey"`
+	HasRootPassword     bool   `json:"hasRootPassword"`
+	AuthLabel           string `json:"authLabel"`
+	KeySource           string `json:"keySource"`
+	PasswordSource      string `json:"passwordSource"`
+	UsesDefault         bool   `json:"usesDefault"`
+	Fingerprint         string `json:"fingerprint"`
+	AutoTrustHostKey    bool   `json:"autoTrustHostKey"`
 }
 
 // HostInput is what the editor sends to save a host. Password is only
@@ -323,6 +331,8 @@ type HostInput struct {
 	KeyPath              string `json:"keyPath"`
 	CertificatePath      string `json:"certificatePath"`
 	ProxyJump            string `json:"proxyJump"`
+	ProxyCommand         string `json:"proxyCommand,omitempty"`
+	ProxyCommandEnabled  bool   `json:"proxyCommandEnabled,omitempty"`
 	ProxyType            string `json:"proxyType,omitempty"`
 	ProxyAddress         string `json:"proxyAddress,omitempty"`
 	ProxyPort            int    `json:"proxyPort,omitempty"`

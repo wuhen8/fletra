@@ -68,7 +68,7 @@ Host proxied
 	if byAlias["inc"].User != "incuser" {
 		t.Fatalf("include not applied: %+v", byAlias["inc"])
 	}
-	if byAlias["proxied"].Proxy != "bastion" || byAlias["proxied"].ProxyJump != "bastion" {
+	if byAlias["proxied"].ProxyJump != "bastion" {
 		t.Fatalf("proxyjump not captured: %+v", byAlias["proxied"])
 	}
 	for _, h := range got.Hosts {
@@ -116,5 +116,40 @@ Host minutes
 	minutes := byAlias["minutes"]
 	if minutes.KeepAliveInterval != 90 {
 		t.Fatalf("minutes keepalive = %+v", minutes)
+	}
+}
+
+func TestParseSSHConfigProxyCommand(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "config")
+	body := `Host command-only
+  HostName cmd.example.com
+  ProxyCommand ssh -W %h:%p bastion
+
+Host both
+  HostName both.example.com
+  ProxyJump first
+  ProxyCommand ssh -W %h:%p second
+`
+	if err := os.WriteFile(cfg, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ParseSSHConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byAlias := map[string]SSHConfigHost{}
+	for _, h := range got.Hosts {
+		byAlias[h.Alias] = h
+	}
+	if h := byAlias["command-only"]; h.ProxyCommand != "ssh -W %h:%p bastion" || h.ProxyJump != "" {
+		t.Fatalf("command-only = %+v", h)
+	}
+	if h := byAlias["both"]; h.ProxyJump != "first" || h.ProxyCommand != "" {
+		t.Fatalf("both = %+v", h)
+	}
+	joined := strings.Join(got.Warnings, " ")
+	if !strings.Contains(joined, "默认不执行") || !strings.Contains(joined, "使用 ProxyJump") {
+		t.Fatalf("warnings = %v", got.Warnings)
 	}
 }
