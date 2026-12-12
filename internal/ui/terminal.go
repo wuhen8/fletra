@@ -3040,7 +3040,7 @@ func (d *desk) terminalScroll(ts *termState, ev ui.ScrollEvent) bool {
 // Repainting the terminal element is enough and, unlike invalidate, it does
 // not take the element away while a pointer drag is in progress.
 func (d *desk) requestTerminalFrame(ts *termState) {
-	if d == nil || d.shuttingDown {
+	if d == nil || d.shuttingDown.Load() {
 		return
 	}
 	if ts != nil && ts.handle.Valid() {

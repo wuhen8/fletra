@@ -246,7 +246,7 @@ func (d *desk) runTransfer(t *transferTask) {
 				// A folder ZIP is paused in place: keeping the zip.Writer and
 				// SFTP channel open is the only way to resume the same archive
 				// without rewriting what has already been downloaded.
-				d.update(func() {
+				d.updateSidePanel(func() {
 					if t.Status == transferPausing {
 						t.Status = transferPaused
 						t.SpeedBPS = 0
@@ -261,7 +261,7 @@ func (d *desk) runTransfer(t *transferTask) {
 				if ctrl.cancelled.Load() {
 					return errTransferCancelled
 				}
-				d.update(func() {
+				d.updateSidePanel(func() {
 					if t.Status == transferPaused {
 						t.Status = transferRunning
 						t.SampleAt = time.Now()
@@ -280,7 +280,7 @@ func (d *desk) runTransfer(t *transferTask) {
 				return
 			}
 			lastEmit = time.Now()
-			d.update(func() {
+			d.updateSidePanel(func() {
 				if t.Status != transferRunning && t.Status != transferPausing {
 					return
 				}
@@ -316,7 +316,7 @@ func (d *desk) runTransfer(t *transferTask) {
 			})
 		},
 		Temp: func(remote, local string) {
-			d.update(func() {
+			d.updateSidePanel(func() {
 				t.TempRemote = remote
 				t.TempLocal = local
 			})
@@ -341,6 +341,8 @@ func (d *desk) runTransfer(t *transferTask) {
 	cancel()
 	<-watchdogDone
 
+	// Completion changes the host's transfer subtitle in the sidebar too,
+	// so this one rebuilds the page instead of only the drawer.
 	d.update(func() {
 		d.finishTransfer(t, err, ctrl, timedOut.Load())
 	})

@@ -185,7 +185,7 @@ type desk struct {
 	quitModal      quitPromptState
 	closePrompting atomic.Bool
 	shutdownOnce   sync.Once
-	shuttingDown   bool
+	shuttingDown   atomic.Bool
 
 	hosts          []HostSummary
 	selection      idSet
@@ -212,6 +212,9 @@ type desk struct {
 	modalSeq         int
 	navVer           *ui.Signal[int]
 	pageVer          *ui.Signal[int]
+	sidePanelVer     *ui.Signal[int]
+	taskRunVer       *ui.Signal[int]
+	batchRunVer      *ui.Signal[int]
 	directDialogs    bool
 	minWindowW       int
 	minWindowH       int
@@ -697,7 +700,21 @@ func (d *desk) updateFrame(fn func()) {
 	d.runOnUI(fn, false)
 }
 
+// updateOutput applies terminal or transfer output. A real window draws a
+// frame without rebuilding the page; windowless tests keep the full rebuild
+// they always had, because their frame loop is the test itself.
+func (d *desk) updateOutput(fn func()) {
+	if d.win != nil {
+		d.runOnUI(fn, false)
+		return
+	}
+	d.update(fn)
+}
+
 func (d *desk) runOnUI(fn func(), rebuild bool) {
+	if d.shuttingDown.Load() {
+		return
+	}
 	// A native Update/Invalidate call can itself panic if AppKit freed the
 	// surface underneath a window that is being closed. Recover around the
 	// whole entry point, not only the user callback, so that lifetime bug
@@ -730,7 +747,7 @@ func (d *desk) runOnUI(fn func(), rebuild bool) {
 // again after shared state changed. Each auxiliary window has its own version
 // signal, bumped on that window's main thread so MyGo rebuilds its view.
 func (d *desk) refreshAuxWindows() {
-	if d.shuttingDown {
+	if d.shuttingDown.Load() {
 		return
 	}
 	bump := func(w *mygo.Window, ver *ui.Signal[int], where string) {
@@ -757,7 +774,7 @@ func (d *desk) refreshAuxWindows() {
 // invalidate asks for one frame after state changed outside an input event,
 // such as a native window close. UI input already rebuilds the view.
 func (d *desk) invalidate() {
-	if d.shuttingDown {
+	if d.shuttingDown.Load() {
 		return
 	}
 	if d.win != nil && !d.win.IsDestroyed() {
@@ -770,7 +787,7 @@ func (d *desk) invalidate() {
 // sidebar or the tab strip. Settings controls use it: they change the page
 // they live on and nothing to its left.
 func (d *desk) invalidatePage() {
-	if d.shuttingDown {
+	if d.shuttingDown.Load() {
 		return
 	}
 	if d.win != nil && !d.win.IsDestroyed() {
@@ -810,7 +827,7 @@ func (d *desk) invalidateTerminalFrames() {
 // compositing the old textures once and leaving the terminal garbled until a
 // click forces another repaint.
 func (d *desk) releaseTerminalFrames() {
-	if d == nil || d.shuttingDown {
+	if d == nil || d.shuttingDown.Load() {
 		return
 	}
 	for _, ts := range d.terms {
@@ -836,7 +853,7 @@ func (d *desk) invalidateTerminalView(where string) {
 		return
 	}
 	defer d.recoverCrash(where)
-	if d.shuttingDown {
+	if d.shuttingDown.Load() {
 		return
 	}
 	d.invalidateTerminalFrames()
@@ -851,7 +868,7 @@ func (d *desk) scheduleTerminalRepaintBurst() {
 	for _, delay := range []time.Duration{120 * time.Millisecond, 480 * time.Millisecond} {
 		time.AfterFunc(delay, func() {
 			d.update(func() {
-				if d == nil || d.shuttingDown {
+				if d == nil || d.shuttingDown.Load() {
 					return
 				}
 				d.invalidateTerminalFrames()
@@ -1275,6 +1292,71 @@ func (d *desk) ensureViewSignals() {
 	if d.pageVer == nil {
 		d.pageVer = ui.NewSignal(0)
 	}
+	if d.sidePanelVer == nil {
+		d.sidePanelVer = ui.NewSignal(0)
+	}
+	if d.taskRunVer == nil {
+		d.taskRunVer = ui.NewSignal(0)
+	}
+	if d.batchRunVer == nil {
+		d.batchRunVer = ui.NewSignal(0)
+	}
+}
+
+func (d *desk) bumpSidePanel() {
+	d.ensureViewSignals()
+	d.sidePanelVer.Set(d.sidePanelVer.Get() + 1)
+}
+
+// updateSidePanel applies file, stat and transfer events to the SFTP/stats
+// drawer. A real window redraws that pane alone; windowless tests rebuild the
+// page as before, because they have no frame loop to schedule a frame.
+func (d *desk) updateSidePanel(fn func()) {
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.runOnUI(func() {
+			fn()
+			d.bumpSidePanel()
+		}, false)
+		return
+	}
+	d.update(fn)
+}
+
+func (d *desk) bumpBatchRun() {
+	if d.batchRunVer == nil {
+		d.batchRunVer = ui.NewSignal(0)
+	}
+	d.batchRunVer.Set(d.batchRunVer.Get() + 1)
+}
+
+// updateBatchRun applies one batch event and redraws the result card only.
+func (d *desk) updateBatchRun(fn func()) {
+	d.runOnUI(func() {
+		fn()
+		d.bumpBatchRun()
+	}, false)
+}
+
+// updateBatchStatus is for events that also change a host's connection
+// status, which the sidebar shows.
+func (d *desk) updateBatchStatus(fn func()) {
+	d.runOnUI(func() {
+		fn()
+		d.bumpBatchRun()
+		if d.navVer != nil {
+			d.navVer.Set(d.navVer.Get() + 1)
+		}
+	}, false)
+}
+
+func (d *desk) updateTaskRun(fn func()) {
+	d.runOnUI(func() {
+		fn()
+		if d.taskRunVer == nil {
+			d.taskRunVer = ui.NewSignal(0)
+		}
+		d.taskRunVer.Set(d.taskRunVer.Get() + 1)
+	}, false)
 }
 
 func (d *desk) view() {

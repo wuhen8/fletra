@@ -72,36 +72,45 @@ func (d *desk) batchView() {
 			d.batchLoginForm()
 		}
 
-		card(func() {
-			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-				ui.Text(L("结果")).Style(style.FontSize(14), style.FontWeight(style.Bold))
-				if d.batchTotal > 0 {
-					ui.Textf("%d / %d", d.batchDone, d.batchTotal).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-				}
-				ui.Row().Style(style.Grow(1))
-				if d.batchRunning {
-					ui.Text(L("进行中")).Style(style.FontSize(11), style.TextColor(style.Palette.Warning))
-				}
+		ui.Dynamic(func() {
+			d.buildRegion(func() {
+				d.batchRunVer.Get()
+				d.batchResultCard()
 			})
-			if d.batchTotal > 0 {
-				v := float64(d.batchDone) / float64(d.batchTotal)
-				if d.batchRunning && v < 0.02 {
-					v = -1
-				}
-				ui.ProgressBar(v).Label(d.batchProgressLabel())
-			}
-			if len(d.batchOrder) == 0 {
-				ui.Text(L("没有可显示的结果。")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
-				return
-			}
-			d.batchList.Key = func(i int) any { return d.batchOrder[i] }
-			d.batchList.Label = func(i int) string { return hostSummaryOr(d, d.batchOrder[i]).Name }
-			d.batchList.FollowEnd = true
-			listView(d, "batch", &d.batchList, len(d.batchOrder), func(i int) {
-				d.batchRow(d.batchOrder[i])
-			}).Style(style.Grow(1), style.Gap(8), style.Padding(2))
-		}).Style(style.Grow(1))
+		})
 	})
+}
+
+func (d *desk) batchResultCard() {
+	card(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(L("结果")).Style(style.FontSize(14), style.FontWeight(style.Bold))
+			if d.batchTotal > 0 {
+				ui.Textf("%d / %d", d.batchDone, d.batchTotal).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+			}
+			ui.Row().Style(style.Grow(1))
+			if d.batchRunning {
+				ui.Text(L("进行中")).Style(style.FontSize(11), style.TextColor(style.Palette.Warning))
+			}
+		})
+		if d.batchTotal > 0 {
+			v := float64(d.batchDone) / float64(d.batchTotal)
+			if d.batchRunning && v < 0.02 {
+				v = -1
+			}
+			ui.ProgressBar(v).Label(d.batchProgressLabel())
+		}
+		if len(d.batchOrder) == 0 {
+			ui.Text(L("没有可显示的结果。")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+			return
+		}
+		d.batchList.Key = func(i int) any { return d.batchOrder[i] }
+		d.batchList.Label = func(i int) string { return hostSummaryOr(d, d.batchOrder[i]).Name }
+		d.batchList.FollowEnd = true
+		listView(d, "batch", &d.batchList, len(d.batchOrder), func(i int) {
+			d.batchRow(d.batchOrder[i])
+		}).Style(style.Grow(1), style.Gap(8), style.Padding(2))
+	}).Style(style.Grow(1))
 }
 
 func (d *desk) batchEmpty() {
@@ -589,7 +598,7 @@ func (d *desk) startBatchLogin() {
 	go func() {
 		defer d.recoverBackground("ui_batch")
 		err := NewBatch(d.app).ConnectAll(ctx, ids, override, func(r ConnectResult) error {
-			d.update(func() { d.applyConnect(r) })
+			d.updateBatchStatus(func() { d.applyConnect(r) })
 			return nil
 		})
 		d.update(func() {
@@ -612,7 +621,7 @@ func (d *desk) startBatchLoginOne(id string) {
 	go func() {
 		defer d.recoverBackground("ui_batch")
 		r := d.app.Hub.Connect(context.Background(), id)
-		d.update(func() { d.applyConnect(r) })
+		d.updateBatchStatus(func() { d.applyConnect(r) })
 	}()
 }
 
@@ -642,7 +651,7 @@ func (d *desk) startBatchExec() {
 	go func() {
 		defer d.recoverBackground("ui_batch")
 		err := NewBatch(d.app).ExecAllAs(ctx, ids, cmd, as, func(ev ExecEvent) error {
-			d.update(func() {
+			d.updateBatchRun(func() {
 				bs := d.batch[ev.HostID]
 				if bs == nil {
 					return
@@ -697,7 +706,7 @@ func (d *desk) startBatchUpload() {
 	go func() {
 		defer d.recoverBackground("ui_batch")
 		err := NewBatch(d.app).UploadAllWithOverwrite(ctx, ids, dir, paths, overwrite, func(ev UploadEvent) error {
-			d.update(func() {
+			d.updateBatchRun(func() {
 				bs := d.batch[ev.HostID]
 				if bs == nil {
 					return

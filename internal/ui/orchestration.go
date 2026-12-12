@@ -383,7 +383,7 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 	state := d.taskHosts[h.ID]
 	start := time.Now()
 	update := func(fn func(*taskHostState)) {
-		d.update(func() { fn(state) })
+		d.updateTaskRun(func() { fn(state) })
 	}
 	fail := func(err error) error {
 		status := "error"

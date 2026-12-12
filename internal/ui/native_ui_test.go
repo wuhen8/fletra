@@ -25,6 +25,10 @@ func newTestDesk(t *testing.T) *desk {
 		t.Fatal(err)
 	}
 	d.app.Hub.SetHostKeyPrompt(autoHostKeyPrompt)
+	t.Cleanup(func() {
+		d.shuttingDown.Store(true)
+		d.app.Close()
+	})
 	return d
 }
 
@@ -102,6 +106,7 @@ func TestNativeHostWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer d.app.Close()
 	tt := ui.NewTester(d.rootView, 1200, 800)
 	if !tt.HasText("Demo") {
 		t.Fatalf("host missing from overview: %q", tt.Texts())

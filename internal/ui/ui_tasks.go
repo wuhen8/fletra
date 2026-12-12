@@ -181,7 +181,12 @@ func (d *desk) taskView() {
 			d.scrollPane("ui_tasks.go:2").Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 				ui.Column().Style(s.Gap(12)).Children(func() {
 					d.taskTargetsCard()
-					d.taskResultCard()
+					ui.Dynamic(func() {
+						d.buildRegion(func() {
+							d.taskRunVer.Get()
+							d.taskResultCard()
+						})
+					})
 				})
 			})
 		})

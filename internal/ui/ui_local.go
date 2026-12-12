@@ -386,12 +386,21 @@ func (d *desk) startLocalSession(ls *localSession) {
 				return
 			}
 			dataCopy := append([]byte(nil), data...)
-			d.update(func() {
+			d.updateOutput(func() {
 				if epoch != ls.Epoch.Load() {
 					return
 				}
 				if ts.emu != nil {
+					title, cwd, notice := ts.title, ts.cwd, d.notice
 					ts.feed(dataCopy)
+					if d.win != nil && ts.handle.Valid() {
+						// A visible canvas redraws itself; a hidden tab keeps
+						// its emulator state and paints when it is shown.
+						ts.handle.Repaint()
+					}
+					if d.win != nil && (ts.title != title || ts.cwd != cwd || d.notice != notice) {
+						d.bumpView()
+					}
 				}
 			})
 		})

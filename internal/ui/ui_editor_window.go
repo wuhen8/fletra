@@ -65,7 +65,7 @@ func (d *desk) showEditorNativeWindow() {
 	w.Win = win
 	w.Closing = false
 	win.OnClose(func(e *mygo.CloseEvent) {
-		if w.Closing || d.shuttingDown {
+		if w.Closing || d.shuttingDown.Load() {
 			return
 		}
 		e.PreventDefault()

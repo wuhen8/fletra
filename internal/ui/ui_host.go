@@ -56,7 +56,18 @@ func (d *desk) dockedTerminalWorkspace(h HostSummary, terminal func()) {
 		d.sidePanelWidth = maxRightPanelWidth
 	}
 	ui.Split(bindF32(&d.sidePanelWidth), terminal, func() {
-		d.sidePanelView(h)
+		if d.win == nil {
+			// A headless build has no frame loop: a dynamic pane there
+			// outlives the test window. Tests rebuild the page on every
+			// change instead, as they always did.
+			d.sidePanelView(h)
+			return
+		}
+		ui.DynamicOn(d.sidePanelVer.Get, func(int) {
+			d.buildRegion(func() {
+				d.sidePanelView(h)
+			})
+		})
 	}).Second().Gap(0).Reset(defaultRightPanelW).
 		Limits(ui.SplitLimits{
 			FirstMin:  terminalMinWidth,
@@ -398,12 +409,21 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 			if len(data) == 0 || !ts.accept(data) {
 				return
 			}
-			d.update(func() {
+			d.updateOutput(func() {
 				if !ts.currentAttempt(attempt) {
 					return
 				}
 				if ts.emu != nil {
+					title, cwd, notice := ts.title, ts.cwd, d.notice
 					ts.feed(data)
+					if d.win != nil && ts.handle.Valid() {
+						// A visible canvas redraws itself; a hidden tab keeps
+						// its emulator state and paints when it is shown.
+						ts.handle.Repaint()
+					}
+					if d.win != nil && (ts.title != title || ts.cwd != cwd || d.notice != notice) {
+						d.bumpView()
+					}
 				}
 			})
 		})

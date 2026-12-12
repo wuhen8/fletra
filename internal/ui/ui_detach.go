@@ -26,7 +26,7 @@ type detachedTabWindow struct {
 // coordinates in the main content; a negative pair means "no drag position"
 // and places the new window beside the main one.
 func (d *desk) detachTabAt(tabID string, x, y float32) bool {
-	if d.shuttingDown {
+	if d.shuttingDown.Load() {
 		return false
 	}
 	i := d.tabIndex(tabID)
@@ -78,7 +78,7 @@ func (d *desk) createDetachedTabWindow(tab workTab, x, y float32) *detachedTabWi
 	dw.Win = win
 	d.detachedTabs[tab.ID] = dw
 	win.OnClose(func(e *mygo.CloseEvent) {
-		if dw.Closing || d.shuttingDown {
+		if dw.Closing || d.shuttingDown.Load() {
 			return
 		}
 		// Closing a detached window must not destroy a live shell by
@@ -281,7 +281,7 @@ func (d *desk) reattachDetached(tabID string) {
 		}
 		d.invalidate()
 	}
-	if dw == nil || d.shuttingDown || dw.Win == nil || dw.Win.IsDestroyed() {
+	if dw == nil || d.shuttingDown.Load() || dw.Win == nil || dw.Win.IsDestroyed() {
 		finish()
 		return
 	}

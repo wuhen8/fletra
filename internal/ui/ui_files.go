@@ -631,7 +631,7 @@ func (d *desk) loadFiles(hostID, dir string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		out, err := NewFilesAt(d.app, connKey).ListAt(ctx, hostID, dir, homeHint)
-		d.update(func() {
+		d.updateSidePanel(func() {
 			if seq != d.filesSeq || d.filesSession != session {
 				return
 			}

@@ -218,7 +218,7 @@ func (d *desk) quitModalView() {
 
 func (d *desk) shutdown() {
 	d.shutdownOnce.Do(func() {
-		d.shuttingDown = true
+		d.shuttingDown.Store(true)
 		d.closeAllLocalTerminals()
 		d.win = nil
 		if d.app != nil {

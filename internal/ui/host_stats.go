@@ -78,7 +78,7 @@ func (d *desk) loadHostStats(h HostSummary, force bool) {
 			out = b.String()
 			mu.Unlock()
 		}
-		d.update(func() {
+		d.updateSidePanel(func() {
 			st.Loading = false
 			if err != nil {
 				st.Err = err.Error()
