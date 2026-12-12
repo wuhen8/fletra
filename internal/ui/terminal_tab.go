@@ -47,6 +47,50 @@ func (d *desk) activeTermState() *termState {
 	return d.terms[id]
 }
 
+// terminalKeyboardFocused reports whether the terminal's canvas holds the
+// keyboard. Its keys go to the shell; the view does not follow them.
+func (d *desk) terminalKeyboardFocused() bool {
+	ts := d.activeTermState()
+	return ts != nil && ts.handle.Focused()
+}
+
+// terminalOwnsInput reports an input the terminal consumes itself. Its keys,
+// including Enter, Tab and Control keys, belong to the shell; rebuilding the
+// view under them would take the canvas away, move the keyboard focus and
+// drop the key. A modal above the terminal owns the keyboard instead.
+func (d *desk) terminalOwnsInput(ev ui.InputEvent) bool {
+	if d.modalOpen() || !d.terminalKeyboardFocused() {
+		return false
+	}
+	switch ev.Kind {
+	case ui.InputText, ui.InputCompose, ui.InputCommand, ui.InputKeyDown:
+		return true
+	}
+	return false
+}
+
+// typingInput reports an input that edits text in a field in place: typed
+// text, an input method's composition, an edit command, and the keys that
+// move or delete around a caret. A view rebuilt under one of them would take
+// the field out from under the user, and none of them changes what the view
+// shows.
+func typingInput(ev ui.InputEvent) bool {
+	switch ev.Kind {
+	case ui.InputText, ui.InputCompose, ui.InputCommand:
+		return true
+	case ui.InputKeyDown:
+		if ev.Mods&(ui.Ctrl|ui.Cmd|ui.Alt) != 0 {
+			return false
+		}
+		switch ev.Key {
+		case ui.KeyBackspace, ui.KeyDelete, ui.KeyLeft, ui.KeyRight,
+			ui.KeyUp, ui.KeyDown, ui.KeyHome, ui.KeyEnd, ui.KeyPageUp, ui.KeyPageDown:
+			return true
+		}
+	}
+	return false
+}
+
 // modalOpen reports whether a dialog or a prompt above the view is showing.
 func (d *desk) modalOpen() bool {
 	return d.hostModal || d.credModal || d.csvModal || d.commandsModal ||

@@ -173,7 +173,6 @@ func (m *termRemoteModes) apply(seq []byte) {
 	}
 }
 
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 // termState is one terminal (SSH or local). The emulator owns the visible
 // screen; bytes are written to it only on the UI thread so drawing never races
 // with the shell's read loop.
@@ -2912,10 +2911,18 @@ func (c termTextClient) TextInputState() ui.TextInputState {
 // and the local terminals differ in it.
 func (d *desk) wireTerminal(ts *termState, el ui.Element, input func(ui.InputEvent)) ui.Element {
 	el.OnKey(func(k ui.KeyEvent) bool {
+		if terminalAppShortcut(k) {
+			// The window's shortcut takes it, as a terminal emulator leaves
+			// its own menu keys to the app; the shell never sees them.
+			return false
+		}
 		input(ui.InputEvent{Kind: ui.InputKeyDown, Key: k.Key, Physical: k.Physical, Code: k.Code, Mods: k.Mods, Repeat: k.Repeat})
 		return true
 	})
 	el.OnKeyUp(func(k ui.KeyEvent) bool {
+		if terminalAppShortcut(k) {
+			return false
+		}
 		input(ui.InputEvent{Kind: ui.InputKeyUp, Key: k.Key, Physical: k.Physical, Code: k.Code, Mods: k.Mods, Repeat: k.Repeat})
 		return true
 	})
@@ -2923,6 +2930,21 @@ func (d *desk) wireTerminal(ts *termState, el ui.Element, input func(ui.InputEve
 	el.OnScroll(func(ev ui.ScrollEvent) bool { return d.terminalScroll(ts, ev) })
 	el.TextClient(termTextClient{d: d, ts: ts, input: input})
 	return el
+}
+
+// terminalAppShortcut reports a key the app registers window-wide. A
+// terminal that kept every key would swallow Cmd+N, Cmd+S and Cmd+R before
+// the window could act on them.
+func terminalAppShortcut(k ui.KeyEvent) bool {
+	switch k.Key {
+	case ui.KeyN:
+		return k.Mods == ui.Cmd || k.Mods == ui.Cmd|ui.Shift
+	case ui.KeyT:
+		return k.Mods == ui.Cmd|ui.Shift
+	case ui.KeyS, ui.KeyR:
+		return k.Mods == ui.Cmd
+	}
+	return false
 }
 
 // terminalCanvasBox makes a terminal's canvas: it paints the screen, takes
@@ -3035,8 +3057,6 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 		// only copy or select keep the viewport, so the selection stays put.
 		ts.scroll = 0
 	}
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch ev.Kind {
 	case ui.InputCommand:
 		d.terminalCommand(ts, ev.Text)
@@ -3052,7 +3072,6 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 			if pos, ok := ts.pointerPos(ev.X, ev.Y); ok {
 				if link := termLinkAt(ts, pos); link != "" {
 					if ui.SafeToOpen(link) {
-						// TODO(mygo 1.0): c.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
 						ui.Current().OpenURL(link)
 					} else {
 						d.toastErr(L("不打开不安全的链接：") + link)
@@ -3814,7 +3833,10 @@ func (d *desk) scheduleTermSelectionScroll(ts *termState) {
 	ts.selScrollTimer = true
 	seq, gen := ts.selScrollSeq, ts.selDragGen
 	time.AfterFunc(50*time.Millisecond, func() {
-		d.update(func() {
+		// Only the terminal's rows move while the pointer holds a selection
+		// at an edge: rebuilding the view for each step would take the drag
+		// element away and make the highlight stutter.
+		d.updateFrame(func() {
 			if !ts.sel.dragging || ts.selDragGen != gen || ts.selScrollSeq != seq || ts.sel.edge == 0 {
 				// A stale timer must not clear the flag of a newer chain. When
 				// this timer belongs to the current drag, it is the one that
@@ -3829,6 +3851,7 @@ func (d *desk) scheduleTermSelectionScroll(ts *termState) {
 				return
 			}
 			ts.selScrollTimer = false
+			d.requestTerminalFrame(ts)
 			d.scheduleTermSelectionScroll(ts)
 		})
 	})

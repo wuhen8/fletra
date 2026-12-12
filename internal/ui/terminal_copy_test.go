@@ -32,7 +32,6 @@ func TestTerminalCopyClearsSelectionAndSecondCtrlCInterrupts(t *testing.T) {
 	w := &captureTermWriter{}
 	ts.shell = w
 
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyC, Mods: ui.Ctrl})
 	if ts.sel.active {
 		t.Fatal("selection still active after copy")
@@ -44,7 +43,6 @@ func TestTerminalCopyClearsSelectionAndSecondCtrlCInterrupts(t *testing.T) {
 		t.Fatalf("first Ctrl+C wrote %q, want copy only", w.data)
 	}
 
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyC, Mods: ui.Ctrl})
 	if string(w.data) != "\x03" {
 		t.Fatalf("second Ctrl+C wrote %q, want SIGINT", w.data)
@@ -85,7 +83,6 @@ func TestTerminalAutoCopyClearsSelectionOnPointerUp(t *testing.T) {
 		active: true, dragging: true,
 		anchor: termPos{line: 0, x: 0}, focus: termPos{line: 0, x: 5},
 	}
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerUp, X: 40, Y: 8, Button: 0})
 	if ts.sel.active || ts.sel.dragging {
 		t.Fatal("copy-on-select should finish and clear the selection on mouse up")
@@ -152,12 +149,8 @@ func TestTerminalDragSelectionScrollsPastTop(t *testing.T) {
 	// Start at the bottom-right cell of the live screen, then drag above the
 	// terminal canvas. The viewport must move into scrollback and the endpoint
 	// must follow the top edge instead of becoming stuck on the last screen.
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerDown, X: 76, Y: 56, Button: 0})
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	d.terminalInput(ts, ui.InputEvent{Kind: inputPointerMove, X: 4, Y: -8, Button: 0})
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: inputPointerMove, X: 4, Y: -8, Button: 0})
 	if ts.scroll == 0 {
 		t.Fatalf("drag above the viewport did not scroll: %+v", ts.sel)
@@ -188,8 +181,6 @@ func TestTerminalWheelWhileDraggingExtendsSelection(t *testing.T) {
 		anchor: termPos{line: history + 1, x: 3}, focus: termPos{line: history + 1, x: 3},
 		pointerRow: 1, pointerCol: 3,
 	}
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	d.terminalScroll(ts, ui.ScrollEvent{X: 24, Y: 24, DY: -60})
 	if ts.scroll != 1 {
 		t.Fatalf("wheel did not scroll while dragging: scroll=%d", ts.scroll)
@@ -282,18 +273,13 @@ func TestTerminalEdgeDragStepsOncePerEntry(t *testing.T) {
 	history := ts.emu.ScrollbackLen()
 	ts.lastHistory = history
 	ts.geom.history = history
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerDown, X: 76, Y: 56, Button: 0})
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	d.terminalInput(ts, ui.InputEvent{Kind: inputPointerMove, X: 4, Y: -8, Button: 0})
 	first := ts.scroll
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: inputPointerMove, X: 4, Y: -8, Button: 0})
 	if ts.scroll != first {
 		t.Fatalf("second move at the same edge stepped again: first=%d now=%d", first, ts.scroll)
 	}
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerUp, X: 4, Y: -8, Button: 0})
 	if ts.scroll != first {
 		t.Fatalf("pointer up stepped again: first=%d now=%d", first, ts.scroll)

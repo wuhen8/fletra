@@ -80,9 +80,6 @@ func (d *desk) hostDragGhost() {
 		label = fmt.Sprintf(L("移到「%s」"), groupDisplayName(d.hostDrag.target))
 	}
 	ui.Overlay(func() {
-		// TODO(mygo 1.0): .Left(d.hostDrag.pointerX + 13) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top(d.hostDrag.pointerY + 10) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Border(s.Palette.Accent.Alpha(0.40)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(s.Position(s.Absolute), s.Left(d.hostDrag.pointerX+13), s.Top(d.hostDrag.pointerY+10), s.Padding(4, 9), s.Gap(5), s.Radius(8), s.Background(s.Palette.
 			Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
 			Accent.Alpha(0.40)), s.Shadow(s.BoxShadow{X: 0, Y: 7, Blur: 20, Spread: 0, Color: s.RGBA(20, 17, 26, 0.16)}), s.MaxWidth(250)).IgnoreInput(true).Children(func() {

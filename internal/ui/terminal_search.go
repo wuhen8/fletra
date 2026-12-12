@@ -308,11 +308,11 @@ func (d *desk) termSearchBar(ts *termState) {
 		Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
 		Border)).Children(func() {
 		ui.Icon(iconSearch).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep ts.search.query in a *ui.Signal and pass it
 		input := d.textField(&ts.search.query)
 		input.Placeholder(L("在终端中搜索…")).Style(style.Height(28), style.Grow(1), style.Font("monospace"), style.FontSize(11)).Label(L("终端搜索"))
 		input.OnChange(func() {
 			ts.rebuildSearch()
+			d.invalidate()
 		})
 		input.OnTextKey(func(k ui.TextKey) bool {
 			switch k.Key {
@@ -338,8 +338,6 @@ func (d *desk) termSearchBar(ts *termState) {
 				col = style.Palette.Accent
 				bg = style.Palette.Accent.Alpha(0.12)
 			}
-			// TODO(mygo 1.0): this handler changes *on, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
-			// TODO(mygo 1.0): .Background(bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Button(label).Tooltip(tip).Style(style.Font("monospace"), style.FontSize(10), style.Height(24), style.Padding(0, 6), style.Radius(6), style.Background(bg), style.BorderWidth(1), style.BorderColor(style.Palette.
 				Border), style.TextColor(col)).OnClick(func() {
 				*on = !*on
@@ -354,7 +352,6 @@ func (d *desk) termSearchBar(ts *termState) {
 				selected = ts.search.index + 1
 			}
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if ts.search.query != "" {
 			status := fmt.Sprintf("%d / %d", selected, count)
 			if count == 0 {

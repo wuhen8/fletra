@@ -104,15 +104,7 @@ func modalCardFrame(o modalOptions, open *ui.Signal[bool], body func(), footer f
 		w = modalDefaultWidth
 	}
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		backdrop.Style(s.Background(s.RGBA(8, 9, 12, 0.54)))
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .MaxHeightPercent is an attribute now: put s.MaxHeight(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .MaxWidthPercent is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		panel.Style(
 			s.Width(w), s.MaxWidth(s.Percent(94)), s.MaxHeight(s.Percent(94)), s.Radius(16),
 			s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
@@ -134,7 +126,6 @@ func modalCardFrame(o modalOptions, open *ui.Signal[bool], body func(), footer f
 							ui.Text(o.Subtitle).Style(subAttrs...)
 						}
 					})
-					// TODO(mygo 1.0): this handler changes *o.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					iconButton(iconX, L("关闭")).OnClick(func() {
 						*o.Open = false
 						if o.OnClose != nil {
@@ -213,15 +204,7 @@ func alertCard(o alertOptions) bool {
 	confirmed := false
 	open := bindBool(o.Open)
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		backdrop.Style(s.Background(s.RGBA(7, 8, 11, 0.64)))
-		// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(s.BoxShadow{X, Y, Blur, Spread, Color}) in the element's Style, given a signal or a function of the state; an element's shadows, outer and inset, are one s.Shadow(first, more…), in their order
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .MaxHeightPercent is an attribute now: put s.MaxHeight(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .MaxWidthPercent is an attribute now: put s.MaxWidth(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		panel.Style(
 			s.Width(w), s.MaxWidth(s.Percent(94)), s.MaxHeight(s.Percent(94)), s.Radius(24),
 			s.Background(s.Palette.Surface.Alpha(0.88)), s.BorderWidth(1), s.BorderColor(s.Palette.Border.Alpha(0.75)),
@@ -230,10 +213,7 @@ func alertCard(o alertOptions) bool {
 		panel.Children(func() {
 			ui.Column().Style(s.Width(s.Fill)).Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(30, 28, 24, 28), s.Gap(12), s.Align(s.Center)).Children(func() {
-					// TODO(mygo 1.0): .Background(o.BadgeColor.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Border(o.BadgeColor.Alpha(0.34)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Row().Style(s.Width(54), s.Height(54), s.Radius(27), s.Background(o.BadgeColor.Alpha(0.12)), s.BorderWidth(1), s.BorderColor(o.BadgeColor.Alpha(0.34)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						// TODO(mygo 1.0): .TextColor(o.BadgeColor) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Icon(iconAlert).Style(s.Width(24), s.Height(24), s.TextColor(o.BadgeColor))
 					})
 					ui.Text(o.Title).Style(s.FontSize(20), s.FontWeight(s.Bold), s.TextAlign(s.Center), s.MaxWidth(392), s.MaxLines(3))
@@ -261,9 +241,7 @@ func alertCard(o alertOptions) bool {
 					if o.FocusCancel {
 						cancel.AutoFocus()
 					}
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					cancel.Style(s.Hover(s.Background(s.Palette.SurfaceHover.Alpha(0.62))))
-					// TODO(mygo 1.0): this handler changes *o.Open, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					cancel.OnClick(func() {
 						*o.Open = false
 						open.Set(false)
@@ -271,16 +249,13 @@ func alertCard(o alertOptions) bool {
 							o.OnCancel()
 						}
 					})
-					// TODO(mygo 1.0): .Background(s.Palette.Border.Alpha(0.9)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(s.Width(1), s.Height(52), s.Background(s.Palette.Border.Alpha(0.9)))
 					confirm := ui.Button(o.ConfirmLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(accent), s.FontWeight(s.Bold), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 24, 0)).
 						FocusRing(false)
 					if !o.FocusCancel {
 						confirm.AutoFocus()
 					}
-					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					confirm.Style(s.Hover(s.Background(accent.Alpha(0.09))))
-					// TODO(mygo 1.0): this handler changes confirmed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					confirm.OnClick(func() {
 						confirmed = true
 						*o.Open = false

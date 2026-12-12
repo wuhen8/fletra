@@ -32,7 +32,6 @@ func (d *desk) settingsSecretsPanel() {
 		})
 		ui.Text(L("值保存在本机加密保险库。列表默认只显示变量名和掩码；查看明文必须输入保护密码，修改只能整段覆盖，不提供就地编辑。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		divider()
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.app.SecretProtectionEnabled() {
 			ui.Row().Style(s.Gap(9), s.Align(s.Center)).Children(func() {
 				ui.Icon(iconShield).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
@@ -45,7 +44,6 @@ func (d *desk) settingsSecretsPanel() {
 				})
 			})
 		} else {
-			// TODO(mygo 1.0): .Background(s.Palette.Warning.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(s.Gap(9), s.Align(s.Center), s.Padding(11, 10, 11, 10), s.Background(s.Palette.
 				Warning.Alpha(0.08)), s.Radius(8)).Children(func() {
 				ui.Icon(iconShield).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Warning))
@@ -61,18 +59,15 @@ func (d *desk) settingsSecretsPanel() {
 		divider()
 		ui.Text(L("终端代码块写作 {{secret.变量名}}；编排脚本使用环境变量 FLETRA_SECRET_变量名。值不会写入代码块或脚本，也不会进入任务日志。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		names := d.app.SecretVariableNames()
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(names) == 0 {
 			ui.Text(L("还没有加密变量。点右上角「新增加密变量」创建第一条，例如 DEPLOY_TOKEN。")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 			return
 		}
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, name := range names {
 			name := name
 			ui.Row().Style(s.Padding(10), s.Gap(9), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
 				Background), s.BorderWidth(1), s.BorderColor(s.Palette.
 				Border)).Children(func() {
-				// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Style(s.Width(28), s.Height(28), s.Radius(7), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Icon(iconKey).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Accent))
 				})
@@ -137,27 +132,22 @@ func (d *desk) secretModalView() {
 		Title:    title,
 		Subtitle: subtitle,
 	}, func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.Mode == "protect" {
 			if d.app.SecretProtectionEnabled() {
 				ui.Field(L("原保护密码"), func() {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.OldPassword in a *ui.Signal and pass it
 					d.textField(&f.OldPassword).Password(true).Style(s.Height(34)).Label(L("原保护密码"))
 				})
 			}
 			ui.Field(L("新保护密码"), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.NewPassword in a *ui.Signal and pass it
 				d.textField(&f.NewPassword).Password(true).Placeholder(L("至少 6 位")).Style(s.Height(34)).Label(L("新保护密码"))
 			})
 			ui.Field(L("确认新密码"), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Confirm in a *ui.Signal and pass it
 				d.textField(&f.Confirm).Password(true).Style(s.Height(34)).Label(L("确认新密码"))
 			})
 			ui.Text(L("保护密码只保存在本机配置的哈希中，用于查看门禁；忘记后需要清空加密变量重新添加。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		} else {
 			if f.Mode == "add" {
 				ui.Field(L("变量名"), func() {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Name in a *ui.Signal and pass it
 					d.textField(&f.Name).Placeholder(L("例如 DEPLOY_TOKEN")).Style(s.Height(34), s.Font("monospace")).Label(L("变量名"))
 				}).Description(L("字母开头，只能包含字母、数字和下划线；会自动转成大写。"))
 			} else {
@@ -177,24 +167,20 @@ func (d *desk) secretModalView() {
 				})
 			} else if f.Mode == "reveal" || f.Mode == "overwrite" {
 				ui.Field(L("保护密码"), func() {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Password in a *ui.Signal and pass it
 					input := d.textField(&f.Password).Password(true).Style(s.Height(34)).Label(L("保护密码"))
 					input.AutoFocus()
 				})
 				if f.Mode == "overwrite" {
 					ui.Field(L("新的加密内容"), func() {
-						// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep f.Value in a *ui.Signal and pass it
 						d.textAreaField(&f.Value).Placeholder(L("整段覆盖原值")).Style(s.Height(90), s.Font("monospace")).Label(L("新的加密内容"))
 					})
 				}
 			} else {
 				ui.Field(L("加密内容"), func() {
-					// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep f.Value in a *ui.Signal and pass it
 					d.textAreaField(&f.Value).Placeholder(L("密码、Token 或密钥")).Style(s.Height(90), s.Font("monospace")).Label(L("加密内容"))
 				})
 			}
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if f.Err != "" {
 			ui.Text(f.Err).Style(s.FontSize(11), s.TextColor(s.Palette.Danger)).Selectable()
 		}

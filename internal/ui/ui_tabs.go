@@ -49,10 +49,6 @@ type tabDragState struct {
 // lifts and settles with the same motion.
 var tabSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 220 * time.Millisecond, Bounce: 0.06}}
 
-// tabTransition glides reordered chips instead of snapping them, with the
-// colors and shadow sharing the move.
-var tabTransition = ui.Transition{Animation: tabSpring, Position: true, Colors: true, Shadow: true}
-
 // tabEnter and tabExit drop a chip in and lift it away: the strip animates
 // the chip entering, and one torn into a native window leaves in place.
 func tabEnter() s.Attr { return s.Of(s.Y(5), s.Scale(0.97), s.Opacity(0)) }
@@ -693,7 +689,6 @@ func (d *desk) tabBar() {
 	tabs := d.mainTabs()
 	ui.Row().Style(s.Padding(5, 14), s.Gap(4), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(s.Palette.
 		Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(tabs) > 0 {
 			d.scrollPane("ui_tabs.go:1").Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Grow(1)).Children(func() {
 				ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
@@ -709,12 +704,10 @@ func (d *desk) tabBar() {
 		} else {
 			ui.Row().Style(s.Grow(1))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(d.terminalTabs()) > 1 {
 			split := ui.Button("").Label(ternary(d.screen == screenTerms, L("退出分屏"), L("分屏"))).
 				Tooltip(L("平铺显示所有终端")).Style(s.Width(26), s.Height(26), s.Padding(0), s.Align(s.Center), s.Justify(s.Center))
 			split.Children(func() {
-				// TODO(mygo 1.0): .TextColor(ternary(d.screen == screenTerms, s.Palette.Accent, s.Palette.TextMuted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(iconLayers).Style(s.Width(14), s.Height(14), s.TextColor(ternary(d.screen == screenTerms, s.Palette.Accent, s.Palette.TextMuted)))
 			})
 			split.OnClick(func() {
@@ -726,7 +719,6 @@ func (d *desk) tabBar() {
 		add.Children(func() {
 			ui.Icon(iconPlus).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent))
 		})
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		add.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 		add.OnClick(func() {
 			d.openLocalTerminal()
@@ -853,13 +845,6 @@ func (d *desk) tabDragGhost() {
 		pose = s.Transform{Y: -2, Scale: 1.045}
 	}
 	ui.Overlay(func() {
-		// TODO(mygo 1.0): .Left(left) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top(top) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Width(b.W) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(b.H) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.26)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Border(s.Palette.Accent.Alpha(0.60)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 		ghost := ui.Row().Key("tab-drag-ghost").Style(s.Position(s.Absolute), s.Left(left), s.Top(top), s.Width(b.W), s.Height(b.H), s.Padding(3, 9), s.Gap(5), s.Align(s.Center), s.Radius(9), s.Background(s.Palette.
 			Accent.Alpha(0.26)), s.BorderWidth(1), s.BorderColor(s.Palette.
 			Accent.Alpha(0.60)), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 22, Spread: 0, Color: s.RGBA(20, 17, 26, 0.18)}),
@@ -878,19 +863,15 @@ func (d *desk) tabChipBody(tab workTab, fg s.Color, t *ui.Theme, interactive boo
 		dotStatus, tip := d.sessionDotStatus(tab)
 		statusDot(dotStatus, 7).Tooltip(tip)
 	case "local":
-		// TODO(mygo 1.0): .TextColor(t.Accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconTerminal).Style(s.Width(13), s.Height(13), s.TextColor(t.Accent))
 	case "batch":
-		// TODO(mygo 1.0): .TextColor(t.Accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconLayers).Style(s.Width(13), s.Height(13), s.TextColor(t.Accent))
 	case "settings":
-		// TODO(mygo 1.0): .TextColor(t.Accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconSettings).Style(s.Width(13), s.Height(13), s.TextColor(t.Accent))
 	}
 	ui.Text(d.tabDisplayTitle(tab)).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(fg), s.SingleLine(true))
 	if !interactive {
 		ui.Row().Style(s.Width(20), s.Height(20), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconX).Style(s.Width(10), s.Height(10), s.TextColor(t.TextMuted))
 		})
 		return
@@ -900,15 +881,11 @@ func (d *desk) tabChipBody(tab workTab, fg s.Color, t *ui.Theme, interactive boo
 	if d.tabHasLiveTerminal(tab) {
 		closeTip = L("关闭终端 · 断开当前会话")
 	}
-	// TODO(mygo 1.0): .Background(t.Accent.Alpha(0)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(t.Border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	close := ui.Button("").Label(closeLabel).Tooltip(closeTip).
 		Style(s.Width(20), s.Height(20), s.Padding(0), s.Align(s.Center), s.Justify(s.Center), s.Background(t.Accent.Alpha(0)), s.BorderWidth(0), s.BorderColor(t.Border))
 	close.Children(func() {
-		// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconX).Style(s.Width(10), s.Height(10), s.TextColor(t.TextMuted))
 	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	close.Style(s.Hover(s.Background(t.SurfaceHover)))
 	close.OnClick(func() {
 		d.requestCloseTabs([]workTab{tab})
@@ -945,23 +922,17 @@ func (d *desk) tabMergePreview(tabID string) {
 	}
 	tab := d.tabs[i]
 
-	// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.06)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(s.Palette.Accent.Alpha(0.30)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(s.Height(29), s.Padding(3, 9), s.Gap(5), s.Align(s.Center), s.Radius(9), s.Background(s.Palette.
 		Accent.Alpha(0.06)), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Accent.Alpha(0.30))).
 		IgnoreInput(true).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if tab.Kind == "host" {
 			dotStatus, _ := d.sessionDotStatus(tab)
 			statusDot(dotStatus, 7)
 		} else {
-			// TODO(mygo 1.0): .TextColor(s.Palette.Accent.Alpha(0.65)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconTerminal).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.Accent.Alpha(0.65)))
 		}
-		// TODO(mygo 1.0): .TextColor(s.Palette.Accent.Alpha(0.72)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(d.tabDisplayTitle(tab)).Style(s.FontSize(12), s.TextColor(s.Palette.Accent.Alpha(0.72)), s.SingleLine(true))
-		// TODO(mygo 1.0): .TextColor(s.Palette.Accent.Alpha(0.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Icon(iconChevronDown).Style(s.Width(10), s.Height(10), s.TextColor(s.Palette.Accent.Alpha(0.55)))
 	})
 }

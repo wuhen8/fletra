@@ -2,13 +2,13 @@ package ui
 
 import "github.com/egoist/mygo/ui"
 
-// Rebuilding the view makes every text field anew, and a field starts with
-// its caret at the end. Fletra rebuilds after each keystroke, so without
-// help a character typed in the middle of a field would jump the caret to
-// the end and the next one land there: text could only be appended. These
-// helpers register each field with its string, remember the caret and the
-// selection of the focused one before a rebuild, and put them back into the
-// field of the next build.
+// A structural rebuild makes every text field anew, and a field starts with
+// its caret at the end. Typing no longer rebuilds the view, but clicks,
+// dialogs and background changes still do; without help a character typed
+// in the middle of a field would jump the caret to the end after one of
+// those and the next one land there. These helpers register each field with
+// its string, remember the caret and the selection of the focused one before
+// a rebuild, and put them back into the field of the next build.
 type deskTextField struct {
 	ptr *string
 	sel func() (int, int)
@@ -21,8 +21,8 @@ type deskCaret struct {
 	text       string
 }
 
-// textField is ui.TextInput over p, registered so its caret survives the
-// rebuild that follows each key.
+// textField is ui.TextInput over p, registered so its caret survives a
+// structural rebuild.
 func (d *desk) textField(p *string, focusHooks ...func(bool)) *ui.TextInputElement {
 	el := ui.TextInput(bindStr(p))
 	d.bindTextField(p, el.Element, el.TextSelection, func(start, end int) {
@@ -61,14 +61,14 @@ func (d *desk) bindTextField(p *string, el ui.Element, sel func() (int, int), se
 	}
 	el.OnFocus(func(on bool) {
 		if on {
-			d.textFocus = true
 			d.lastTextField = ref
-		} else {
-			d.textFocus = false
-			if d.lastTextField == ref {
-				d.lastTextField = nil
-			}
+		} else if d.lastTextField == ref {
+			d.lastTextField = nil
 		}
+		// A focus may move straight from one field to the next: the new
+		// field's callback can run before the old field's, so clearing on
+		// every blur would say no field is focused while one is.
+		d.textFocus = d.lastTextField != nil
 		for _, fn := range d.textFocusHooks[p] {
 			fn(on)
 		}

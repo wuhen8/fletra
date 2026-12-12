@@ -14,7 +14,6 @@ func newInputTestTerm(t *testing.T) (*termState, *captureTermWriter) {
 }
 
 func keyDown(d *desk, ts *termState, key ui.Key, mods ui.Modifiers) {
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputKeyDown, Key: key, Mods: mods})
 }
 
@@ -89,7 +88,6 @@ func TestTerminalMouseClickAndDragAreForwarded(t *testing.T) {
 	ts, w := newInputTestTerm(t)
 	ts.feed([]byte("\x1b[?1002h\x1b[?1006h"))
 
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: 17, Y: 17})
 	if got := string(w.data); got != "\x1b[<0;3;2M" {
 		t.Fatalf("press wrote %q", got)
@@ -98,14 +96,11 @@ func TestTerminalMouseClickAndDragAreForwarded(t *testing.T) {
 		t.Fatal("mouse-reporting press started a local selection")
 	}
 	w.data = nil
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	d.terminalInput(ts, ui.InputEvent{Kind: inputPointerMove, Button: 0, X: 25, Y: 17})
 	if got := string(w.data); got != "\x1b[<32;4;2M" {
 		t.Fatalf("drag wrote %q", got)
 	}
 	w.data = nil
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerUp, Button: 0, X: 25, Y: 17})
 	if got := string(w.data); got != "\x1b[<0;4;2m" {
 		t.Fatalf("release wrote %q", got)
@@ -121,7 +116,6 @@ func TestShiftClickStaysLocalWhileMouseReporting(t *testing.T) {
 	ts, w := newInputTestTerm(t)
 	ts.feed([]byte("\x1b[?1002h\x1b[?1006h"))
 
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Mods: ui.Shift, X: 17, Y: 17})
 	if len(w.data) != 0 {
 		t.Fatalf("Shift+click forwarded %q to the shell", w.data)
@@ -137,7 +131,6 @@ func TestMiddleClickPastes(t *testing.T) {
 	defer d.app.Close()
 	ts, w := newInputTestTerm(t)
 	ts.feed([]byte("\x1b[?1002h\x1b[?1006h"))
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerDown, Button: 2, X: 17, Y: 17})
 	if got := string(w.data); got != "\x1b[<1;3;2M" {
 		t.Fatalf("middle press wrote %q, want button 1 press", got)
@@ -149,12 +142,10 @@ func TestDoubleClickSelectsWordAndTripleClickLine(t *testing.T) {
 	defer d.app.Close()
 	ts, _ := newInputTestTerm(t)
 	ts.feed([]byte("hello world\r\nsecond line\r\n"))
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 2, X: 8, Y: 1})
 	if got := ts.selectionText(); got != "hello" {
 		t.Fatalf("double-click selected %q, want hello", got)
 	}
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Clicks: 3, X: 8, Y: 1})
 	if got := ts.selectionText(); got != "hello world" {
 		t.Fatalf("triple-click selected %q, want the whole line", got)
@@ -200,7 +191,6 @@ func TestScrollbarDragScrollsHistory(t *testing.T) {
 	if ts.scroll >= top {
 		t.Fatalf("dragging to the bottom kept scroll at %d", ts.scroll)
 	}
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerUp, X: 2, Y: 63})
 	if ts.barDrag {
 		t.Fatal("pointer-up left the scrollbar dragging")
@@ -213,12 +203,8 @@ func TestAltDragSelectsRectangle(t *testing.T) {
 	ts, _ := newInputTestTerm(t)
 	d.settings.AutoCopySelection = false
 	ts.feed([]byte("abcdef\r\nghijkl\r\n"))
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, Mods: ui.Alt, X: 9, Y: 1})
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	d.terminalInput(ts, ui.InputEvent{Kind: inputPointerMove, Button: 0, Mods: ui.Alt, X: 25, Y: 17})
-	// TODO(mygo 1.0): terminalInput reads ui.Current() itself in 1.0, where this call gave it a context taken elsewhere: call it while that window's view, handlers or effects run, or keep the context in a parameter of another type
 	d.terminalInput(ts, ui.InputEvent{Kind: ui.InputPointerUp, Button: 0, Mods: ui.Alt, X: 25, Y: 17})
 	if got := ts.selectionText(); got != "bcd\nhij" {
 		t.Fatalf("block selection = %q", got)

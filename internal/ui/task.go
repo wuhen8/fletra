@@ -82,6 +82,7 @@ func (d *desk) newTaskForFlow(flowID string) {
 	d.taskScroll.Y = 0
 	d.taskRightScroll.Y = 0
 	d.resetTaskRun()
+	d.invalidate()
 }
 
 func (d *desk) newTask() {

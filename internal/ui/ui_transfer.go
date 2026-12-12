@@ -623,7 +623,6 @@ func (d *desk) transferQueueView(h HostSummary, pinned bool) {
 				d.clearFinishedTransfers()
 			})
 		})
-		// TODO(mygo 1.0): .Height(transferQueueScrollHeight(len(d.transfers))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		d.scrollPane("ui_transfer.go:1").Style(s.Height(transferQueueScrollHeight(len(d.transfers)))).Children(func() {
 			for _, task := range d.transfers {
 				d.transferQueueRow(task, h)
@@ -649,7 +648,6 @@ func (d *desk) transferQueueRow(task *transferTask, current HostSummary) {
 				}
 				ui.Text(line).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 			})
-			// TODO(mygo 1.0): .TextColor(transferStatusColor(task.Status)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(transferStatusText(task)).Style(s.FontSize(9), s.TextColor(transferStatusColor(task.Status)))
 			switch task.Status {
 			case transferRunning:
@@ -685,7 +683,6 @@ func (d *desk) transferQueueRow(task *transferTask, current HostSummary) {
 				})
 			}
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if task.Total > 0 {
 			value := float64(task.Done) / float64(task.Total)
 			if value > 1 {
@@ -695,11 +692,9 @@ func (d *desk) transferQueueRow(task *transferTask, current HostSummary) {
 		} else if transferActiveStatus(task.Status) || task.Status == transferPaused || task.Done > 0 {
 			ui.ProgressBar(-1)
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if label := transferProgressLabel(task); label != "" {
 			ui.Text(label).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if task.Status == transferFailed && task.Err != "" {
 			ui.Text(task.Err).Style(s.FontSize(9), s.TextColor(s.Palette.Danger), s.MaxLines(2))
 		}

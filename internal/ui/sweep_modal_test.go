@@ -40,3 +40,26 @@ func TestHostEditorNameKeepsCaretInTheMiddle(t *testing.T) {
 		t.Fatal("the dialog field lost the focus")
 	}
 }
+
+func TestTextTypingDoesNotRebuildView(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "typing-host", Address: "10.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.editHost(h)
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	frameT(d, tt)
+	if err := tt.Click("名称"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	base := d.ver.Get()
+	tt.Type("xyz")
+	if d.hostForm.Name != "typing-hostxyz" {
+		t.Fatalf("host name = %q", d.hostForm.Name)
+	}
+	if d.ver.Get() != base {
+		t.Fatalf("typing rebuilt the view: version %d -> %d", base, d.ver.Get())
+	}
+}

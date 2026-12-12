@@ -155,8 +155,8 @@ func listView(d *desk, key string, st *listState, n int, row func(i int)) ui.Ele
 			for i := 0; i < n; i++ {
 				i := i
 				el := ui.Box().Style(s.Width(s.Fill)).Children(func() { row(i) })
-				el = listRowHandlers(el, st, i)
-				el = listRowDrag(el, st, i)
+				listRowHandlers(el, st, i)
+				listRowDrag(el, st, i)
 			}
 		})
 	})
@@ -228,14 +228,14 @@ func tableView(d *desk, key string, st *listState, cols []tableColumn, n int, ce
 								})
 							})
 							if st.CellMenu != nil {
-								c = c.ContextMenu(func(m *ui.Menu) { st.CellMenu(m, r, ci) })
+								c.ContextMenu(func(m *ui.Menu) { st.CellMenu(m, r, ci) })
 							}
 						}
 					})
 					row = listRowHandlers(row, st, r)
 					row = listRowDrag(row, st, r)
 					if st.RoundRows {
-						row = row.Style(s.Radius(6))
+						row.Style(s.Radius(6))
 					}
 				}
 			})

@@ -37,7 +37,7 @@ Fletra 是编排优先的 SSH 工作台：把一组主机上的重复操作写�
 
 ## 构建与运行
 
-需要 Go 1.27.3+。Linux 还需要 GTK 3；Windows 需要 Windows 10 1809+ 的 ConPTY；原生 UI 不依赖 WebKitGTK，也不需要 Node/Bun。
+需要 Go 1.27.4+。Linux 还需要 GTK 4.14+；Windows 需要 Windows 10 1809+ 的 ConPTY；原生 UI 不依赖 WebKitGTK，也不需要 Node/Bun。
 
 ```bash
 # 开发（热重载）

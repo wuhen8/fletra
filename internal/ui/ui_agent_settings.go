@@ -16,23 +16,19 @@ func (d *desk) settingsAgentPanel() {
 
 	card(func() {
 		settingsCardHeader(iconActivity, L("MQTT Agent 自动发现"), L("Agent 连上 Broker 后会自动上报状态；Fletra 订阅 sys/+/status 并自动建立主机"), nil)
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.settings.MQTTEnabled in a *ui.Signal and pass it
 		ui.Checkbox(bindBool(&d.settings.MQTTEnabled), L("启用 MQTT Agent 自动发现"))
 		ui.Field(L("Broker 地址"), func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.MQTTBrokerURL in a *ui.Signal and pass it
 			d.textField(&d.settings.MQTTBrokerURL).
 				Placeholder("ssl://broker.example.com:8883").Style(s.Height(34)).
 				Label(L("MQTT Broker 地址"))
 		}).Description(L("支持 tcp://、ssl://、wss://；不写协议时默认 tcp://。TLS 证书由下面的 CA 或系统根证书校验。"))
 		ui.Row().Style(s.Gap(10)).Children(func() {
 			ui.Field(L("Client ID"), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.MQTTClientID in a *ui.Signal and pass it
 				d.textField(&d.settings.MQTTClientID).
 					Placeholder(L("留空自动生成")).Style(s.Height(34)).
 					Label(L("MQTT Client ID"))
 			}).Style(s.Grow(1))
 			ui.Field(L("用户名"), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.MQTTUsername in a *ui.Signal and pass it
 				d.textField(&d.settings.MQTTUsername).
 					Placeholder(L("可选")).Style(s.Height(34)).
 					Label(L("MQTT 用户名"))
@@ -40,25 +36,20 @@ func (d *desk) settingsAgentPanel() {
 		})
 		ui.Field(L("密码"), func() {
 			ui.Row().Style(s.Gap(8)).Children(func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.mqttPassword in a *ui.Signal and pass it
 				pw := d.textField(&d.mqttPassword)
 				pw.Placeholder(ternary(d.app.Store.Vault().Has(mqttPasswordKey()), L("已保存，留空不修改"), L("可选")))
 				pw.Style(s.Height(34), s.Grow(1)).Label(L("MQTT 密码"))
 				if !d.mqttShowPassword {
 					pw.Password(true)
 				}
-				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.mqttShowPassword in a *ui.Signal and pass it
 				ui.Checkbox(bindBool(&d.mqttShowPassword), L("显示"))
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.app.Store.Vault().Has(mqttPasswordKey()) {
-			// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.mqttClearPassword in a *ui.Signal and pass it
 			ui.Checkbox(bindBool(&d.mqttClearPassword), L("清除已保存的 MQTT 密码"))
 		}
 		ui.Field(L("CA 证书"), func() {
 			ui.Row().Style(s.Gap(8)).Children(func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.MQTTCACert in a *ui.Signal and pass it
 				d.textField(&d.settings.MQTTCACert).
 					Placeholder(L("留空使用系统根证书")).Style(s.Height(34), s.Grow(1)).Label(L("MQTT CA 证书"))
 				ui.Button(L("浏览…")).OnClick(func() {
@@ -66,7 +57,6 @@ func (d *desk) settingsAgentPanel() {
 				})
 			})
 		}).Description(L("自签 Broker 可填写 PEM 证书；不要在校验失败时直接跳过证书校验。"))
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.settings.MQTTInsecureSkipVerify in a *ui.Signal and pass it
 		ui.Checkbox(bindBool(&d.settings.MQTTInsecureSkipVerify), L("跳过 TLS 证书校验（不安全）"))
 		ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 			ui.Field(L("一次性命令超时"), func() {
@@ -84,9 +74,6 @@ func (d *desk) settingsAgentPanel() {
 				if !known {
 					opts = append([]string{timeout}, opts...)
 				}
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep timeout in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				selectValue(timeout, opts, func(v string) {
 					timeout = v
 					n, _ := strconv.Atoi(timeout)
@@ -94,7 +81,6 @@ func (d *desk) settingsAgentPanel() {
 				}).Label(L("一次性命令超时（秒）"))
 			}).Style(s.Grow(1))
 			ui.Field(L("默认分组"), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.MQTTDefaultGroup in a *ui.Signal and pass it
 				d.textField(&d.settings.MQTTDefaultGroup).
 					Placeholder("mqtt_agents").Style(s.Height(34)).
 					Label(L("Agent 默认分组"))
@@ -105,11 +91,8 @@ func (d *desk) settingsAgentPanel() {
 		divider()
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(L("连接状态")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Width(106))
-			// TODO(mygo 1.0): .Background(statusColor(agentBrokerStatus(state)).Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(statusColor(agentBrokerStatus(state))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Badge(agentBrokerLabel(state)).Style(s.Background(statusColor(agentBrokerStatus(state)).Alpha(0.12)), s.TextColor(statusColor(agentBrokerStatus(state))))
 			ui.Textf(L("已发现 %d 台 Agent"), state.AgentCount).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-			// TODO(mygo 1.0): this handler changes d.settingsMsg, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(L("保存 MQTT 设置")).OnClick(func() {
 				if d.saveSettings(true) {
 					d.settingsMsg = L("MQTT 设置已保存")
@@ -120,13 +103,11 @@ func (d *desk) settingsAgentPanel() {
 				d.settingsMsg = L("MQTT 正在重新连接")
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.settingsErr != "" {
 			ui.Text(d.settingsErr).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.MaxLines(2))
 		} else if d.settingsMsg != "" {
 			ui.Text(d.settingsMsg).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if state.Error != "" {
 			ui.Text(state.Error).Style(s.FontSize(10), s.TextColor(s.Palette.Danger)).Selectable()
 		}
@@ -134,7 +115,6 @@ func (d *desk) settingsAgentPanel() {
 
 	card(func() {
 		settingsCardHeader(iconShield, L("Agent 主密钥"), L("Agent 用这个 Ed25519 公钥验签；私钥只保存在本机保险库"), nil)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if keyErr != nil {
 			ui.Text(keyErr.Error()).Style(s.FontSize(11), s.TextColor(s.Palette.Danger)).Selectable()
 		} else {
@@ -154,14 +134,12 @@ func (d *desk) settingsAgentPanel() {
 			ui.Text(L("如果 Agent 已经在使用旧公钥，不要点重新生成；请把对应的旧私钥填到下面导入，Agent 不用改 AGENT_MASTER_PUBKEY。")).Style(s.FontSize(10), s.TextColor(s.Palette.Warning))
 			ui.Field(L("手工填写主私钥"), func() {
 				ui.Row().Style(s.Gap(8)).Children(func() {
-					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.agentKeyInput in a *ui.Signal and pass it
 					key := d.textField(&d.agentKeyInput)
 					key.Placeholder(L("64 或 128 个十六进制字符的私钥"))
 					key.Style(s.Height(34), s.Grow(1)).Label(L("Agent 主私钥"))
 					if !d.agentKeyShow {
 						key.Password(true)
 					}
-					// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.agentKeyShow in a *ui.Signal and pass it
 					ui.Checkbox(bindBool(&d.agentKeyShow), L("显示"))
 				})
 			}).Description(L("支持 32 字节种子（64 个 hex 字符）或 64 字节完整私钥（128 个 hex 字符），可带 0x 前缀和空白；导入后会显示对应公钥。这里必须填私钥，不是 Agent 上的 AGENT_MASTER_PUBKEY 公钥。"))
@@ -170,14 +148,12 @@ func (d *desk) settingsAgentPanel() {
 					d.importAgentMasterKey()
 				})
 				if d.agentKeyMsg != "" {
-					// TODO(mygo 1.0): .TextColor(ternary(d.agentKeyErr, s.Palette.Danger, s.Palette.TextMuted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(d.agentKeyMsg).Style(s.FontSize(10), s.TextColor(ternary(d.agentKeyErr, s.Palette.Danger, s.Palette.TextMuted)), s.Grow(1), s.MaxLines(2)).Selectable()
 				}
 			})
 			divider()
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(L("重新生成会使所有已配置的 Agent 拒绝新命令，必须重新给每台 Agent 配置新公钥。")).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.Grow(1))
-				// TODO(mygo 1.0): this handler changes d.confirm, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(L("重新生成密钥对")).OnClick(func() {
 					d.confirm = confirmState{
 						Danger:       true,
@@ -212,7 +188,6 @@ func (d *desk) settingsAgentPanel() {
 		settingsCardHeader(iconRefresh, L("已忽略的 Agent"), L("隐藏的 Agent 不会再自动出现在主机列表"), nil)
 		ignored := d.app.Store.Settings().MQTTIgnoredAgents
 		ui.Textf(L("当前已忽略 %d 个 Agent ID。"), len(ignored)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(ignored) > 0 {
 			ui.Row().Style(s.Padding(10), s.Gap(6), s.Radius(8), s.Background(s.Palette.Background)).Children(func() {
 				ui.Text(strings.Join(ignored, "  ")).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted)).Selectable()

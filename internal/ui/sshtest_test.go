@@ -102,8 +102,6 @@ func (s *testSSH) logf(format string, args ...any) {
 
 func (s *testSSH) port() int { return s.listener.Addr().(*net.TCPAddr).Port }
 
-func (s *testSSH) hostKey() ssh.PublicKey { return s.signer.PublicKey() }
-
 func (s *testSSH) commandEnv() []string {
 	env := os.Environ()
 	out := make([]string, 0, len(env)+1)

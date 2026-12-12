@@ -53,21 +53,19 @@ func (d *desk) authModalView() {
 	}, func() {
 		ui.Field(L("密码"), func() {
 			ui.Row().Style(s.Gap(8)).Children(func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.authPassword in a *ui.Signal and pass it
 				pw := d.textField(&d.authPassword)
+				// The Connect button follows the typed password.
+				pw.OnChange(func() { d.invalidate() })
 				pw.Placeholder(L("输入 SSH 密码"))
 				pw.Style(s.Height(34), s.Grow(1)).Label(L("密码"))
 				pw.AutoFocus()
 				if !d.authShow {
 					pw.Password(true)
 				}
-				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.authShow in a *ui.Signal and pass it
 				ui.Checkbox(bindBool(&d.authShow), L("显示"))
 			})
 		})
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.authRemember in a *ui.Signal and pass it
 		ui.Checkbox(bindBool(&d.authRemember), L("保存到这台主机（AES-GCM 加密）"))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.authErr != "" {
 			ui.Text(d.authErr).Style(s.FontSize(10), s.TextColor(s.Palette.Danger)).Selectable()
 		}

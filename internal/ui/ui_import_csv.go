@@ -138,7 +138,6 @@ func (d *desk) csvImportView() {
 	}, func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.End)).Children(func() {
 			ui.Field(L("主机清单文件"), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.csvPath in a *ui.Signal and pass it
 				d.textField(&d.csvPath).Placeholder("/path/to/hosts.csv").Style(s.Height(34)).Label(L("主机清单文件"))
 			}).Style(s.Grow(1))
 			ui.Button(L("浏览…")).OnClick(func() {
@@ -154,23 +153,19 @@ func (d *desk) csvImportView() {
 
 		ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 			ui.Field(L("默认分组"), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.csvGroup in a *ui.Signal and pass it
 				d.textField(&d.csvGroup).Placeholder(L("未分组")).Style(s.Height(34)).Label(L("默认分组"))
 			}).Style(s.Width(260))
 		})
 		ui.Text(L("空分组使用上面的默认值。用户名为 root 时直接以 root 执行；普通用户需要 root 执行时，由编排用 root 执行密码 su 提权。认证凭据按名称匹配；列顺序不限，按表头识别。「是否信任」填 yes/是/true 时，该主机首次连接会自动接受并保存指纹；不填或 no 时仍需首次确认。")).
 			Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.MaxLines(3))
 
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.csvErr != "" {
 			ui.Text(d.csvErr).Style(s.FontSize(11), s.TextColor(s.Palette.Danger)).Selectable()
 		}
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, w := range d.csvData.Warnings {
 			ui.Text(L("提示：")+w).Style(s.FontSize(10), s.TextColor(s.Palette.Warning)).Selectable()
 		}
 
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(d.csvData.Hosts) > 0 {
 			d.scrollPane("ui_import_csv.go:1").Style(s.Height(400)).Children(func() {
 				ui.Column().Style(s.Gap(6)).Children(func() {
@@ -206,7 +201,6 @@ func (d *desk) csvImportView() {
 		if autoTrust > 0 {
 			ui.Textf(L("其中 %d 台首次连接将自动信任指纹"), autoTrust).Style(s.FontSize(10), s.TextColor(s.Palette.Warning), s.SingleLine(true))
 		}
-		// TODO(mygo 1.0): this handler changes d.csvSel[i], which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		ui.Button(L("全选可导入")).OnClick(func() {
 			for i, h := range d.csvData.Hosts {
 				if h.Err == "" && !d.csvHostExists(h) {
@@ -229,39 +223,30 @@ func (d *desk) csvHostRow(idx int, h hostimport.ImportedHost) {
 	row := ui.Row().Style(s.Padding(9, 10), s.Gap(10), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
 		Background), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Border)).Children(func() {
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 		cb := ui.Checkbox(bindBool(&on), "").Label(L("导入 ") + h.Name).Disabled(h.Err != "" || exists)
 		cb.OnChange(func() { d.csvSel[idx] = on })
 		ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				ui.Text(h.Name).Style(s.FontSize(12), s.FontWeight(s.Bold))
 				if h.Group != "" {
-					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Badge(h.Group).Style(s.Background(s.Palette.Accent.Alpha(0.12)), s.TextColor(s.Palette.Accent))
 				}
 				if h.Password != "" {
-					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Badge(L("普通密码")).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.TextMuted))
 				}
 				if h.RootPassword != "" {
-					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Badge(L("root 执行密码")).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.TextMuted))
 				}
 				if h.KeyPath != "" {
-					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Badge(L("密钥")).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.TextMuted))
 				}
 				if h.Credential != "" {
-					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Badge(L("凭据 ")+h.Credential).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.Accent))
 				}
 				if h.AutoTrust {
-					// TODO(mygo 1.0): .Background(s.Palette.Warning.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Badge(L("自动信任首次指纹")).Style(s.Background(s.Palette.Warning.Alpha(0.12)), s.TextColor(s.Palette.Warning))
 				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if exists {
-					// TODO(mygo 1.0): .Background(s.Palette.Warning.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Badge(L("已存在")).Style(s.Background(s.Palette.Warning.Alpha(0.12)), s.TextColor(s.Palette.Warning))
 				}
 			})

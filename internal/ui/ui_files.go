@@ -22,7 +22,6 @@ type directoryCacheEntry struct {
 	At  time.Time
 }
 
-// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 // filePanelState is the part of one host's SFTP panel worth keeping while the
 // user looks at another tab. Hiding the panel or switching tabs must not make
 // the next visit jump back to the login directory.
@@ -52,8 +51,6 @@ type editorDragState struct {
 // editorWindow is a floating, non-modal code editor with one tab per file.
 // Pos is the window's top-left in the main window; the rest of the app stays
 // interactive around it.
-var debugEditorDrag = false
-
 type editorWindow struct {
 	Open         bool
 	Tabs         []*remoteEditor
@@ -229,16 +226,13 @@ func (d *desk) filesTab(h HostSummary) {
 			iconButton(iconRefresh, L("刷新（⌘/Ctrl+R）")).OnClick(func() {
 				d.refreshFiles(h.ID, d.filesDir)
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.filesLoading {
 				ui.Spinner().Style(s.Width(13), s.Height(13)).Label(L("正在加载目录"))
 			}
 		})
 
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if waiting && !d.filesLoading {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(22), s.Gap(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-				// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Style(s.Width(44), s.Height(44), s.Radius(22), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Spinner().Style(s.Width(20), s.Height(20))
 				})
@@ -258,10 +252,7 @@ func (d *desk) filesTab(h HostSummary) {
 				d.newFolder(h)
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.filesErr != "" {
-			// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(s.Palette.Danger.Alpha(0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(s.Padding(9, 10), s.Gap(8), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
 				Danger.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(s.Palette.
 				Danger.Alpha(0.25))).Children(func() {
@@ -270,7 +261,6 @@ func (d *desk) filesTab(h HostSummary) {
 				if d.isTempHost(h.ID) && isAuthError(d.filesErr) {
 					ui.Text(L("请在本地终端重新执行 ssh 并输入密码")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				}
-				// TODO(mygo 1.0): this handler changes d.filesErr, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				iconButton(iconX, L("关闭")).OnClick(func() {
 					d.filesErr = ""
 				})
@@ -304,7 +294,6 @@ func (d *desk) filesTab(h HostSummary) {
 			})
 		})
 		card.Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.filesLoading && len(d.files) == 0 {
 				ui.Column().Style(s.Padding(30), s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Spinner().Style(s.Width(20), s.Height(20))
@@ -412,7 +401,6 @@ func (d *desk) filesTab(h HostSummary) {
 				{Title: L("大小"), Width: 64, Align: s.End},
 				{Title: L("修改"), Width: 96, Hidden: d.sidePanelWidth < 320},
 			}
-			// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
 			table := tableView(d, "files", &d.fileTable, cols, len(d.files), func(row, col int) {
 				e := d.files[row]
 				// The chosen row is a tint of the accent, not a solid accent
@@ -427,20 +415,17 @@ func (d *desk) filesTab(h HostSummary) {
 						if e.IsDir {
 							iconColor = s.Palette.Accent
 						}
-						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if e.IsDir {
 							ui.Icon(iconFolder).Style(s.Width(16), s.Height(16), s.TextColor(iconColor))
 						} else {
 							ui.Icon(iconFile).Style(s.Width(16), s.Height(16), s.TextColor(iconColor))
 						}
 						ui.Text(e.Name).Style(s.FontSize(12), s.TextColor(textColor), s.SingleLine(true))
-						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if e.IsSymlink {
 							pill(L("链接"), s.Palette.Warning)
 						}
 					})
 				case 1:
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if e.IsDir {
 						ui.Text("—").Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
 					} else {
@@ -453,9 +438,7 @@ func (d *desk) filesTab(h HostSummary) {
 			_ = table
 		})
 		d.remoteDownloadDrop(h)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if reserve > 0 {
-			// TODO(mygo 1.0): .Height(reserve) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(s.Width(s.Fill), s.Height(reserve))
 		}
 		d.transferQueueView(h, true)
@@ -515,7 +498,6 @@ func (d *desk) dropFilePanel(session string) {
 	d.filesHome = ""
 	d.filesParent = ""
 	d.fileAt = -1
-	// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	d.fileTable = listState{}
 }
 
@@ -564,7 +546,6 @@ func (d *desk) applyDirectory(hostID string, out Directory) {
 	d.filesParent = out.Parent
 	d.files = out.Entries
 	d.fileAt = -1
-	// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	d.fileTable = listState{}
 	if moved {
 		d.resetFileScroll()
@@ -1175,7 +1156,6 @@ func (d *desk) drawFileEditor() {
 	}
 	native := w.Win != nil
 	viewW, viewH := float32(1360), float32(855)
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	if sz := c.Size().Get(); sz.Width > 0 && sz.Height > 0 {
 		viewW, viewH = sz.Width, sz.Height
 	}
@@ -1203,10 +1183,6 @@ func (d *desk) drawFileEditor() {
 	active := d.activeEditor()
 
 	ui.Overlay(func() {
-		// TODO(mygo 1.0): .Left(w.Pos.X) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Top(w.Pos.Y) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Width(winW) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(winH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		windowAttrs := []s.Attr{s.Position(s.Absolute),
 			s.Dynamic(func() s.Attr { return s.Left(w.Pos.X) }),
 			s.Dynamic(func() s.Attr { return s.Top(w.Pos.Y) }),
@@ -1343,15 +1319,11 @@ func (d *desk) drawFileEditor() {
 							pill(L("未保存"), s.Palette.Warning)
 						}
 					}
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if active.Saving {
 						ui.Text(L("保存中…")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 					}
 				})
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if active.Err != "" {
-					// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Border(s.Palette.Danger.Alpha(0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Row().Style(s.Padding(7, 9), s.Gap(7), s.Align(s.Center), s.Radius(7), s.Background(s.Palette.
 						Danger.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(s.Palette.
 						Danger.Alpha(0.25))).Children(func() {
@@ -1359,7 +1331,6 @@ func (d *desk) drawFileEditor() {
 						ui.Text(active.Err).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.Grow(1), s.MaxLines(2))
 					})
 				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if active.Loading {
 					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 						ui.Text(L("正在读取远端文件…")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
@@ -1388,7 +1359,6 @@ func (d *desk) drawFileEditor() {
 			window.OnShortcut(ui.Cmd, ui.KeyS, func() { d.saveFileEditor(active) })
 			window.OnShortcut(ui.Cmd, ui.KeyR, func() { d.reloadFileEditor(active) })
 			if w.FocusPending {
-				// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 				window.Focus()
 				w.FocusPending = false
 			}
@@ -1569,7 +1539,6 @@ func (d *desk) promptView() {
 	}
 	d.modalCard(modalOptions{Open: &d.prompt.Open, Width: 440, Title: d.prompt.Title}, func() {
 		ui.Field(d.prompt.Label, func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.prompt.Value in a *ui.Signal and pass it
 			input := d.textField(&d.prompt.Value)
 			input.Placeholder(d.prompt.Label).Style(s.Height(34)).Label(d.prompt.Label)
 			input.AutoFocus()

@@ -83,7 +83,6 @@ func (d *desk) commandsModalView() {
 		OnClose:  func() { d.closeModal(&d.blockSecretPicker) },
 	}, func() {
 		ui.Field(L("名称"), func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.commandForm.Name in a *ui.Signal and pass it
 			d.textField(&d.commandForm.Name).Placeholder(L("例如：登录跳板机")).Style(s.Height(34)).Label(L("代码块名称"))
 		})
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -92,16 +91,14 @@ func (d *desk) commandsModalView() {
 				d.blockInsertMenu(m)
 			}, ui.PopoverMenuButtonOptions{Open: bindBool(&d.blockInsertOpen)}).Tooltip(L("插入动作、按键、转义字面量或加密变量"))
 		})
-		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.commandForm.Command in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
 		area := d.textAreaField(&d.commandForm.Command)
 		area.Placeholder(L("例如：ssh root@10.0.0.1"))
 		area.TextRanges(tokenRanges)
 		area.Style(s.Height(186), s.Font("monospace")).Label(L("命令内容"))
+		area.OnChange(func() { d.invalidate() })
 		d.commandEditor = area
 
 		if formatErr != nil || tokenInvalid {
-			// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
 			area.Style(s.BorderWidth(1), s.BorderColor(s.Palette.Danger))
 		}
 		if d.commandResetCaret {
@@ -145,9 +142,9 @@ func (d *desk) blockSecretPickerView() {
 		Title:    L("插入加密变量"),
 		Subtitle: L("单独一行作为输入发送；写在命令行内作为参数替换"),
 	}, func() {
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.blockSecretQuery in a *ui.Signal and pass it
-		d.textField(&d.blockSecretQuery).Placeholder(L("搜索加密变量")).Style(s.Height(32)).Label(L("搜索加密变量"))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+		d.textField(&d.blockSecretQuery).Placeholder(L("搜索加密变量")).Style(s.Height(32)).Label(L("搜索加密变量")).OnChange(func() {
+			d.invalidate()
+		})
 		if len(filtered) == 0 {
 			ui.Text(ternary(len(names) == 0, L("还没有加密变量"), L("没有匹配的加密变量"))).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		} else {
@@ -160,9 +157,7 @@ func (d *desk) blockSecretPickerView() {
 							ui.Text(name).Style(s.Font("monospace"), s.FontSize(11), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true))
 							ui.Text(L("插入")).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted))
 						})
-						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 						row.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.08))))
-						// TODO(mygo 1.0): this handler changes d.blockSecretPicker, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 						row.OnClick(func() {
 							d.insertBlockToken("{{secret."+name+"}}", false, true)
 							d.closeModal(&d.blockSecretPicker)
@@ -173,7 +168,6 @@ func (d *desk) blockSecretPickerView() {
 		}
 	}, func() {
 		ui.Textf(L("已配置 %d 个加密变量"), len(names)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-		// TODO(mygo 1.0): this handler changes d.commandsModal, d.settingsTab, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		ui.Button(L("管理加密变量")).OnClick(func() {
 			d.closeModal(&d.blockSecretPicker)
 			d.closeModal(&d.commandsModal)
@@ -212,7 +206,6 @@ func (d *desk) blockInsertMenu(m *ui.Menu) {
 	})
 	m.Separator()
 	names := d.app.SecretVariableNames()
-	// TODO(mygo 1.0): Chosen() is gone: run the code in .OnClick(func() { … })
 	if len(names) == 0 {
 		m.Item(L("还没有加密变量")).Disabled(true).Subtitle(L("先在设置中配置"))
 	} else {

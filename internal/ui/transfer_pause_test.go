@@ -37,7 +37,8 @@ func TestFolderZIPPausesInPlaceAndResumes(t *testing.T) {
 	zipPath := filepath.Join(t.TempDir(), "pack.zip")
 	d.enqueueDownload(h, "pack", "pack", zipPath, true)
 	task := d.transfers[0]
-	status, tempLocal, _ := transferStatusOf(d, task)
+	status, _, _ := transferStatusOf(d, task)
+	var tempLocal string
 	t.Logf("enqueued tasks=%d status=%s kind=%s local=%s", len(d.transfers), status, task.Kind, task.LocalPath)
 	deadline := time.Now().Add(10 * time.Second)
 	for {

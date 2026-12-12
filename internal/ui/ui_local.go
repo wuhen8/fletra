@@ -93,10 +93,8 @@ func (d *desk) localSessionCommandRunning(ls *localSession) bool {
 
 func (d *desk) localView() {
 	ls := d.currentLocalSession()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if ls == nil {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(28), s.Gap(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(s.Width(48), s.Height(48), s.Radius(24), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 				ui.Icon(iconTerminal).Style(s.Width(24), s.Height(24), s.TextColor(s.Palette.Accent))
 			})
@@ -110,7 +108,6 @@ func (d *desk) localView() {
 	}
 
 	ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if h, ok := d.localBoundHost(ls); ok && d.sidePanel != "" {
 			d.dockedTerminalWorkspace(h, func() {
 				ui.Column().Style(s.Height(s.Fill), s.Padding(0, 10, 10, 10)).Children(func() {
@@ -141,7 +138,6 @@ func (d *desk) localTerminalPane(ls *localSession) {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(2), s.Gap(0), s.Radius(16), s.Background(terminalSurface), s.BorderWidth(1), s.BorderColor(s.Palette.
 			Border), s.Overflow(s.Clip)).Label(L("终端区域")).Children(func() {
-			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case ls.Err != "":
 				ui.Column().Style(s.Grow(1), s.Padding(28), s.Gap(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
@@ -196,10 +192,6 @@ func (d *desk) localTerminalPane(ls *localSession) {
 
 func (d *desk) localTerminalCanvas(ls *localSession, ts *termState, focused bool) ui.Element {
 	_ = d.localSessionRunning(ls)
-	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
-	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-	// TODO(mygo 1.0): InputMethod is gone: el.TextInputClient(client), or el.TextClient(tc)
-	// TODO(mygo 1.0): TextCaret is gone: the text client reports its caret (el.TextInputClient, el.TextClient)
 	canvas := d.terminalCanvasBox(L("本地终端 ")+filepathBase(ls.ShellPath), ts, func(ev ui.InputEvent) { d.localTerminalInput(ls, ts, ev) })
 	canvas.ContextMenu(func(m *ui.Menu) { d.localTerminalMenuFor(m, ls) })
 	return canvas
@@ -208,7 +200,6 @@ func (d *desk) localTerminalCanvas(ls *localSession, ts *termState, focused bool
 func (d *desk) localToolbar(ls *localSession) {
 	h, bound := d.localBoundHost(ls)
 	ui.Row().Style(s.Gap(7), s.Align(s.Center), s.Padding(0, 2, 0, 1)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !bound {
 			ui.Icon(iconPlug).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
 			hint := L("本地终端 · 输入 ssh 后自动打开右侧 SFTP，目标只保留到本次会话结束")
@@ -223,7 +214,6 @@ func (d *desk) localToolbar(ls *localSession) {
 		ui.Text(h.Name).Style(s.FontSize(12), s.FontWeight(s.Bold), s.SingleLine(true))
 		ui.Textf("%s · %s:%d", valueOr(h.Username, L("默认用户")), h.Address, h.Port).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		ui.Row().Style(s.Grow(1))
-		// TODO(mygo 1.0): this handler changes d.sidePanel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		ui.Button(L("SFTP")).OnClick(func() {
 			if d.sidePanel == sidePanelFiles {
 				d.closeSidePanel()

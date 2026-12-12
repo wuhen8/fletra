@@ -66,20 +66,13 @@ func (d *desk) hostRail(h HostSummary) ui.Element {
 				active := d.sidePanel == panel
 				b := ui.Button("").Label(label).Tooltip(label).Style(s.Width(26), s.Height(26), s.Padding(0), s.Radius(7), s.Align(s.Center), s.Justify(s.Center))
 				if active {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					b.Style(s.Background(s.Palette.Accent.Alpha(0.14)), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.4)), s.TextColor(s.Palette.Accent))
 				} else {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					b.Style(s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.TextColor(s.Palette.TextMuted))
 				}
 				b.Children(func() {
 					ui.Icon(icon).Style(s.Width(15), s.Height(15))
 				})
-				// TODO(mygo 1.0): this handler changes d.sidePanel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				b.OnClick(func() {
 					if active {
 						d.closeSidePanel()
@@ -144,7 +137,6 @@ func (d *desk) sidePanelView(h HostSummary) ui.Element {
 		Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 		ui.Row().Style(s.Padding(10, 10, 8, 10), s.Gap(6), s.Align(s.Center), s.BorderColor(s.Palette.
 			Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.sidePanel == sidePanelFiles {
 				ui.Icon(iconTransfer).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
 			} else {

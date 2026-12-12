@@ -38,13 +38,13 @@ func (d *desk) taskSidebar() {
 				ui.Text(L("任务")).Style(s.FontSize(16), s.FontWeight(s.Bold))
 				ui.Text(L("编排包 · 主机 · 可重复")).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted))
 			})
-			// TODO(mygo 1.0): this handler changes d.leftCollapsed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			iconButtonSmall(iconChevronLeft, L("收起左侧列表")).OnClick(func() {
 				d.leftCollapsed = true
 			})
 		})
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.taskSearch in a *ui.Signal and pass it
-		d.textField(&d.taskSearch).Placeholder(L("搜索任务、编排包、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索任务"))
+		d.textField(&d.taskSearch).Placeholder(L("搜索任务、编排包、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索任务")).OnChange(func() {
+			d.invalidate()
+		})
 
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(L("已保存")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
@@ -55,10 +55,8 @@ func (d *desk) taskSidebar() {
 		})
 
 		saved := d.filteredTasks()
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(saved) == 0 {
 			ui.Column().Style(s.Padding(24, 28), s.Gap(8), s.Align(s.Center)).Children(func() {
-				// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Style(s.Width(40), s.Height(40), s.Radius(20), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Icon(iconPlay).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent))
 				})
@@ -68,7 +66,6 @@ func (d *desk) taskSidebar() {
 		} else {
 			d.taskList.Key = func(i int) any { return saved[i].ID }
 			d.taskList.Label = func(i int) string { return saved[i].Name }
-			// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
 			listView(d, "tasks", &d.taskList, len(saved), func(i int) {
 				d.taskSidebarRow(saved[i])
 			}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
@@ -76,9 +73,7 @@ func (d *desk) taskSidebar() {
 
 		divider()
 		ui.Column().Style(s.Padding(12), s.Gap(7)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.taskRunning {
-				// TODO(mygo 1.0): .Background(s.Palette.Warning.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Style(s.Padding(9, 10), s.Gap(6), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
 					Warning.Alpha(0.08))).Children(func() {
 					ui.Spinner()
@@ -101,7 +96,6 @@ func (d *desk) taskSidebarRow(task TaskConfig) {
 	}
 	row := ui.Column().Style(s.Padding(10), s.Gap(4), s.Radius(8), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconPlay).Style(s.Width(13), s.Height(13), s.TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)))
 			ui.Text(task.Name).Style(s.FontSize(11), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true))
 			statusKey, _ := d.taskRunState(task)
@@ -114,13 +108,9 @@ func (d *desk) taskSidebarRow(task TaskConfig) {
 		if d.taskRunning && task.ID == d.currentTask {
 			lastRun = fmt.Sprintf(L("正在运行 · %d / %d 台"), d.taskDone, d.taskTotal)
 		}
-		// TODO(mygo 1.0): .TextColor(ternary(d.taskRunning && task.ID == d.currentTask, s.Palette.Warning, s.Palette.TextMuted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(lastRun).Style(s.FontSize(10), s.TextColor(ternary(d.taskRunning && task.ID == d.currentTask, s.Palette.Warning, s.Palette.TextMuted)), s.SingleLine(true))
 	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if active {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Style(s.Background(s.Palette.Accent.Alpha(0.12)), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.4)))
 	} else {
 		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
@@ -165,16 +155,12 @@ func taskRunStateColor(key string) s.Color {
 func taskRunStateBadge(d *desk, task TaskConfig) ui.Element {
 	key, label := d.taskRunState(task)
 	color := taskRunStateColor(key)
-	// TODO(mygo 1.0): .Background(color.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Row().Style(s.Gap(5), s.Align(s.Center), s.Padding(3, 8), s.Radius(999), s.Background(color.Alpha(0.1))).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if key == "running" || key == "stopping" {
 			ui.Spinner().Style(s.Width(10), s.Height(10))
 		} else {
-			// TODO(mygo 1.0): .Background(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(color))
 		}
-		// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label).Style(s.FontSize(10), s.TextColor(color), s.SingleLine(true))
 	})
 }
@@ -204,7 +190,6 @@ func (d *desk) taskView() {
 
 func (d *desk) emptyTaskView() {
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(10)).Children(func() {
-		// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(s.Width(48), s.Height(48), s.Radius(24), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Icon(iconPlay).Style(s.Width(24), s.Height(24), s.TextColor(s.Palette.Accent))
 		})
@@ -226,24 +211,21 @@ func (d *desk) taskSettingsCard() {
 				ui.Text(L("任务设置")).Style(s.FontSize(15), s.FontWeight(s.Bold))
 				ui.Text(L("任务名称、说明和同时执行的主机数")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.taskDraft.ID != "" {
-				// TODO(mygo 1.0): .Background(s.Palette.Success.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Badge(L("已保存")).Style(s.Background(s.Palette.Success.Alpha(0.1)), s.TextColor(s.Palette.Success))
 			}
 		})
 		ui.Field(L("名称"), func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.taskDraft.Name in a *ui.Signal and pass it
-			d.textField(&d.taskDraft.Name).Placeholder(L("例如：生产 Web 发布")).Style(s.Height(34)).Label(L("任务名称")).Disabled(d.taskRunning)
+			d.textField(&d.taskDraft.Name).Placeholder(L("例如：生产 Web 发布")).Style(s.Height(34)).Label(L("任务名称")).Disabled(d.taskRunning).
+				// The page header shows the draft name.
+				OnChange(func() { d.invalidate() })
 		}).Style(s.Grow(1))
 		ui.Field(L("说明（可选）"), func() {
-			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.taskDraft.Description in a *ui.Signal and pass it
 			d.textAreaField(&d.taskDraft.Description).Placeholder(L("写清这个任务覆盖哪些主机、什么时候运行")).Style(s.Height(52)).Label(L("任务说明")).Disabled(d.taskRunning)
 		})
 		ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 			ui.Field(L("并发数"), func() {
 				n := fmt.Sprintf("%d", taskConcurrency(d.taskDraft.Concurrency))
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep n in a *ui.Signal and pass it
 				sel := selectValue(n, []string{"8", "16", "32", "64", "128"}, func(v string) {
 					n = v
 					if iv, err := strconv.Atoi(n); err == nil {
@@ -261,7 +243,6 @@ func (d *desk) taskSettingsCard() {
 			if d.taskDraft.TimeoutMinutes > 0 {
 				minutes = fmt.Sprintf("%d", d.taskDraft.TimeoutMinutes)
 			}
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep minutes in a *ui.Signal and pass it
 			sel := selectValue(minutes, taskTimeoutChoices, func(v string) {
 				minutes = v
 				if iv, err := strconv.Atoi(minutes); err == nil {
@@ -319,7 +300,6 @@ func (d *desk) taskFlowCard() {
 				}
 			}
 		}
-		// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep label in a *ui.Signal and pass it
 		sel := selectValue(label, labels, func(v string) {
 			label = v
 			d.taskDraft.FlowID = ids[label]
@@ -327,7 +307,6 @@ func (d *desk) taskFlowCard() {
 		}).Label(L("选择编排包"))
 		sel.Disabled(d.taskRunning)
 		flow, ok := d.flowByID(d.taskDraft.FlowID)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !ok {
 			ui.Text(L("还没有选择编排包。编排包负责脚本、输入文件和结果路径，任务只负责选择主机。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
 			ui.Button(L("新建编排包")).OnClick(func() {
@@ -339,7 +318,6 @@ func (d *desk) taskFlowCard() {
 			pill(flowScriptLabel(flow.ScriptType), s.Palette.Accent)
 			ui.Textf(L("%d 个输入文件"), len(flow.InputFiles)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			ui.Text("·").Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(flow.ArtifactPaths) == 0 {
 				ui.Text(L("只执行，不收集结果")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			} else {
@@ -348,11 +326,9 @@ func (d *desk) taskFlowCard() {
 			ui.Row().Style(s.Grow(1))
 			ui.Text(flowRunAsLabel(flow.RunAs)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if flow.Description != "" {
 			ui.Text(flow.Description).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(flow.InputFiles) > 0 {
 			names := make([]string, 0, len(flow.InputFiles))
 			for _, p := range flow.InputFiles {
@@ -371,19 +347,16 @@ func (d *desk) taskTargetsCard() {
 				ui.Text(L("主机选择")).Style(s.FontSize(15), s.FontWeight(s.Bold))
 				ui.Textf(L("按分组和按单机可同时选择 · 当前 %d 台"), len(targets)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			})
-			// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Badge(fmt.Sprintf("%d", len(targets))).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.Accent))
 		})
 		ui.Text(L("按分组")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted))
 		groups := d.hostGroups()
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(groups) == 0 {
 			ui.Text(L("还没有分组，可直接选择下方单机。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		}
 		groupRow := func(name, group string) {
 			on := taskGroupChecked(d.taskDraft, group)
 			ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-				// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 				cb := ui.Checkbox(bindBool(&on), "").Label(L("选择分组 ") + groupDisplayName(group)).Disabled(d.taskRunning)
 				cb.OnChange(func() { d.setTaskGroup(group, on) })
 				ui.Text(groupDisplayName(group)).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
@@ -399,16 +372,13 @@ func (d *desk) taskTargetsCard() {
 		divider()
 		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(L("单独选择")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.selection.Len() > 0 && !d.taskRunning {
-				// TODO(mygo 1.0): this handler changes d.taskDraft.HostIDs, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(L("带入左侧选择")).OnClick(func() {
 					d.taskDraft.HostIDs = append(d.taskDraft.HostIDs, d.selectedIDs()...)
 					d.taskDraft.HostIDs = uniqueNonEmptyIDs(d.taskDraft.HostIDs)
 				})
 			}
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(d.hosts) == 0 {
 			ui.Text(L("还没有主机，请先在「主机」中添加。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		} else {
@@ -419,10 +389,8 @@ func (d *desk) taskTargetsCard() {
 						if !hostproto.IsSSH(h.Protocol) {
 							off := false
 							ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-								// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep off in a *ui.Signal and pass it
 								ui.Checkbox(bindBool(&off), "").Label(h.Name).Disabled(true)
 								ui.Text(h.Name).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
-								// TODO(mygo 1.0): .Background(s.Palette.TextMuted.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								ui.Badge(ternary(hostproto.IsFTP(h.Protocol), L("仅文件"), ternary(hostproto.IsAgent(h.Protocol), L("Agent"), L("仅终端")))).Style(s.Background(s.Palette.TextMuted.Alpha(0.08)), s.TextColor(s.Palette.TextMuted))
 							})
 							continue
@@ -432,16 +400,13 @@ func (d *desk) taskTargetsCard() {
 						on := picked || covered
 						if covered {
 							ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-								// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 								ui.Checkbox(bindBool(&on), "").Label(L("分组已包含 ") + h.Name).Disabled(true)
 								ui.Text(h.Name).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
-								// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 								ui.Badge(L("组内")).Style(s.Background(s.Palette.Accent.Alpha(0.08)), s.TextColor(s.Palette.Accent))
 							})
 							continue
 						}
 						ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-							// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep on in a *ui.Signal and pass it
 							cb := ui.Checkbox(bindBool(&on), "").Label(L("单独选择 ") + h.Name).Disabled(d.taskRunning)
 							cb.OnChange(func() {
 								if on {
@@ -459,14 +424,12 @@ func (d *desk) taskTargetsCard() {
 			})
 		}
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): this handler changes d.taskDraft.Groups, d.taskDraft.IncludeUngrouped, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(L("清空目标")).Disabled(d.taskRunning).OnClick(func() {
 				d.taskDraft.Groups = nil
 				d.taskDraft.IncludeUngrouped = false
 				d.taskDraft.HostIDs = nil
 			})
 			ui.Row().Style(s.Grow(1))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(targets) > 0 {
 				ui.Textf(L("%d 台将被执行"), len(targets)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			}
@@ -559,7 +522,6 @@ func (d *desk) taskResultCard() {
 				pill(L("有结果物"), s.Palette.Success)
 			}
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !d.taskRunning && len(d.taskOrder) > 0 {
 			failed := d.taskFailedHostIDs()
 			ui.Row().Style(s.Gap(8)).Children(func() {
@@ -573,7 +535,6 @@ func (d *desk) taskResultCard() {
 				})
 			})
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.taskTotal > 0 {
 			value := float64(d.taskDone) / float64(d.taskTotal)
 			if d.taskRunning && value > 0.99 {
@@ -586,7 +547,6 @@ func (d *desk) taskResultCard() {
 		if result == "" && !d.taskRunning {
 			result = d.taskDraft.LastResult
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if result != "" {
 			if taskResultExists(result) {
 				ui.Row().Style(s.Padding(8, 9), s.Gap(6), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.Background)).Children(func() {
@@ -605,11 +565,9 @@ func (d *desk) taskResultCard() {
 				ui.Text(L("上次结果文件已被移动或删除")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			}
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.taskRunID != "" {
 			ui.Text(L("运行 ID ")+d.taskRunID).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(d.taskOrder) == 0 {
 			if flow, ok := d.taskFlow(d.taskDraft); ok && len(flow.ArtifactPaths) == 0 {
 				ui.Text(L("编排包未配置结果路径：运行只执行脚本，不产生结果物。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
@@ -650,13 +608,10 @@ func (d *desk) taskRunHostRow(h HostSummary, bs *taskHostState) {
 		header = ui.Row().Style(s.Padding(2, 4), s.Gap(6), s.Radius(6), s.Align(s.Center)).Children(func() {
 			statusDot(bs.Status, 7)
 			ui.Text(h.Name).Style(s.FontSize(11), s.FontWeight(s.Bold), s.SingleLine(true), s.Grow(1))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if bs.ExitCode != 0 || bs.Status == "error" {
 				ui.Textf(L("退出码 %d"), bs.ExitCode).Style(s.FontSize(10), s.TextColor(s.Palette.Danger))
 			}
-			// TODO(mygo 1.0): .TextColor(hookTextColor(bs.Status)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(taskHostDisplayPhase(bs)).Style(s.FontSize(10), s.TextColor(hookTextColor(bs.Status)))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.taskRunning && taskHostActive(bs) {
 				ui.Button(L("停止")).Style(s.Height(24), s.FontSize(10)).Tooltip(L("停止这台主机")).OnClick(func() {
 					d.stopTaskHost(h.ID)
@@ -668,25 +623,20 @@ func (d *desk) taskRunHostRow(h HostSummary, bs *taskHostState) {
 					d.retryTaskHosts([]string{h.ID})
 				})
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if hasLog {
 				ui.Icon(ternary(bs.LogOpen, iconChevronDown, iconChevron)).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted))
 			}
 		})
 		ui.Text(hostLogin(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if bs.Err != "" {
 			ui.Text(bs.Err).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.MaxLines(3)).Selectable()
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if bs.ArtifactErr != "" {
 			ui.Text(bs.ArtifactErr).Style(s.FontSize(10), s.TextColor(s.Palette.Warning), s.MaxLines(3)).Selectable()
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if bs.Status == "uploading" && bs.UploadTotal > 0 {
 			ui.Textf(L("上传 %d / %d"), bs.Uploaded, bs.UploadTotal).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if hasLog && bs.LogOpen {
 			if bs.Output != "" {
 				d.scrollPane("ui_tasks.go:4").Style(s.Height(88), s.Padding(6), s.Radius(6), s.Background(s.Palette.Background)).Children(func() {
@@ -694,13 +644,11 @@ func (d *desk) taskRunHostRow(h HostSummary, bs *taskHostState) {
 				})
 			}
 			if bs.StdErr != "" {
-				// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.05)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				d.scrollPane("ui_tasks.go:5").Style(s.Height(48), s.Padding(6), s.Radius(6), s.Background(s.Palette.Danger.Alpha(0.05))).Children(func() {
 					ui.Text(bs.StdErr).Style(s.Font("monospace"), s.FontSize(9), s.TextColor(s.Palette.Danger), s.LineHeight(1.4)).Selectable()
 				})
 			}
 		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if bs.Artifacts > 0 || bs.WorkDir != "" {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				if bs.Artifacts > 0 {
@@ -714,14 +662,11 @@ func (d *desk) taskRunHostRow(h HostSummary, bs *taskHostState) {
 	})
 	if hasLog {
 		if bs.LogOpen {
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			header.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
-			// TODO(mygo 1.0): this handler changes bs.LogOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			header.OnClick(func() {
 				bs.LogOpen = false
 			})
 		} else {
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			cardEl.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 			cardEl.OnClick(func() {
 				bs.LogOpen = true

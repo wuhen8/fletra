@@ -52,13 +52,13 @@ func (d *desk) flowSidebar() {
 				ui.Text(L("编排")).Style(s.FontSize(16), s.FontWeight(s.Bold))
 				ui.Text(L("脚本 · 输入 · 结果")).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted))
 			})
-			// TODO(mygo 1.0): this handler changes d.leftCollapsed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			iconButtonSmall(iconChevronLeft, L("收起左侧列表")).OnClick(func() {
 				d.leftCollapsed = true
 			})
 		})
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.flowSearch in a *ui.Signal and pass it
-		d.textField(&d.flowSearch).Placeholder(L("搜索编排名称、说明")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索编排"))
+		d.textField(&d.flowSearch).Placeholder(L("搜索编排名称、说明")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索编排")).OnChange(func() {
+			d.invalidate()
+		})
 
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(L("资源包")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
@@ -72,10 +72,8 @@ func (d *desk) flowSidebar() {
 		})
 
 		saved := d.filteredFlows()
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(saved) == 0 {
 			ui.Column().Style(s.Padding(24, 28), s.Gap(8), s.Align(s.Center)).Children(func() {
-				// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Style(s.Width(40), s.Height(40), s.Radius(20), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Icon(iconLayers).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent))
 				})
@@ -85,7 +83,6 @@ func (d *desk) flowSidebar() {
 		} else {
 			d.flowList.Key = func(i int) any { return saved[i].ID }
 			d.flowList.Label = func(i int) string { return saved[i].Name }
-			// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
 			listView(d, "flows", &d.flowList, len(saved), func(i int) {
 				d.flowSidebarRow(saved[i])
 			}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
@@ -111,17 +108,13 @@ func (d *desk) flowSidebarRow(o OrchestrationConfig) {
 	used := len(d.flowTasks(o.ID))
 	row := ui.Column().Style(s.Padding(10), s.Gap(4), s.Radius(8), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Icon(iconLayers).Style(s.Width(13), s.Height(13), s.TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)))
 			ui.Text(o.Name).Style(s.FontSize(11), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true))
 		})
 		ui.Textf(L("%s · %d 个输入 · %d 个任务"), flowScriptLabel(o.ScriptType), len(o.InputFiles), used).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		ui.Text(L("更新于 ")+formatWhen(o.UpdatedAt)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 	})
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if active {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.BorderWidth(…), s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		row.Style(s.Background(s.Palette.Accent.Alpha(0.12)), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.4)))
 	} else {
 		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
@@ -173,16 +166,15 @@ func (d *desk) flowSettingsCard() {
 				ui.Text(L("编排设置")).Style(s.FontSize(15), s.FontWeight(s.Bold))
 				ui.Text(L("名称、脚本类型和执行身份；保存后作为资源包被任务引用")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.flowDraft.ID != "" {
-				// TODO(mygo 1.0): .Background(s.Palette.Success.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Badge(L("已保存")).Style(s.Background(s.Palette.Success.Alpha(0.1)), s.TextColor(s.Palette.Success))
 			}
 		})
 		ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 			ui.Field(L("名称"), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.flowDraft.Name in a *ui.Signal and pass it
-				d.textField(&d.flowDraft.Name).Placeholder(L("例如：巡检 Web 节点")).Style(s.Height(34)).Label(L("编排名称"))
+				d.textField(&d.flowDraft.Name).Placeholder(L("例如：巡检 Web 节点")).Style(s.Height(34)).Label(L("编排名称")).
+					// The page header shows the draft name.
+					OnChange(func() { d.invalidate() })
 			}).Style(s.Grow(1))
 			ui.Field(L("脚本类型"), func() {
 				label := ui.NewSignal(flowScriptLabel(d.flowDraft.ScriptType))
@@ -209,7 +201,6 @@ func (d *desk) flowSettingsCard() {
 			}).Style(s.Width(136))
 		})
 		ui.Field(L("说明（可选）"), func() {
-			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.flowDraft.Description in a *ui.Signal and pass it
 			d.textAreaField(&d.flowDraft.Description).Placeholder(L("写清这条编排做什么、结果会放在哪里")).Style(s.Height(58)).Label(L("编排说明"))
 		})
 		ui.Text(L("编排包只包含执行内容，不保存主机选择、并发数或运行结果。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
@@ -224,18 +215,15 @@ func (d *desk) flowScriptCard() {
 				ui.Text(L("手写脚本，输入文件已提前放入本次工作目录")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			})
 			pill(flowScriptLabel(d.flowDraft.ScriptType), s.Palette.Accent)
-			// TODO(mygo 1.0): this handler changes d.flowDraft.Script, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(L("填入示例")).OnClick(func() {
 				d.flowDraft.Script = defaultFlowScript(d.flowDraft.ScriptType)
 			})
 		})
-		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.flowDraft.Script in a *ui.Signal and pass it
 		d.textAreaField(&d.flowDraft.Script).
 			Placeholder(ternary(d.flowDraft.ScriptType == FlowPython, L("填写 Python 3 脚本"), L("填写 POSIX Shell 脚本"))).Style(s.Height(258), s.Font("monospace")).Label(L("编排脚本"))
 
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(L("运行时注入 FLETRA_WORKDIR / FLETRA_RUN_ID / FLETRA_HOST_NAME；加密变量以 FLETRA_SECRET_变量名 环境变量引用")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MaxLines(2))
-			// TODO(mygo 1.0): this handler changes d.settingsTab, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(L("管理加密变量")).OnClick(func() {
 				d.openSettings()
 				d.settingsTab = "secrets"
@@ -251,7 +239,6 @@ func (d *desk) flowIOCard() {
 			ui.Text(L("传入文件与结果")).Style(s.FontSize(15), s.FontWeight(s.Bold), s.Grow(1))
 		})
 		ui.Field(L("远端工作目录"), func() {
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.flowDraft.RemoteDir in a *ui.Signal and pass it
 			d.textField(&d.flowDraft.RemoteDir).Placeholder("/tmp/fletra-orchestrate").Style(s.Height(34), s.Font("monospace")).Label(L("远端工作目录"))
 		}).Description(L("每次运行会在该目录下创建一个独立子目录；留空使用 /tmp/fletra-orchestrate。"))
 		divider()
@@ -267,7 +254,6 @@ func (d *desk) flowIOCard() {
 				d.pickFlowInputFiles(true)
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(d.flowDraft.InputFiles) == 0 {
 			ui.Text(L("尚未选择输入文件，脚本仍可直接运行。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		} else {
@@ -278,7 +264,6 @@ func (d *desk) flowIOCard() {
 						ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Padding(4, 6), s.Radius(6), s.Background(s.Palette.Background)).Children(func() {
 							ui.Icon(iconFile).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted))
 							ui.Text(p).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true))
-							// TODO(mygo 1.0): this handler changes d.flowDraft.InputFiles, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 							iconButtonSmall(iconX, L("移除输入文件")).OnClick(func() {
 								d.flowDraft.InputFiles = append(d.flowDraft.InputFiles[:idx], d.flowDraft.InputFiles[idx+1:]...)
 							})
@@ -289,7 +274,6 @@ func (d *desk) flowIOCard() {
 		}
 		divider()
 		ui.Field(L("输出文件或目录（可选，每行一个）"), func() {
-			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.flowArtifactText in a *ui.Signal and pass it
 			d.textAreaField(&d.flowArtifactText).
 				Placeholder(L("留空只执行\n示例：./dist/app.zip\n      ./reports/release.tar.gz")).Style(s.Height(78), s.Font("monospace"))
 
@@ -346,7 +330,6 @@ func (d *desk) flowResourceCard() {
 		}
 		ui.Text(summary).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		ui.Text(L("执行身份：")+flowRunAsLabel(d.flowDraft.RunAs)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if strings.TrimSpace(d.flowDraft.Description) != "" {
 			ui.Text(d.flowDraft.Description).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.MaxLines(3))
 		}
@@ -375,15 +358,12 @@ func (d *desk) flowUsedByCard() {
 				ui.Text(L("引用此编排包的任务")).Style(s.FontSize(15), s.FontWeight(s.Bold))
 				ui.Textf(L("%d 个任务保存了各自的主机选择"), len(tasks)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			})
-			// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Badge(fmt.Sprintf("%d", len(tasks))).Style(s.Background(s.Palette.Accent.Alpha(0.1)), s.TextColor(s.Palette.Accent))
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(tasks) == 0 {
 			ui.Text(L("还没有任务引用这个编排包。创建任务后，选择主机即可重复运行。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.MaxLines(3))
 			return
 		}
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, task := range tasks {
 			task := task
 			row := ui.Row().Style(s.Padding(8, 9), s.Gap(6), s.Align(s.Center), s.Radius(7), s.Background(s.Palette.Background)).Children(func() {
@@ -393,7 +373,6 @@ func (d *desk) flowUsedByCard() {
 					ui.Textf(L("%d 台 · %s"), d.taskTargetCount(task), taskLastRunText(task)).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 				})
 			})
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 			row.OnClick(func() {
 				d.openTask(task.ID)

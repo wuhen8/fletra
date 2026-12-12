@@ -41,26 +41,19 @@ func (d *desk) agentStatsPanel(h HostSummary) {
 		ui.Column().Style(s.Gap(10)).Children(func() {
 			ui.Column().Style(s.Padding(12), s.Gap(8), s.Radius(12), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
 				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					// TODO(mygo 1.0): .Background(statusColor(status).Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .TextColor(statusColor(status)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Badge(statusText(status)).Style(s.Background(statusColor(status).Alpha(0.12)), s.TextColor(statusColor(status)))
-					// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Badge("MQTT").Style(s.Background(s.Palette.Accent.Alpha(0.10)), s.TextColor(s.Palette.Accent))
 					ui.Text(L("最近上报 ")+agentLastSeen(snap, ok)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true))
 				})
 				ui.Text(hostProtocolLine(h)).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).Selectable()
 			})
 
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if broker.State == "error" || broker.State == "disabled" {
-				// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Border(s.Palette.Danger.Alpha(0.22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Style(s.Padding(9, 10), s.Gap(7), s.Align(s.Center), s.Radius(9), s.Background(s.Palette.
 					Danger.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(s.Palette.
 					Danger.Alpha(0.22))).Children(func() {
 					ui.Icon(iconAlert).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Danger))
 					ui.Text(ternary(broker.State == "disabled", L("MQTT Agent 未启用。"), L("Broker 异常：")+broker.Error)).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.Grow(1))
-					// TODO(mygo 1.0): this handler changes d.settingsTab, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.Button(L("设置")).OnClick(func() {
 						d.settingsTab = "agent"
 						d.openSettings()
@@ -144,11 +137,9 @@ func (d *desk) agentHostModalView() {
 		Title:    L("编辑 Agent"),
 		Subtitle: L("Agent 主机由 MQTT 自动发现。这里只修改显示名称和分组，不改变 Agent ID 或 MQTT 连接。"),
 	}, func() {
-		// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
 		ui.Shortcut(ui.Cmd, ui.KeyS, func() { d.saveHost() })
 		ui.Row().Style(s.Gap(10)).Children(func() {
 			ui.Field(L("名称"), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Name in a *ui.Signal and pass it
 				d.textField(&d.hostForm.Name).Placeholder(L("Agent 名称")).Style(s.Height(34)).Label(L("名称"))
 			}).Style(s.Grow(1))
 			ui.Field(L("分组"), func() {
@@ -160,9 +151,6 @@ func (d *desk) agentHostModalView() {
 				if !containsSSHGroup(opts, group) {
 					opts = append(opts, group)
 				}
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep group in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				selectValue(group, opts, func(v string) {
 					group = v
 					if group == L("未分组") {
@@ -183,12 +171,10 @@ func (d *desk) agentHostModalView() {
 				ui.Text("MQTT Agent").Style(s.FontSize(12), s.FontWeight(s.Bold))
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.hostForm.Err != "" {
 			ui.Text(d.hostForm.Err).Style(s.FontSize(11), s.TextColor(s.Palette.Danger)).Selectable()
 		}
 	}, func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if d.hostForm.ID != "" {
 			ui.Text(L("删除会隐藏这台 Agent；可在 MQTT 设置中恢复已忽略的 Agent。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 		} else {

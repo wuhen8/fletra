@@ -156,10 +156,7 @@ func (d *desk) statsPanel(h HostSummary) {
 	d.scrollPane("host_stats.go:1").Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
 		ui.Column().Style(s.Gap(9)).Children(func() {
 			d.hostConnectionCard(h)
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.Err != "" {
-				// TODO(mygo 1.0): .Background(s.Palette.Danger.Alpha(0.08)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Border(s.Palette.Danger.Alpha(0.25)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Style(s.Padding(9, 10), s.Gap(7), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
 					Danger.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(s.Palette.
 					Danger.Alpha(0.25))).Children(func() {
@@ -170,7 +167,6 @@ func (d *desk) statsPanel(h HostSummary) {
 					})
 				})
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if st.FetchedAt.IsZero() {
 				ui.Column().Style(s.Padding(30), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Spinner()
@@ -194,10 +190,8 @@ func (d *desk) statsPanel(h HostSummary) {
 				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 					ui.Text("CPU").Style(s.FontSize(12), s.FontWeight(s.Bold))
 					ui.Row().Style(s.Grow(1))
-					// TODO(mygo 1.0): .TextColor(usageColor(data.CPUPct)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Textf("%.1f%%", data.CPUPct).Style(s.FontSize(18), s.FontWeight(s.Bold), s.TextColor(usageColor(data.CPUPct)))
 				})
-				// TODO(mygo 1.0): .TextColor(usageColor(data.CPUPct)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.ProgressBar(math.Min(1, data.CPUPct/100)).Style(s.Width(s.Fill), s.TextColor(usageColor(data.CPUPct)))
 				ui.Textf(L("%d 核 · %s"), data.CPUCores, data.CPUModel).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 				ui.Row().Style(s.Gap(10)).Children(func() {
@@ -213,11 +207,9 @@ func (d *desk) statsPanel(h HostSummary) {
 					ui.Row().Style(s.Grow(1))
 					ui.Textf("%s / %s", formatKB(data.MemUsedKB), formatKB(data.MemTotalKB)).Style(s.FontSize(11), s.FontWeight(s.Bold))
 				})
-				// TODO(mygo 1.0): .TextColor(usageColor(data.MemPct)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.ProgressBar(math.Min(1, data.MemPct/100)).Style(s.Width(s.Fill), s.TextColor(usageColor(data.MemPct)))
 				ui.Textf(L("可用 %s · 使用率 %.0f%%"), formatKB(maxUint(data.MemTotalKB-data.MemUsedKB, 0)), data.MemPct).
 					Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if data.SwapTotal > 0 {
 					ui.Textf("Swap %s / %s", formatKB(data.SwapUsed), formatKB(data.SwapTotal)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				} else {
@@ -231,11 +223,9 @@ func (d *desk) statsPanel(h HostSummary) {
 					ui.Row().Style(s.Grow(1))
 					ui.Textf(L("读 %s · 写 %s"), formatRate(data.DiskRead), formatRate(data.DiskWrite)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				})
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if len(data.Disks) == 0 {
 					ui.Text(L("没有读取到分区信息")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				}
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for i, disk := range data.Disks {
 					if i > 0 {
 						divider()
@@ -244,10 +234,8 @@ func (d *desk) statsPanel(h HostSummary) {
 						ui.Text(disk.Mount).Style(s.Font("monospace"), s.FontSize(10), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true))
 						ui.Textf("%s / %s", formatKB(disk.UsedKB), formatKB(disk.TotalKB)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 					})
-					// TODO(mygo 1.0): .TextColor(usageColor(disk.UsedPct)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.ProgressBar(math.Min(1, disk.UsedPct/100)).Style(s.Width(s.Fill), s.TextColor(usageColor(disk.UsedPct)))
 				}
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if data.DiskExtra > 0 {
 					ui.Textf(L("另有 %d 个分区未显示"), data.DiskExtra).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				}
@@ -293,7 +281,6 @@ func (d *desk) hostConnectionCard(h HostSummary) {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(L("连接与身份")).Style(s.FontSize(11), s.FontWeight(s.Bold), s.Grow(1))
 			statusDot(st, 6)
-			// TODO(mygo 1.0): .TextColor(statusColor(st)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(statusText(st)).Style(s.FontSize(10), s.TextColor(statusColor(st)))
 		})
 		statLine(L("地址"), hostLogin(h))

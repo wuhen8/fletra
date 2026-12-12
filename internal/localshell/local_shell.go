@@ -32,16 +32,19 @@ type LocalShell struct {
 	ID   string
 	Path string
 
-	pty      gopty.Pty
-	cmd      *gopty.Cmd
-	pid      int
-	job      atomic.Uintptr // Windows Job Object; zero on Unix
-	jobReady atomic.Bool    // the shell was assigned to a Job Object
-	jobMu    sync.Mutex
-	closed   atomic.Bool
-	closing  atomic.Bool
-	done     chan struct{}
-	waitCh   chan error
+	pty gopty.Pty
+	cmd *gopty.Cmd
+	pid int
+	//lint:ignore U1000 Windows keeps the Job Object in these; Unix has none
+	job atomic.Uintptr
+	//lint:ignore U1000 assigned and read only on Windows
+	jobReady atomic.Bool
+	//lint:ignore U1000 Windows serializes Job Object cleanup
+	jobMu   sync.Mutex
+	closed  atomic.Bool
+	closing atomic.Bool
+	done    chan struct{}
+	waitCh  chan error
 
 	opMu      sync.RWMutex
 	closeOnce sync.Once

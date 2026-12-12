@@ -174,10 +174,6 @@ type hostExecState struct {
 	Cancel     func()
 }
 
-// TODO(mygo 1.0): ui.Selection is gone: a multiple selection is a *ui.Set[K] (ui.NewSet[K]()) given to the collection's .SelectMany, one row a *ui.Signal[K] given to .Select
-// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
 type desk struct {
 	app *App
 	win *mygo.Window
@@ -687,6 +683,17 @@ func (d *desk) waitAttemptSettled(session string, timeout time.Duration) {
 }
 
 func (d *desk) update(fn func()) {
+	d.runOnUI(fn, true)
+}
+
+// updateFrame runs fn on the window's thread and lets the frame it asks for
+// draw, without rebuilding the view: a terminal scroll or selection only
+// changes pixels the terminal canvas draws itself.
+func (d *desk) updateFrame(fn func()) {
+	d.runOnUI(fn, false)
+}
+
+func (d *desk) runOnUI(fn func(), rebuild bool) {
 	// A native Update/Invalidate call can itself panic if AppKit freed the
 	// surface underneath a window that is being closed. Recover around the
 	// whole entry point, not only the user callback, so that lifetime bug
@@ -703,8 +710,10 @@ func (d *desk) update(fn func()) {
 	if d.win != nil && !d.win.IsDestroyed() {
 		d.win.Update(func() {
 			safe()
-			d.bumpView()
-			d.refreshAuxWindows()
+			if rebuild {
+				d.bumpView()
+				d.refreshAuxWindows()
+			}
 		})
 		return
 	}
@@ -964,7 +973,6 @@ func (d *desk) showPendingToast() {
 // appShortcuts registers the window-wide keys. Dialogs build their own
 // shortcuts, so a save in the file editor wins over the page shortcut.
 func (d *desk) appShortcuts() {
-	// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
 	ui.Shortcut(ui.Cmd, ui.KeyN, func() { d.openNewHost() })
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyN, func() { d.newFlow() })
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyT, func() { d.newTask() })
@@ -1146,14 +1154,20 @@ func (d *desk) rootView() {
 // again while a button is down: the element a press started on takes its
 // moves and its release, and building the view again would take it away.
 func (d *desk) afterInput(ev ui.InputEvent) {
+	// Typing edits carry their own text: the field or the terminal already
+	// has it, and rebuilding the view under the keys would take the focused
+	// element away. The terminal consumes every key that reaches it, Enter
+	// and Tab included. A field schedules a build for Enter, Escape, Tab and
+	// shortcuts; one whose value the view reads live asks for a build itself,
+	// in its OnChange.
+	if d.terminalOwnsInput(ev) {
+		return
+	}
+	if typingInput(ev) && d.textFocus {
+		return
+	}
 	switch ev.Kind {
 	case ui.InputCompose:
-		// An input method composes in the field itself. Building the view
-		// again under a composition would drop it; the committed text comes
-		// as InputText, which rebuilds as usual.
-		if d.textFocus {
-			return
-		}
 		d.scheduleView()
 		return
 	case ui.InputPointerDown:
@@ -1334,13 +1348,10 @@ func (d *desk) leftNav() {
 			btn := ui.Column().Style(s.Width(34), s.Height(36), s.Radius(8), s.Padding(2, 1), s.Align(s.Center), s.Justify(s.Center), s.Gap(1), s.BorderWidth(0), s.BorderColor(s.Palette.
 				Border))
 			if active {
-				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				btn.Style(s.Background(s.Palette.Accent.Alpha(0.10)))
 			}
 			btn.Children(func() {
-				// TODO(mygo 1.0): .TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Icon(icon).Style(s.Width(13), s.Height(13), s.TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)))
-				// TODO(mygo 1.0): .TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(label).Style(s.FontSize(9), s.NoWrap(true), s.TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)))
 			})
 			tip := label
@@ -1381,7 +1392,6 @@ func (d *desk) leftNav() {
 					d.openHostsSection()
 				}
 			})
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			if !active {
 				btn.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 			}
@@ -1396,7 +1406,6 @@ func (d *desk) leftNav() {
 			ui.Text(L("设置")).Style(s.FontSize(9), s.NoWrap(true), s.TextColor(s.Palette.TextMuted))
 		})
 		btn.OnClick(func() { d.openSettings() })
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		btn.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
 	})
 }
@@ -1422,13 +1431,13 @@ func (d *desk) hostSidebar() {
 				ui.Text("Fletra").Style(s.FontSize(16), s.FontWeight(s.Bold))
 				ui.Text(L("编排 · 终端 · 文件")).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted))
 			})
-			// TODO(mygo 1.0): this handler changes d.leftCollapsed, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			iconButtonSmall(iconChevronLeft, L("收起左侧列表")).OnClick(func() {
 				d.leftCollapsed = true
 			})
 		})
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.search in a *ui.Signal and pass it
-		d.textField(&d.search).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机"))
+		d.textField(&d.search).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机")).OnChange(func() {
+			d.invalidate()
+		})
 
 		groups := d.hostGroups()
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
@@ -1449,7 +1458,6 @@ func (d *desk) hostSidebar() {
 			}
 			return rows[i].label
 		}
-		// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
 		list := listView(d, "sidebar", &d.sidebarList, len(rows), func(i int) {
 			d.sideRowView(rows[i])
 		}).Style(s.Grow(1), s.Padding(0, 5, 0, 0))
@@ -1463,7 +1471,6 @@ func (d *desk) hostSidebar() {
 				d.openNewHostInGroup("")
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if n := len(d.hosts); n > 0 {
 			hint := L("单击选中 · 双击连接")
 			if d.multiSelecting {
@@ -1474,7 +1481,6 @@ func (d *desk) hostSidebar() {
 
 		divider()
 		ui.Column().Style(s.Padding(10), s.Gap(6)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.multiSelecting {
 				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 					ui.Badge(fmt.Sprintf("%d", d.selection.Len())).Style(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))
@@ -1982,7 +1988,6 @@ func (d *desk) mainHeader() {
 			})
 		}
 
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch d.screen {
 		case screenOverview:
 			labeledIconButton(iconSettings, L("设置")).OnClick(func() {
@@ -2002,7 +2007,6 @@ func (d *desk) mainHeader() {
 			}
 		case screenTerms:
 			if h, ok := d.host(d.current); ok {
-				// TODO(mygo 1.0): this handler changes d.sidePanel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				labeledIconButton(iconActivity, L("主机概况")).OnClick(func() {
 					d.openHost(h.ID)
 					d.sidePanel = sidePanelStats
@@ -2045,7 +2049,6 @@ func (d *desk) mainHeader() {
 				}
 			}
 		case screenBatch:
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if d.batchRunning {
 				ui.Button(L("停止")).OnClick(d.stopBatch).OnClick(func() {
 				})
@@ -2055,7 +2058,6 @@ func (d *desk) mainHeader() {
 				})
 			}
 		case screenLocal:
-			// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 			if ls := d.currentLocalSession(); ls != nil {
 				if h, ok := d.localBoundHost(ls); ok {
 					labeledIconButton(iconTransfer, L("SFTP")).OnClick(func() {
@@ -2070,7 +2072,6 @@ func (d *desk) mainHeader() {
 						d.loadHostStats(h, true)
 					})
 				}
-				// TODO(mygo 1.0): Clicked() is gone: run the code in .OnClick(func() { … })
 				if d.localSessionRunning(ls) {
 					labeledIconButton(iconRefresh, L("重启")).OnClick(func() {
 						d.restartLocalSession(ls.ID)
@@ -2192,7 +2193,6 @@ func (d *desk) resetFilePanelForSession(session, id string) {
 	d.filesPath = ""
 	d.filesHome = ""
 	d.filesParent = ""
-	// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	d.fileTable = listState{}
 	if saved, ok := d.filePanels[session]; ok {
 		d.filesLoaded = saved.Loaded
@@ -2260,8 +2260,6 @@ func (d *desk) openHost(id string) {
 func (d *desk) overviewView() {
 	d.scrollPane("ui_app.go:1").Style(s.Grow(1), s.Padding(22), s.Gap(16)).Children(func() {
 		// Hero
-		// TODO(mygo 1.0): .LinearGradient(ui.LinearGradient{Angle: 125, From: s.Palette.Accent.Alpha(0.14), To: s.Palette.Surface}) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, ui.GradientFill(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Border(s.Palette.Accent.Alpha(0.22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		hero := ui.Column().Style(s.Padding(26), s.Gap(14), s.Radius(18), ui.GradientFill(ui.LinearGradient{Angle: 125, From: s.Palette.
 			Accent.Alpha(0.14), To: s.Palette.
 			Surface}), s.BorderWidth(1), s.BorderColor(s.Palette.
@@ -2299,9 +2297,7 @@ func (d *desk) overviewView() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				sectionTitle(L("主机"), fmt.Sprintf(L("%d 台主机，按分组与名称排序"), len(d.hosts)))
 				ui.Row().Style(s.Grow(1))
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if len(d.hosts) > 0 {
-					// TODO(mygo 1.0): this handler changes d.multiSelecting, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 					ui.Button(L("全选")).OnClick(func() {
 						for _, h := range d.filteredHosts() {
 							d.selection.Add(h.ID)
@@ -2324,7 +2320,6 @@ func (d *desk) overviewView() {
 			ui.Column().Style(s.Grow(1)).Children(func() {
 				card(func() {
 					ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
-						// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Row().Style(s.Width(34), s.Height(34), s.Radius(9), s.Background(s.Palette.Accent.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 							ui.Icon(iconSettings).Style(s.Width(19), s.Height(19), s.TextColor(s.Palette.Accent))
 						})
@@ -2383,7 +2378,6 @@ func (d *desk) statCard(label, value, hint string) {
 
 func (d *desk) flowRow(n, title, desc string) {
 	ui.Row().Style(s.Gap(9), s.Align(s.Center)).Children(func() {
-		// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(s.Width(22), s.Height(22), s.Radius(11), s.Background(s.Palette.Accent.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Text(n).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.Accent))
 		})
@@ -2415,7 +2409,6 @@ func (d *desk) overviewHostsTable() {
 		{Title: L("主机密钥"), Width: 200},
 		{Title: L("操作"), Width: 110},
 	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	if w := c.Size().Get().Width; w < 1250 {
 		cols[1].Width = 86
 		cols[2].Width = 88
@@ -2429,7 +2422,6 @@ func (d *desk) overviewHostsTable() {
 			cols[1].Hidden = true
 		}
 	}
-	// TODO(mygo 1.0): ui.Table takes the items and a key in 1.0, not a *ListState: ui.Table(items, key, columns, func(it T, col int) { … }); selection is .Select or .SelectMany
 	d.hostTable.OnActivate = func(row int) {
 		if row >= 0 && row < len(hosts) {
 			d.openHostDoubleClick(hosts[row])
@@ -2460,7 +2452,6 @@ func (d *desk) overviewHostsTable() {
 				ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
 					hostPresenceDot(st)
 					color := hostPresenceColor(st)
-					// TODO(mygo 1.0): .TextColor(color) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(statusText(st)).Style(s.FontSize(11), s.TextColor(color))
 				})
 			case 4:
@@ -2523,7 +2514,6 @@ func statusText(st string) string {
 
 func (d *desk) emptyHosts() {
 	ui.Column().Style(s.Padding(28, 32), s.Gap(10), s.Align(s.Center)).Children(func() {
-		// TODO(mygo 1.0): .Background(s.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(s.Width(44), s.Height(44), s.Radius(22), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Icon(iconServer).Style(s.Width(22), s.Height(22), s.TextColor(s.Palette.Accent))
 		})

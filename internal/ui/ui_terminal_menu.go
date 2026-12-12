@@ -197,7 +197,6 @@ func (d *desk) localTerminalMenuFor(m *ui.Menu, ls *localSession) {
 	}
 	m.Separator()
 	if h, ok := d.localBoundHost(ls); ok {
-		// TODO(mygo 1.0): this handler changes d.sidePanel, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 		m.Item(L("SFTP 文件")).OnClick(func() {
 			d.sidePanel = sidePanelFiles
 			d.resetFilePanelForHost(h.ID)

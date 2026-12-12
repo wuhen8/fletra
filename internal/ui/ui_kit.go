@@ -98,7 +98,6 @@ func statusColor(status string) style.Color {
 }
 
 func statusDot(status string, size float32) ui.Element {
-	// TODO(mygo 1.0): .Background(statusColor(status)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Box().Style(style.Width(size), style.Height(size), style.Radius(size/2), style.Background(statusColor(status)))
 }
 
@@ -232,7 +231,6 @@ func hostProtocolTile(protocol, status string, withStatus bool) ui.Element {
 }
 
 func pill(text string, color style.Color) ui.Element {
-	// TODO(mygo 1.0): .Background(color.Alpha(0.12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	el := ui.Row().Style(style.Gap(5), style.Align(style.Center), style.Padding(3, 8), style.Radius(999), style.Background(color.Alpha(0.12))).Children(func() {
 		ui.Text(text).Style(style.FontSize(11), style.TextColor(color))
 	})

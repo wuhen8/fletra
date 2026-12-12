@@ -31,12 +31,6 @@ func bindF32(p *float32) *ui.Signal[float32] {
 	return s
 }
 
-func bindF64(p *float64) *ui.Signal[float64] {
-	s := ui.NewSignal(*p)
-	ui.Watch(func() float64 { return s.Get() }, func(v, _ float64) { *p = v })
-	return s
-}
-
 // selectValue is a Select over labels whose choice the app maps to its own
 // state. MyGo 1.0 runs a view once, so the mapping has to happen in OnChange;
 // a bare block after the call would only ever see the value the form opened

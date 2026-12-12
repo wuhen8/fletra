@@ -102,6 +102,7 @@ func (d *desk) newFlow() {
 	d.flowArtifactText = ""
 	d.flowScroll.Y = 0
 	d.flowRightScroll.Y = 0
+	d.invalidate()
 }
 
 func (d *desk) openFlow(id string) {
@@ -122,6 +123,7 @@ func (d *desk) openFlow(id string) {
 	d.flowArtifactText = joinPathLines(d.flowDraft.ArtifactPaths)
 	d.flowScroll.Y = 0
 	d.flowRightScroll.Y = 0
+	d.invalidate()
 }
 
 func (d *desk) openFlows() {

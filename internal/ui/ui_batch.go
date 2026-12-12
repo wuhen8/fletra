@@ -39,7 +39,6 @@ func (d *desk) prepareBatch(ids []string, kind string) {
 	}
 	d.batchDone = 0
 	d.batchTotal = len(ids)
-	// TODO(mygo 1.0): listState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 	d.batchList = listState{}
 	d.batchStarted = time.Now()
 	if kind == "exec" {
@@ -56,7 +55,6 @@ func (d *desk) batchView() {
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(18, 22, 16, 22), style.Gap(12)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): ui.Segmented takes a signal in 1.0, not a pointer: keep d.batchTab in a *ui.Signal and pass it
 			seg := ui.Segmented(bindInt(&d.batchTab), L("批量登录"), L("批量执行"), L("批量上传")).Label(L("批量操作"))
 			seg.Disabled(d.batchRunning)
 			seg.OnChange(func() { d.invalidate() })
@@ -77,17 +75,14 @@ func (d *desk) batchView() {
 		card(func() {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 				ui.Text(L("结果")).Style(style.FontSize(14), style.FontWeight(style.Bold))
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if d.batchTotal > 0 {
 					ui.Textf("%d / %d", d.batchDone, d.batchTotal).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 				}
 				ui.Row().Style(style.Grow(1))
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if d.batchRunning {
 					ui.Text(L("进行中")).Style(style.FontSize(11), style.TextColor(style.Palette.Warning))
 				}
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d.batchTotal > 0 {
 				v := float64(d.batchDone) / float64(d.batchTotal)
 				if d.batchRunning && v < 0.02 {
@@ -95,7 +90,6 @@ func (d *desk) batchView() {
 				}
 				ui.ProgressBar(v).Label(d.batchProgressLabel())
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(d.batchOrder) == 0 {
 				ui.Text(L("没有可显示的结果。")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 				return
@@ -103,7 +97,6 @@ func (d *desk) batchView() {
 			d.batchList.Key = func(i int) any { return d.batchOrder[i] }
 			d.batchList.Label = func(i int) string { return hostSummaryOr(d, d.batchOrder[i]).Name }
 			d.batchList.FollowEnd = true
-			// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
 			listView(d, "batch", &d.batchList, len(d.batchOrder), func(i int) {
 				d.batchRow(d.batchOrder[i])
 			}).Style(style.Grow(1), style.Gap(8), style.Padding(2))
@@ -114,7 +107,6 @@ func (d *desk) batchView() {
 func (d *desk) batchEmpty() {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(24)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(12)).Children(func() {
-			// TODO(mygo 1.0): .Background(style.Palette.Accent.Alpha(0.1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(style.Width(52), style.Height(52), style.Radius(26), style.Background(style.Palette.Accent.Alpha(0.1)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
 				ui.Icon(iconLayers).Style(style.Width(25), style.Height(25), style.TextColor(style.Palette.Accent))
 			})
@@ -144,9 +136,6 @@ func (d *desk) batchGroupPicker(width float32) {
 	if choice == "" || !containsOption(opts, choice) {
 		choice = opts[0]
 	}
-	// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep choice in a *ui.Signal and pass it
-	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	selectValue(choice, opts, func(v string) {
 		choice = v
 		if choice == opts[0] {
@@ -186,7 +175,6 @@ func (d *desk) batchLoginForm() {
 				ui.Text(L("每台主机按自己的认证配置登录；未单独指定的密码或密钥自动回退到默认凭据（若已设置）。")).
 					Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !d.batchRunning {
 				primaryIconButton(iconPlug, L("开始批量登录")).OnClick(func() {
 					d.startBatchLogin()
@@ -200,16 +188,12 @@ func (d *desk) batchLoginForm() {
 		ui.Row().Style(style.Gap(12), style.Align(style.End)).Children(func() {
 			opt := authModeChoiceLabel(d.batchAuthMode)
 			ui.Field(L("本次认证方式"), func() {
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				selectValue(opt, []string{L("按主机配置"), L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}, func(v string) {
 					opt = v
 					d.batchAuthMode = authModeChoice(opt)
 				}).Label(L("本次认证方式"))
 			}).Style(style.Width(220))
 			ui.Field(L("本次密码（可选）"), func() {
-				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.batchPassword in a *ui.Signal and pass it
 				d.textField(&d.batchPassword).Password(true).
 					Placeholder(L("输入一个密码，统一用于这批主机")).Style(style.Height(34)).
 					Label(L("本次密码"))
@@ -255,7 +239,6 @@ func (d *desk) batchExecForm() {
 				ui.Text(L("同一条 Shell 命令在每台主机上并行执行，输出按主机分开显示。")).
 					Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !d.batchRunning {
 				primaryIconButton(iconPlay, L("运行命令")).OnClick(func() {
 					d.startBatchExec()
@@ -272,9 +255,6 @@ func (d *desk) batchExecForm() {
 			if d.batchExecAs == ExecAsRoot {
 				mode = L("root 执行")
 			}
-			// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep mode in a *ui.Signal and pass it
-			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			selectValue(mode, []string{L("普通用户执行"), L("root 执行")}, func(v string) {
 				mode = v
 				if mode == L("root 执行") {
@@ -286,9 +266,7 @@ func (d *desk) batchExecForm() {
 			ui.Row().Style(style.Grow(1))
 			ui.Text(L("登录用户是 root 时直接执行；普通用户需要已保存 root 执行密码，用 su 提权")).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 		})
-		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.execCommand in a *ui.Signal and pass it
 		d.textAreaField(&d.execCommand).Placeholder(L("例如：uname -a && df -h")).Style(style.Height(86), style.Font("monospace")).Label(L("命令"))
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if groups := d.hostGroups(); len(groups) > 0 && !d.batchRunning {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 				ui.Text(L("按分组选择")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
@@ -297,8 +275,6 @@ func (d *desk) batchExecForm() {
 				if opt == "" {
 					opt = placeholder
 				}
-				// TODO(mygo 1.0): ui.Select takes a signal in 1.0, not a pointer: keep opt in a *ui.Signal and pass it
-				// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 				selectValue(opt, append([]string{placeholder}, groups...), func(v string) {
 					opt = v
 					if opt == placeholder {
@@ -327,7 +303,6 @@ func (d *desk) batchExecForm() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Textf(L("将在 %d 台主机上运行"), len(d.batchOrder)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 			ui.Row().Style(style.Grow(1))
-			// TODO(mygo 1.0): this handler changes d.execCommand, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 			ui.Button(L("填入示例")).OnClick(func() {
 				d.execCommand = "uname -a && uptime"
 			})
@@ -344,7 +319,6 @@ func (d *desk) batchUploadForm() {
 				ui.Text(L("把同一批本地文件或整个目录上传到每台主机的远端目录。")).
 					Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !d.batchRunning {
 				primaryIconButton(iconUpload, L("开始上传")).OnClick(func() {
 					d.startBatchUpload()
@@ -357,10 +331,8 @@ func (d *desk) batchUploadForm() {
 		})
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Text(L("远端目录")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Width(64))
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.uploadDir in a *ui.Signal and pass it
 			d.textField(&d.uploadDir).Placeholder(".").Style(style.Height(34), style.Font("monospace"), style.Grow(1)).Label(L("远端目录"))
 		})
-		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.batchOverwrite in a *ui.Signal and pass it
 		ui.Checkbox(bindBool(&d.batchOverwrite), L("覆盖远端同名文件")).Disabled(d.batchRunning)
 		ui.Text(L("不勾选时，远端已存在同名目标的主机会停止上传并标错，不会覆盖。")).
 			Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
@@ -371,9 +343,7 @@ func (d *desk) batchUploadForm() {
 			labeledIconButton(iconFolder, L("选择文件夹")).OnClick(func() {
 				d.pickBatchUploadPaths(true)
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(d.uploadPaths) > 0 {
-				// TODO(mygo 1.0): this handler changes d.uploadPaths, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 				ui.Button(L("清空")).OnClick(func() {
 					d.uploadPaths = nil
 				})
@@ -381,7 +351,6 @@ func (d *desk) batchUploadForm() {
 			ui.Row().Style(style.Grow(1))
 			ui.Textf(L("%d 个本地路径"), len(d.uploadPaths)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(d.uploadPaths) == 0 {
 			ui.Text(L("尚未选择本地文件。")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 		} else {
@@ -454,11 +423,9 @@ func (d *desk) batchRow(id string) {
 				})
 				ui.Text(hostLogin(h)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if bs.Auth != "" {
 				ui.Text(bs.Auth).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if bs.LatencyMs > 0 {
 				ui.Textf("%d ms", bs.LatencyMs).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 			}
@@ -472,7 +439,6 @@ func (d *desk) batchRow(id string) {
 			}
 		})
 
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch d.batchKind {
 		case "login":
 			if bs.Err != "" {
@@ -492,7 +458,6 @@ func (d *desk) batchRow(id string) {
 					ui.Text(bs.Output).Style(style.Font("monospace"), style.FontSize(11), style.LineHeight(1.5)).Selectable()
 				})
 			} else if bs.StdErr != "" {
-				// TODO(mygo 1.0): .Background(style.Palette.Danger.Alpha(0.06)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				d.scrollPane("ui_batch.go:3").Style(style.Height(76), style.Padding(8), style.Radius(6), style.Background(style.Palette.Danger.Alpha(0.06))).Children(func() {
 					ui.Text(bs.StdErr).Style(style.Font("monospace"), style.FontSize(11), style.TextColor(style.Palette.Danger)).Selectable()
 				})
