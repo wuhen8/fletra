@@ -36,6 +36,7 @@ func (d *desk) openCommandForm(form commandForm) {
 	d.commandForm = form
 	d.commandsErr = ""
 	d.commandResetCaret = true
+	d.commandBadState = false
 	d.closeBlockInsert()
 	d.closeModal(&d.blockSecretPicker)
 	d.blockSecretQuery = ""
@@ -58,23 +59,11 @@ func (d *desk) commandsModalView() {
 		}
 	}
 	editing := d.commandForm.ID != ""
-	formatErr := blockFormatError(d.commandForm.Command)
-	tokenRanges, tokenInvalid := blockTokenRanges(d.commandForm.Command, t)
-	status := L("格式正常")
-	statusColor := s.Palette.TextMuted
-	switch {
-	case d.commandsErr != "":
-		status = d.commandsErr
-		statusColor = s.Palette.Danger
-	case formatErr != nil:
-		status = formatErr.Error()
-		statusColor = s.Palette.Danger
-	case tokenInvalid:
-		status = L("格式错误：请检查标红的占位符")
-		statusColor = s.Palette.Danger
-	case strings.TrimSpace(d.commandForm.Command) == "":
-		status = L("尚未输入命令")
-	}
+	ranges, status, statusColor, invalid := d.commandEditorState(t)
+	d.commandRanges = ui.NewSignalFunc(ranges, nil)
+	d.commandStatus = ui.NewSignal(status)
+	d.commandStatusColor = ui.NewSignal(statusColor)
+	d.commandBadState = invalid
 	d.modalCard(modalOptions{
 		Open:     &d.commandsModal,
 		Width:    720,
@@ -93,12 +82,21 @@ func (d *desk) commandsModalView() {
 		})
 		area := d.textAreaField(&d.commandForm.Command)
 		area.Placeholder(L("例如：ssh root@10.0.0.1"))
-		area.TextRanges(tokenRanges)
+		area.TextRanges(d.commandRanges)
 		area.Style(s.Height(186), s.Font("monospace")).Label(L("命令内容"))
-		area.OnChange(func() { d.invalidateModalBody() })
+		area.OnChange(func() {
+			ranges, status, color, invalid := d.commandEditorState(t)
+			d.commandRanges.Set(ranges)
+			d.commandStatus.Set(status)
+			d.commandStatusColor.Set(color)
+			if invalid != d.commandBadState {
+				d.commandBadState = invalid
+				d.invalidateModalBody()
+			}
+		})
 		d.commandEditor = area
 
-		if formatErr != nil || tokenInvalid {
+		if invalid {
 			area.Style(s.BorderWidth(1), s.BorderColor(s.Palette.Danger))
 		}
 		if d.commandResetCaret {
@@ -106,7 +104,7 @@ func (d *desk) commandsModalView() {
 			d.commandResetCaret = false
 		}
 		ui.Text(L("动作占位符单独成行；换行只排版，不发送回车。加密变量单独一行时作为输入发送，写在命令行内时作为参数替换。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
-		ui.Text(status).Style(s.FontSize(10), s.TextColor(statusColor), s.SingleLine(true), s.Height(18)).Tooltip(status)
+		ui.Text(d.commandStatus).Style(s.FontSize(10), s.TextColor(d.commandStatusColor), s.SingleLine(true), s.Height(18)).Tooltip(d.commandStatus)
 	}, func() {
 		modalSpacer()
 		modalCancelButton(d, func() { d.closeModal(&d.commandsModal) })
@@ -114,6 +112,31 @@ func (d *desk) commandsModalView() {
 			d.saveCommandBlock()
 		})
 	})
+}
+
+// commandEditorState derives the ranges, status text, and border state from
+// the current command. Typing updates these through signals, so the dialog
+// body is only rebuilt when validity itself flips.
+func (d *desk) commandEditorState(t *ui.Theme) ([]ui.TextRange, string, s.Color, bool) {
+	formatErr := blockFormatError(d.commandForm.Command)
+	ranges, tokenInvalid := blockTokenRanges(d.commandForm.Command, t)
+	status := L("格式正常")
+	color := s.Palette.TextMuted
+	invalid := formatErr != nil || tokenInvalid
+	switch {
+	case d.commandsErr != "":
+		status = d.commandsErr
+		color = s.Palette.Danger
+	case formatErr != nil:
+		status = formatErr.Error()
+		color = s.Palette.Danger
+	case tokenInvalid:
+		status = L("格式错误：请检查标红的占位符")
+		color = s.Palette.Danger
+	case strings.TrimSpace(d.commandForm.Command) == "":
+		status = L("尚未输入命令")
+	}
+	return ranges, status, color, invalid
 }
 
 // blockSecretPickerView is a compact, searchable list for encrypted
@@ -127,15 +150,11 @@ func (d *desk) blockSecretPickerView() {
 		d.closeModal(&d.blockSecretPicker)
 		return
 	}
+	if d.blockSecretListVer == nil {
+		d.blockSecretListVer = ui.NewSignal(0)
+	}
 
 	names := d.app.SecretVariableNames()
-	query := strings.ToLower(strings.TrimSpace(d.blockSecretQuery))
-	filtered := make([]string, 0, len(names))
-	for _, name := range names {
-		if query == "" || strings.Contains(strings.ToLower(name), query) {
-			filtered = append(filtered, name)
-		}
-	}
 	d.modalCard(modalOptions{
 		Open:     &d.blockSecretPicker,
 		Width:    440,
@@ -143,29 +162,12 @@ func (d *desk) blockSecretPickerView() {
 		Subtitle: L("单独一行作为输入发送；写在命令行内作为参数替换"),
 	}, func() {
 		d.textField(&d.blockSecretQuery).Placeholder(L("搜索加密变量")).Style(s.Height(32)).Label(L("搜索加密变量")).OnChange(func() {
-			d.invalidateModalBody()
+			d.bumpSecretList()
 		})
-		if len(filtered) == 0 {
-			ui.Text(ternary(len(names) == 0, L("还没有加密变量"), L("没有匹配的加密变量"))).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-		} else {
-			d.scrollPane("ui_commands.go:1").Style(s.Height(260)).Children(func() {
-				ui.Column().Style(s.Gap(4)).Children(func() {
-					for _, name := range filtered {
-						row := ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Padding(7, 9, 7, 9), s.Background(s.Palette.
-							SurfaceHover), s.Radius(8)).Children(func() {
-							ui.Icon(iconLock).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Success))
-							ui.Text(name).Style(s.Font("monospace"), s.FontSize(11), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true))
-							ui.Text(L("插入")).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted))
-						})
-						row.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.08))))
-						row.OnClick(func() {
-							d.insertBlockToken("{{secret."+name+"}}", false, true)
-							d.closeModal(&d.blockSecretPicker)
-						})
-					}
-				})
-			})
-		}
+		ui.Dynamic(func() {
+			d.blockSecretListVer.Get()
+			d.blockSecretListPane()
+		})
 	}, func() {
 		ui.Textf(L("已配置 %d 个加密变量"), len(names)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 		ui.Button(L("管理加密变量")).OnClick(func() {
@@ -175,6 +177,47 @@ func (d *desk) blockSecretPickerView() {
 			d.settingsTab = "secrets"
 		})
 		modalCancelButton(d, func() { d.closeModal(&d.blockSecretPicker) })
+	})
+}
+
+// bumpSecretList refreshes the filtered encrypted-variable list without
+// rebuilding the search field, so typing keeps its focus and caret.
+func (d *desk) bumpSecretList() {
+	if d.blockSecretListVer == nil {
+		d.blockSecretListVer = ui.NewSignal(0)
+	}
+	d.blockSecretListVer.Set(d.blockSecretListVer.Get() + 1)
+}
+
+func (d *desk) blockSecretListPane() {
+	names := d.app.SecretVariableNames()
+	query := strings.ToLower(strings.TrimSpace(d.blockSecretQuery))
+	filtered := make([]string, 0, len(names))
+	for _, name := range names {
+		if query == "" || strings.Contains(strings.ToLower(name), query) {
+			filtered = append(filtered, name)
+		}
+	}
+	if len(filtered) == 0 {
+		ui.Text(ternary(len(names) == 0, L("还没有加密变量"), L("没有匹配的加密变量"))).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+		return
+	}
+	d.scrollPane("ui_commands.go:1").Style(s.Height(260)).Children(func() {
+		ui.Column().Style(s.Gap(4)).Children(func() {
+			for _, name := range filtered {
+				row := ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Padding(7, 9, 7, 9), s.Background(s.Palette.
+					SurfaceHover), s.Radius(8)).Children(func() {
+					ui.Icon(iconLock).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Success))
+					ui.Text(name).Style(s.Font("monospace"), s.FontSize(11), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true))
+					ui.Text(L("插入")).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted))
+				})
+				row.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.08))))
+				row.OnClick(func() {
+					d.insertBlockToken("{{secret."+name+"}}", false, true)
+					d.closeModal(&d.blockSecretPicker)
+				})
+			}
+		})
 	})
 }
 
@@ -267,6 +310,7 @@ func (d *desk) insertBlockToken(token string, isolate, avoidActionLine bool) {
 	caret := start + len(replacement)
 	d.commandSelStart, d.commandSelEnd = caret, caret
 	d.commandResetCaret = true
+	d.commandBadState = false
 	d.closeBlockInsert()
 }
 
@@ -438,6 +482,7 @@ func (d *desk) saveCommandBlock() {
 	}
 	if !d.saveSettings(true) {
 		d.commandsErr = d.settingsErr
+		d.invalidateModalBody()
 		return
 	}
 	d.commandForm = commandForm{}
@@ -456,6 +501,7 @@ func (d *desk) deleteCommandBlock(id string) {
 	d.settings.CommandBlocks = blocks
 	if !d.saveSettings(true) {
 		d.commandsErr = d.settingsErr
+		d.invalidateModalBody()
 		return
 	}
 	if d.commandForm.ID == id {

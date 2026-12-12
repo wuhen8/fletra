@@ -341,7 +341,7 @@ func (d *desk) runTransfer(t *transferTask) {
 	cancel()
 	<-watchdogDone
 
-	d.updateTransferDone(func() {
+	d.updateTransferPane(func() {
 		d.finishTransfer(t, err, ctrl, timedOut.Load())
 	})
 }

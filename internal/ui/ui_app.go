@@ -217,6 +217,8 @@ type desk struct {
 	batchRunVer      *ui.Signal[int]
 	searchVer        *ui.Signal[int]
 	modalBodyVer     *ui.Signal[int]
+	taskRunTimer     *time.Timer
+	batchRunTimer    *time.Timer
 	directDialogs    bool
 	minWindowW       int
 	minWindowH       int
@@ -260,49 +262,54 @@ type desk struct {
 	hostRects   map[string]ui.Rect
 	groupRects  map[string]ui.Rect
 
-	termFocus         string
-	terms             map[string]*termState
-	tabs              []workTab
-	tabDrag           tabDragState
-	tabRects          map[string]ui.Rect
-	lastTermTab       string
-	termViewMode      string
-	commandText       string
-	commandTarget     string
-	blockRunBusy      atomic.Bool
-	dockHeight        float32
-	dockDragY         float32
-	rootEl            ui.Element
-	pointerHeld       bool
-	textFocus         bool
-	lastTextField     *deskTextField
-	caretPending      *deskCaret
-	textFields        map[*string]*deskTextField
-	textFocusHooks    map[*string][]func(bool)
-	filesPathSelect   bool
-	filesPathBase     string
-	dirty             bool
-	scrollStates      map[string]*ui.ScrollState
-	tipHold           bool
-	bumpPending       bool
-	lastPressID       string
-	lastPressAt       time.Time
-	bottomPanel       string
-	commandsModal     bool
-	commandForm       commandForm
-	commandEditor     *ui.TextAreaElement
-	commandResetCaret bool
-	blockInsert       *ui.Signal[bool]
-	blockSecretPicker bool
-	blockSecretQuery  string
-	commandSelStart   int
-	commandSelEnd     int
-	commandsErr       string
-	secretModal       bool
-	secretForm        secretForm
-	expandedGroups    map[string]bool
-	hostExec          map[string]*hostExecState
-	groupPick         string
+	termFocus          string
+	terms              map[string]*termState
+	tabs               []workTab
+	tabDrag            tabDragState
+	tabRects           map[string]ui.Rect
+	lastTermTab        string
+	termViewMode       string
+	commandText        string
+	commandTarget      string
+	blockRunBusy       atomic.Bool
+	dockHeight         float32
+	dockDragY          float32
+	rootEl             ui.Element
+	pointerHeld        bool
+	textFocus          bool
+	lastTextField      *deskTextField
+	caretPending       *deskCaret
+	textFields         map[*string]*deskTextField
+	textFocusHooks     map[*string][]func(bool)
+	filesPathSelect    bool
+	filesPathBase      string
+	dirty              bool
+	scrollStates       map[string]*ui.ScrollState
+	tipHold            bool
+	bumpPending        bool
+	lastPressID        string
+	lastPressAt        time.Time
+	bottomPanel        string
+	commandsModal      bool
+	commandForm        commandForm
+	commandEditor      *ui.TextAreaElement
+	commandResetCaret  bool
+	commandRanges      *ui.Signal[[]ui.TextRange]
+	commandStatus      *ui.Signal[string]
+	commandStatusColor *ui.Signal[s.Color]
+	commandBadState    bool
+	blockInsert        *ui.Signal[bool]
+	blockSecretPicker  bool
+	blockSecretQuery   string
+	blockSecretListVer *ui.Signal[int]
+	commandSelStart    int
+	commandSelEnd      int
+	commandsErr        string
+	secretModal        bool
+	secretForm         secretForm
+	expandedGroups     map[string]bool
+	hostExec           map[string]*hostExecState
+	groupPick          string
 
 	batchRunID     string
 	batchGroupPick string
@@ -828,6 +835,33 @@ func (d *desk) invalidate() {
 	d.refreshAuxWindows()
 }
 
+// invalidateNav refreshes only the sidebar: host filtering changes the
+// groups and host rows, not the page or the window shell.
+func (d *desk) invalidateNav() {
+	if d.shuttingDown.Load() {
+		return
+	}
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.bumpNavKeepingCaret()
+	}
+	d.refreshAuxWindows()
+}
+
+// bumpNavKeepingCaret refreshes the sidebar without dropping the caret of a
+// focused search field. Background transfer and batch updates use it too.
+func (d *desk) bumpNavKeepingCaret() {
+	d.ensureViewSignals()
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.captureTextCaret()
+	}
+	if d.pointerHeld {
+		d.bumpPending = true
+		return
+	}
+	d.bumpPending = false
+	d.navVer.Set(d.navVer.Get() + 1)
+}
+
 // invalidatePage refreshes the page below the header without rebuilding the
 // sidebar or the tab strip. Settings controls use it: they change the page
 // they live on and nothing to its left.
@@ -836,6 +870,7 @@ func (d *desk) invalidatePage() {
 		return
 	}
 	if d.win != nil && !d.win.IsDestroyed() {
+		d.captureTextCaret()
 		d.bumpPage()
 	}
 	d.refreshAuxWindows()
@@ -1394,16 +1429,15 @@ func (d *desk) updateSidePanel(fn func()) {
 	d.update(fn)
 }
 
-// updateTransferDone applies a finished transfer. Completion changes the
-// transfer queue in the drawer and the host subtitle in the sidebar, but not
-// the page: replacing the whole page here made each queued file flash it.
-func (d *desk) updateTransferDone(fn func()) {
+// updateTransferPane applies a queue change. The transfer list lives in the
+// drawer and the host subtitle in the sidebar, so neither enqueueing nor
+// finishing a transfer needs to replace the page.
+func (d *desk) updateTransferPane(fn func()) {
 	if d.win != nil && !d.win.IsDestroyed() {
 		d.runOnUI(func() {
 			fn()
 			d.bumpSidePanel()
-			d.ensureViewSignals()
-			d.navVer.Set(d.navVer.Get() + 1)
+			d.bumpNavKeepingCaret()
 		}, false)
 		return
 	}
@@ -1417,11 +1451,33 @@ func (d *desk) bumpBatchRun() {
 	d.batchRunVer.Set(d.batchRunVer.Get() + 1)
 }
 
+// runRefreshInterval bounds how often task and batch cards rebuild while
+// output streams in. The model is updated per event; only the paint is
+// coalesced, so logs stay responsive without rebuilding hundreds of rows for
+// every line a command prints.
+const runRefreshInterval = 80 * time.Millisecond
+
+func (d *desk) scheduleBatchRunBump() {
+	if d.batchRunTimer != nil {
+		return
+	}
+	d.batchRunTimer = time.AfterFunc(runRefreshInterval, func() {
+		d.runOnUI(func() {
+			d.batchRunTimer = nil
+			d.bumpBatchRun()
+		}, false)
+	})
+}
+
 // updateBatchRun applies one batch event and redraws the result card only.
 func (d *desk) updateBatchRun(fn func()) {
 	d.runOnUI(func() {
 		fn()
-		d.bumpBatchRun()
+		if d.win == nil {
+			d.bumpBatchRun()
+			return
+		}
+		d.scheduleBatchRunBump()
 	}, false)
 }
 
@@ -1431,19 +1487,37 @@ func (d *desk) updateBatchStatus(fn func()) {
 	d.runOnUI(func() {
 		fn()
 		d.bumpBatchRun()
-		if d.navVer != nil {
-			d.navVer.Set(d.navVer.Get() + 1)
-		}
+		d.bumpNavKeepingCaret()
 	}, false)
+}
+
+func (d *desk) bumpTaskRun() {
+	if d.taskRunVer == nil {
+		d.taskRunVer = ui.NewSignal(0)
+	}
+	d.taskRunVer.Set(d.taskRunVer.Get() + 1)
+}
+
+func (d *desk) scheduleTaskRunBump() {
+	if d.taskRunTimer != nil {
+		return
+	}
+	d.taskRunTimer = time.AfterFunc(runRefreshInterval, func() {
+		d.runOnUI(func() {
+			d.taskRunTimer = nil
+			d.bumpTaskRun()
+		}, false)
+	})
 }
 
 func (d *desk) updateTaskRun(fn func()) {
 	d.runOnUI(func() {
 		fn()
-		if d.taskRunVer == nil {
-			d.taskRunVer = ui.NewSignal(0)
+		if d.win == nil {
+			d.bumpTaskRun()
+			return
 		}
-		d.taskRunVer.Set(d.taskRunVer.Get() + 1)
+		d.scheduleTaskRunBump()
 	}, false)
 }
 
@@ -1681,7 +1755,7 @@ func (d *desk) hostSidebar() {
 			})
 		})
 		d.textField(&d.search).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机")).OnChange(func() {
-			d.invalidate()
+			d.invalidateNav()
 		})
 
 		groups := d.hostGroups()

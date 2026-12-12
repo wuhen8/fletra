@@ -675,7 +675,9 @@ func (d *desk) startUploadTo(h HostSummary, dir string, paths []string) {
 		return
 	}
 	if hostproto.IsFTP(h.Protocol) {
-		d.enqueueUpload(h, dir, paths)
+		d.updateTransferPane(func() {
+			d.enqueueUpload(h, dir, paths)
+		})
 		return
 	}
 	files := NewFilesAt(d.app, d.filesKey)
@@ -685,13 +687,15 @@ func (d *desk) startUploadTo(h HostSummary, dir string, paths []string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		conflicts, err := files.UploadConflicts(ctx, h.ID, dir, captured)
+		if err == nil && len(conflicts) == 0 {
+			d.updateTransferPane(func() {
+				d.enqueueUpload(h, dir, captured)
+			})
+			return
+		}
 		d.update(func() {
 			if err != nil {
 				d.toastErr(L("检查远端同名文件失败：") + err.Error())
-				return
-			}
-			if len(conflicts) == 0 {
-				d.enqueueUpload(h, dir, captured)
 				return
 			}
 			names := make([]string, 0, 4)
@@ -738,7 +742,7 @@ func (d *desk) downloadFile(h HostSummary, e FileEntry) {
 		if savePath == "" {
 			return
 		}
-		d.update(func() {
+		d.updateTransferPane(func() {
 			d.enqueueDownloadAt(h, e.Name, e.Path, savePath, false, session, connKey)
 		})
 	}()
@@ -764,7 +768,7 @@ func (d *desk) downloadFolder(h HostSummary, e FileEntry) {
 		if savePath == "" {
 			return
 		}
-		d.update(func() {
+		d.updateTransferPane(func() {
 			d.enqueueDownloadAt(h, e.Name, e.Path, savePath, true, session, connKey)
 		})
 	}()
@@ -1410,7 +1414,7 @@ func (d *desk) newFile(h HostSummary, dir string) {
 				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 				defer cancel()
 				err := NewFilesAt(d.app, connKey).CreateFile(ctx, h.ID, full)
-				d.update(func() {
+				d.updateSidePanel(func() {
 					if err != nil {
 						d.toastErr(err.Error())
 						return
@@ -1450,7 +1454,7 @@ func (d *desk) newFolder(h HostSummary) {
 				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 				defer cancel()
 				err := NewFilesAt(d.app, connKey).Mkdir(ctx, h.ID, full)
-				d.update(func() {
+				d.updateSidePanel(func() {
 					if err != nil {
 						d.toastErr(err.Error())
 						return
@@ -1488,7 +1492,7 @@ func (d *desk) renameFile(h HostSummary, e FileEntry) {
 				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 				defer cancel()
 				err := NewFilesAt(d.app, connKey).Rename(ctx, h.ID, e.Path, full)
-				d.update(func() {
+				d.updateSidePanel(func() {
 					if err != nil {
 						d.toastErr(err.Error())
 						return
