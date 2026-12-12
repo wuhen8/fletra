@@ -55,7 +55,7 @@ func (d *desk) authModalView() {
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				pw := d.textField(&d.authPassword)
 				// The Connect button follows the typed password.
-				pw.OnChange(func() { d.invalidate() })
+				pw.OnChange(func() { d.invalidateModalBody() })
 				pw.Placeholder(L("输入 SSH 密码"))
 				pw.Style(s.Height(34), s.Grow(1)).Label(L("密码"))
 				pw.AutoFocus()

@@ -45,6 +45,7 @@ func (d *desk) modalCard(o modalOptions, body func(), footer func()) {
 			ui.Dynamic(func() {
 				d.buildRegion(func() {
 					d.ver.Get()
+					d.modalBodyVer.Get()
 					body()
 				})
 			})

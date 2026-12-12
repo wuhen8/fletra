@@ -95,7 +95,7 @@ func (d *desk) commandsModalView() {
 		area.Placeholder(L("例如：ssh root@10.0.0.1"))
 		area.TextRanges(tokenRanges)
 		area.Style(s.Height(186), s.Font("monospace")).Label(L("命令内容"))
-		area.OnChange(func() { d.invalidate() })
+		area.OnChange(func() { d.invalidateModalBody() })
 		d.commandEditor = area
 
 		if formatErr != nil || tokenInvalid {
@@ -143,7 +143,7 @@ func (d *desk) blockSecretPickerView() {
 		Subtitle: L("单独一行作为输入发送；写在命令行内作为参数替换"),
 	}, func() {
 		d.textField(&d.blockSecretQuery).Placeholder(L("搜索加密变量")).Style(s.Height(32)).Label(L("搜索加密变量")).OnChange(func() {
-			d.invalidate()
+			d.invalidateModalBody()
 		})
 		if len(filtered) == 0 {
 			ui.Text(ternary(len(names) == 0, L("还没有加密变量"), L("没有匹配的加密变量"))).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))

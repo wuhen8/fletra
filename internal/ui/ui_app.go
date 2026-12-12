@@ -215,6 +215,8 @@ type desk struct {
 	sidePanelVer     *ui.Signal[int]
 	taskRunVer       *ui.Signal[int]
 	batchRunVer      *ui.Signal[int]
+	searchVer        *ui.Signal[int]
+	modalBodyVer     *ui.Signal[int]
 	directDialogs    bool
 	minWindowW       int
 	minWindowH       int
@@ -1344,6 +1346,33 @@ func (d *desk) ensureViewSignals() {
 	if d.batchRunVer == nil {
 		d.batchRunVer = ui.NewSignal(0)
 	}
+	if d.searchVer == nil {
+		d.searchVer = ui.NewSignal(0)
+	}
+	if d.modalBodyVer == nil {
+		d.modalBodyVer = ui.NewSignal(0)
+	}
+}
+
+func (d *desk) bumpSearch() {
+	d.ensureViewSignals()
+	d.searchVer.Set(d.searchVer.Get() + 1)
+}
+
+func (d *desk) bumpModalBody() {
+	d.ensureViewSignals()
+	d.modalBodyVer.Set(d.modalBodyVer.Get() + 1)
+}
+
+// invalidateModalBody rebuilds the contents of the open dialogs without
+// replacing their frames: typing in a dialog field updates its validation
+// and preview, but does not rebuild the page or take the layer down.
+func (d *desk) invalidateModalBody() {
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.runOnUI(func() { d.bumpModalBody() }, false)
+		return
+	}
+	d.invalidate()
 }
 
 func (d *desk) bumpSidePanel() {
@@ -1359,6 +1388,22 @@ func (d *desk) updateSidePanel(fn func()) {
 		d.runOnUI(func() {
 			fn()
 			d.bumpSidePanel()
+		}, false)
+		return
+	}
+	d.update(fn)
+}
+
+// updateTransferDone applies a finished transfer. Completion changes the
+// transfer queue in the drawer and the host subtitle in the sidebar, but not
+// the page: replacing the whole page here made each queued file flash it.
+func (d *desk) updateTransferDone(fn func()) {
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.runOnUI(func() {
+			fn()
+			d.bumpSidePanel()
+			d.ensureViewSignals()
+			d.navVer.Set(d.navVer.Get() + 1)
 		}, false)
 		return
 	}

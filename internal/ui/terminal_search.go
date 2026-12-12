@@ -312,6 +312,11 @@ func (d *desk) termSearchBar(ts *termState) {
 		input.Placeholder(L("在终端中搜索…")).Style(style.Height(28), style.Grow(1), style.Font("monospace"), style.FontSize(11)).Label(L("终端搜索"))
 		input.OnChange(func() {
 			ts.rebuildSearch()
+			if d.win != nil {
+				d.bumpSearch()
+				d.requestTerminalFrame(ts)
+				return
+			}
 			d.invalidate()
 		})
 		input.OnTextKey(func(k ui.TextKey) bool {
@@ -329,8 +334,6 @@ func (d *desk) termSearchBar(ts *termState) {
 			input.AutoFocus()
 			ts.search.focus = false
 		}
-		count := 0
-		selected := 0
 		toggleSearch := func(label, tip string, on *bool) {
 			col := style.Palette.TextMuted
 			bg := style.Palette.Accent.Alpha(0)
@@ -346,19 +349,27 @@ func (d *desk) termSearchBar(ts *termState) {
 		}
 		toggleSearch(".*", L("正则表达式"), &ts.search.regex)
 		toggleSearch("Aa", L("区分大小写"), &ts.search.caseSensitive)
-		if ts.search.query != "" {
-			count = len(ts.search.matches)
-			if count > 0 {
-				selected = ts.search.index + 1
-			}
-		}
-		if ts.search.query != "" {
-			status := fmt.Sprintf("%d / %d", selected, count)
-			if count == 0 {
-				status = L("无匹配")
-			}
-			ui.Text(status).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.Width(72))
-		}
+		ui.Dynamic(func() {
+			d.buildRegion(func() {
+				d.searchVer.Get()
+				count := 0
+				selected := 0
+				if ts.search.query != "" {
+					count = len(ts.search.matches)
+					if count > 0 {
+						selected = ts.search.index + 1
+					}
+				}
+				status := ""
+				if ts.search.query != "" {
+					status = fmt.Sprintf("%d / %d", selected, count)
+					if count == 0 {
+						status = L("无匹配")
+					}
+				}
+				ui.Text(status).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.Width(72))
+			})
+		})
 		ui.Button(L("上一个")).OnClick(func() {
 			ts.searchStep(true)
 		})

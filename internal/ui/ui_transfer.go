@@ -341,9 +341,7 @@ func (d *desk) runTransfer(t *transferTask) {
 	cancel()
 	<-watchdogDone
 
-	// Completion changes the host's transfer subtitle in the sidebar too,
-	// so this one rebuilds the page instead of only the drawer.
-	d.update(func() {
+	d.updateTransferDone(func() {
 		d.finishTransfer(t, err, ctrl, timedOut.Load())
 	})
 }

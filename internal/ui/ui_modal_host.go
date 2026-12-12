@@ -86,6 +86,7 @@ func (d *desk) renderModalHost() {
 						ui.Dynamic(func() {
 							d.buildRegion(func() {
 								d.ver.Get()
+								d.modalBodyVer.Get()
 								slot.body()
 							})
 						})
