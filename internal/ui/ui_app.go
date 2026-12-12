@@ -743,6 +743,49 @@ func (d *desk) runOnUI(fn func(), rebuild bool) {
 	safe()
 }
 
+// syncDetachedTitles updates the native title of detached terminal windows
+// without rebuilding their views: shells commonly rewrite the title at every
+// prompt, and rebuilding an open editor for each of those would disturb it.
+func (d *desk) syncDetachedTitles() {
+	if d.shuttingDown.Load() {
+		return
+	}
+	for id, dw := range d.detachedTabs {
+		if dw == nil || dw.Win == nil || dw.Win.IsDestroyed() {
+			continue
+		}
+		i := d.tabIndex(id)
+		if i < 0 || !d.tabs[i].Detached {
+			continue
+		}
+		title := "Fletra — " + d.tabDisplayTitle(d.tabs[i])
+		if title == dw.Title {
+			continue
+		}
+		dw.Title = title
+		dw.Win.SetTitle(title)
+	}
+}
+
+// refreshDetachedWindows rebuilds detached terminal views, for the rare case
+// where a toast must appear inside one of them. The editor window is left
+// alone.
+func (d *desk) refreshDetachedWindows() {
+	if d.shuttingDown.Load() {
+		return
+	}
+	for _, dw := range d.detachedTabs {
+		if dw == nil || dw.Win == nil || dw.Win.IsDestroyed() || dw.Ver == nil {
+			continue
+		}
+		w, ver := dw.Win, dw.Ver
+		func() {
+			defer d.recoverCrash("window.detached.refresh")
+			w.Update(func() { ver.Set(ver.Get() + 1) })
+		}()
+	}
+}
+
 // refreshAuxWindows asks the editor and detached terminal windows to build
 // again after shared state changed. Each auxiliary window has its own version
 // signal, bumped on that window's main thread so MyGo rebuilds its view.
@@ -1412,6 +1455,7 @@ func (d *desk) viewContent() {
 	// d.update/invalidate themselves.
 	root.ObserveInput(func(ev ui.InputEvent) { d.afterInput(ev) })
 	ui.OnFrame(func(ui.Frame) bool {
+		d.showPendingToast()
 		d.keepTerminalKeyboardFocus()
 		d.syncDialogSlots()
 		if d.tipHold {

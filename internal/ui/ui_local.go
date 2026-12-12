@@ -401,6 +401,12 @@ func (d *desk) startLocalSession(ls *localSession) {
 					if d.win != nil && (ts.title != title || ts.cwd != cwd || d.notice != notice) {
 						d.bumpView()
 					}
+					if d.win != nil && ts.title != title {
+						d.syncDetachedTitles()
+					}
+					if d.win != nil && d.notice != notice {
+						d.refreshDetachedWindows()
+					}
 				}
 			})
 		})
