@@ -540,7 +540,7 @@ func (d *desk) hostModalView() {
 				ui.Row().Style(s.Gap(10)).Children(func() {
 					ui.Field(L("名称"), func() {
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Name in a *ui.Signal and pass it
-						ui.TextInput(bindStr(&d.hostForm.Name)).Placeholder(L("生产 Web 服务器")).Style(s.Height(34)).Label(L("名称"))
+						d.textField(&d.hostForm.Name).Placeholder(L("生产 Web 服务器")).Style(s.Height(34)).Label(L("名称"))
 					}).Style(s.Grow(1))
 					ui.Field(L("分组"), func() {
 						ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
@@ -671,17 +671,17 @@ func (d *desk) hostModalView() {
 					ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 						ui.Field(L("主机地址"), func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Address in a *ui.Signal and pass it
-							ui.TextInput(bindStr(&d.hostForm.Address)).Placeholder(L("10.0.0.12 或 example.com")).Style(s.Height(34)).Label(L("主机地址"))
+							d.textField(&d.hostForm.Address).Placeholder(L("10.0.0.12 或 example.com")).Style(s.Height(34)).Label(L("主机地址"))
 						}).Style(s.Grow(1))
 						ui.Field(L("端口"), func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Port in a *ui.Signal and pass it
-							ui.TextInput(bindStr(&d.hostForm.Port)).Placeholder("22").Style(s.Height(34), s.Width(90)).Label(L("端口"))
+							d.textField(&d.hostForm.Port).Placeholder("22").Style(s.Height(34), s.Width(90)).Label(L("端口"))
 						})
 					})
 					if d.hostForm.CredentialID == "" {
 						ui.Field(L("登录用户"), func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Username in a *ui.Signal and pass it
-							ui.TextInput(bindStr(&d.hostForm.Username)).Placeholder(L("例如 deploy；填 root 则直接以 root 登录")).Style(s.Height(34)).Label(L("登录用户"))
+							d.textField(&d.hostForm.Username).Placeholder(L("例如 deploy；填 root 则直接以 root 登录")).Style(s.Height(34)).Label(L("登录用户"))
 						}).Description(L("用户名就是执行身份：root 直接以 root 执行，不需要 root 密码；普通用户由编排选择 root 执行时用下面的密码 su 提权。"))
 						authOpt := authModeLabel(d.hostForm.AuthMode)
 						ui.Field(L("认证方式"), func() {
@@ -697,7 +697,7 @@ func (d *desk) hostModalView() {
 						ui.Field(L("私钥文件"), func() {
 							ui.Row().Style(s.Gap(8)).Children(func() {
 								// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.KeyPath in a *ui.Signal and pass it
-								ui.TextInput(bindStr(&d.hostForm.KeyPath)).Placeholder(L("留空使用默认凭据中的私钥")).Style(s.Height(34), s.Grow(1)).Label(L("私钥文件"))
+								d.textField(&d.hostForm.KeyPath).Placeholder(L("留空使用默认凭据中的私钥")).Style(s.Height(34), s.Grow(1)).Label(L("私钥文件"))
 								ui.Button(L("浏览…")).OnClick(func() {
 									d.pickKey(&d.hostForm.KeyPath)
 								})
@@ -706,7 +706,7 @@ func (d *desk) hostModalView() {
 						ui.Field(L("SSH 证书（可选）"), func() {
 							ui.Row().Style(s.Gap(8)).Children(func() {
 								// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.CertificatePath in a *ui.Signal and pass it
-								ui.TextInput(bindStr(&d.hostForm.CertificatePath)).Placeholder(L("留空自动查找 <私钥>-cert.pub")).Style(s.Height(34), s.Grow(1)).Label(L("SSH 证书"))
+								d.textField(&d.hostForm.CertificatePath).Placeholder(L("留空自动查找 <私钥>-cert.pub")).Style(s.Height(34), s.Grow(1)).Label(L("SSH 证书"))
 								ui.Button(L("浏览…")).OnClick(func() {
 									d.pickCertificate(&d.hostForm.CertificatePath)
 								})
@@ -716,7 +716,7 @@ func (d *desk) hostModalView() {
 						ui.Field(L("密码"), func() {
 							ui.Row().Style(s.Gap(8)).Children(func() {
 								// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Password in a *ui.Signal and pass it
-								pw := ui.TextInput(bindStr(&d.hostForm.Password))
+								pw := d.textField(&d.hostForm.Password)
 								pw.Placeholder(d.passwordPlaceholder())
 								pw.Style(s.Height(34), s.Grow(1)).Label(L("密码"))
 								if !d.hostForm.ShowPassword {
@@ -733,7 +733,7 @@ func (d *desk) hostModalView() {
 
 						ui.Field(L("密钥口令"), func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Passphrase in a *ui.Signal and pass it
-							ui.TextInput(bindStr(&d.hostForm.Passphrase)).Password(true).
+							d.textField(&d.hostForm.Passphrase).Password(true).
 								Placeholder(L("如私钥有口令，可在此填写")).Style(s.Height(34)).
 								Label(L("密钥口令"))
 						})
@@ -745,7 +745,7 @@ func (d *desk) hostModalView() {
 					}
 					ui.Field(L("跳板机（可选）"), func() {
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.ProxyJump in a *ui.Signal and pass it
-						ui.TextInput(bindStr(&d.hostForm.ProxyJump)).Placeholder(L("主机别名，或 user@bastion:22")).Style(s.Height(34)).Label(L("跳板机"))
+						d.textField(&d.hostForm.ProxyJump).Placeholder(L("主机别名，或 user@bastion:22")).Style(s.Height(34)).Label(L("跳板机"))
 					}).Description(L("通过跳板机建立 SSH 连接；可填已导入的主机别名或 user@host:port。"))
 
 					proxyOpts := []string{L("不使用"), "SOCKS5", "HTTP"}
@@ -772,22 +772,22 @@ func (d *desk) hostModalView() {
 					if d.hostForm.ProxyType != "" {
 						ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 							ui.Field(L("代理地址"), func() {
-								ui.TextInput(bindStr(&d.hostForm.ProxyAddress)).Placeholder("127.0.0.1").Style(s.Height(34)).Label(L("代理地址"))
+								d.textField(&d.hostForm.ProxyAddress).Placeholder("127.0.0.1").Style(s.Height(34)).Label(L("代理地址"))
 							}).Style(s.Grow(1))
 							ui.Field(L("代理端口"), func() {
 								placeholder := "1080"
 								if d.hostForm.ProxyType == "http" {
 									placeholder = "8080"
 								}
-								ui.TextInput(bindStr(&d.hostForm.ProxyPort)).Placeholder(placeholder).Style(s.Height(34), s.Width(100)).Label(L("代理端口"))
+								d.textField(&d.hostForm.ProxyPort).Placeholder(placeholder).Style(s.Height(34), s.Width(100)).Label(L("代理端口"))
 							})
 						})
 						ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 							ui.Field(L("代理用户名"), func() {
-								ui.TextInput(bindStr(&d.hostForm.ProxyUsername)).Placeholder(L("可选")).Style(s.Height(34)).Label(L("代理用户名"))
+								d.textField(&d.hostForm.ProxyUsername).Placeholder(L("可选")).Style(s.Height(34)).Label(L("代理用户名"))
 							}).Style(s.Grow(1))
 							ui.Field(L("代理密码"), func() {
-								pw := ui.TextInput(bindStr(&d.hostForm.ProxyPassword))
+								pw := d.textField(&d.hostForm.ProxyPassword)
 								if d.hostForm.HasProxyPassword {
 									pw.Placeholder(L("已保存，留空保持不变"))
 								} else {
@@ -808,11 +808,11 @@ func (d *desk) hostModalView() {
 					ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 						ui.Field(L("保活间隔（秒）"), func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.KeepAliveInterval in a *ui.Signal and pass it
-							ui.TextInput(bindStr(&d.hostForm.KeepAliveInterval)).Placeholder("30").Style(s.Height(34)).Label(L("保活间隔（秒）"))
+							d.textField(&d.hostForm.KeepAliveInterval).Placeholder("30").Style(s.Height(34)).Label(L("保活间隔（秒）"))
 						}).Style(s.Width(170))
 						ui.Field(L("保活失败次数"), func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.KeepAliveCountMax in a *ui.Signal and pass it
-							ui.TextInput(bindStr(&d.hostForm.KeepAliveCountMax)).Placeholder("3").Style(s.Height(34)).Label(L("保活失败次数"))
+							d.textField(&d.hostForm.KeepAliveCountMax).Placeholder("3").Style(s.Height(34)).Label(L("保活失败次数"))
 						}).Style(s.Width(150))
 					}).Description(L("每隔指定秒数发送一次 SSH 保活请求；连续失败达到设定次数后断开。填 0 关闭保活。"))
 
@@ -849,7 +849,7 @@ func (d *desk) hostModalView() {
 
 					ui.Field(L("root 执行密码（编排 su 用）"), func() {
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.RootPassword in a *ui.Signal and pass it
-						pw := ui.TextInput(bindStr(&d.hostForm.RootPassword))
+						pw := d.textField(&d.hostForm.RootPassword)
 						pw.Placeholder(ternary(d.hostForm.ID == "", L("输入 root 密码"), L("已保存的 root 密码不会显示；留空表示不修改")))
 						pw.Style(s.Height(34)).
 							Label(L("root 执行密码"))
@@ -868,21 +868,21 @@ func (d *desk) hostModalView() {
 					ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 						ui.Field(L("主机地址"), func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Address in a *ui.Signal and pass it
-							ui.TextInput(bindStr(&d.hostForm.Address)).Placeholder(L("10.0.0.12 或 ftp.example.com")).Style(s.Height(34)).Label(L("主机地址"))
+							d.textField(&d.hostForm.Address).Placeholder(L("10.0.0.12 或 ftp.example.com")).Style(s.Height(34)).Label(L("主机地址"))
 						}).Style(s.Grow(1))
 						ui.Field(L("端口"), func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Port in a *ui.Signal and pass it
-							ui.TextInput(bindStr(&d.hostForm.Port)).Placeholder("21").Style(s.Height(34), s.Width(90)).Label(L("端口"))
+							d.textField(&d.hostForm.Port).Placeholder("21").Style(s.Height(34), s.Width(90)).Label(L("端口"))
 						})
 					})
 					ui.Field(L("用户名"), func() {
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Username in a *ui.Signal and pass it
-						ui.TextInput(bindStr(&d.hostForm.Username)).Placeholder(L("留空为匿名登录")).Style(s.Height(34)).Label(L("用户名"))
+						d.textField(&d.hostForm.Username).Placeholder(L("留空为匿名登录")).Style(s.Height(34)).Label(L("用户名"))
 					})
 					ui.Field(L("密码"), func() {
 						ui.Row().Style(s.Gap(8)).Children(func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Password in a *ui.Signal and pass it
-							pw := ui.TextInput(bindStr(&d.hostForm.Password))
+							pw := d.textField(&d.hostForm.Password)
 							pw.Placeholder(d.passwordPlaceholder())
 							pw.Style(s.Height(34), s.Grow(1)).Label(L("密码"))
 							if !d.hostForm.ShowPassword {
@@ -903,11 +903,11 @@ func (d *desk) hostModalView() {
 					ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 						ui.Field(L("主机地址"), func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Address in a *ui.Signal and pass it
-							ui.TextInput(bindStr(&d.hostForm.Address)).Placeholder(L("10.0.0.12 或 example.com")).Style(s.Height(34)).Label(L("主机地址"))
+							d.textField(&d.hostForm.Address).Placeholder(L("10.0.0.12 或 example.com")).Style(s.Height(34)).Label(L("主机地址"))
 						}).Style(s.Grow(1))
 						ui.Field(L("端口"), func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Port in a *ui.Signal and pass it
-							ui.TextInput(bindStr(&d.hostForm.Port)).Placeholder("23").Style(s.Height(34), s.Width(90)).Label(L("端口"))
+							d.textField(&d.hostForm.Port).Placeholder("23").Style(s.Height(34), s.Width(90)).Label(L("端口"))
 						})
 					})
 					ui.Text(L("Telnet 不加密传输，也不支持主机密钥校验。登录用户名和密码由远端提示，在终端中输入。")).
@@ -916,7 +916,7 @@ func (d *desk) hostModalView() {
 					ui.Field(L("串口设备"), func() {
 						ui.Row().Style(s.Gap(8)).Children(func() {
 							// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.SerialPort in a *ui.Signal and pass it
-							ui.TextInput(bindStr(&d.hostForm.SerialPort)).Placeholder("COM3 或 /dev/ttyUSB0").Style(s.Height(34), s.Grow(1)).Label(L("串口设备"))
+							d.textField(&d.hostForm.SerialPort).Placeholder("COM3 或 /dev/ttyUSB0").Style(s.Height(34), s.Grow(1)).Label(L("串口设备"))
 							// TODO(mygo 1.0): this handler changes d.serialPorts, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
 							ui.Button(L("扫描")).OnClick(func() {
 								d.serialPorts = serialport.Candidates()
@@ -1422,6 +1422,8 @@ func (d *desk) confirmDeleteHosts(ids []string) {
 					}()
 				},
 			}
+			d.invalidate()
+
 			return
 		}
 	}
@@ -1450,6 +1452,8 @@ func (d *desk) confirmDeleteHosts(ids []string) {
 				}()
 			},
 		}
+		d.invalidate()
+
 		return
 	}
 	title := L("删除 “") + names[0] + "”？"
@@ -1485,6 +1489,8 @@ func (d *desk) confirmDeleteHosts(ids []string) {
 			}()
 		},
 	}
+	d.invalidate()
+
 }
 
 // deleteHostsNow removes hosts and all UI state that points at them. The

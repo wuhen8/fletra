@@ -282,6 +282,8 @@ func (d *desk) deleteFlow(id string) {
 			d.toast(L("编排包已删除"))
 		},
 	}
+	d.invalidate()
+
 }
 
 func randomSuffix(n int) string {

@@ -183,7 +183,7 @@ func (d *desk) filesTab(h HostSummary) {
 			})
 			var input *ui.TextInputElement
 			ui.Column().Style(s.Grow(1)).Children(func() {
-				input = ui.TextInput(bindStr(&d.filesPath))
+				input = d.textField(&d.filesPath)
 				// Typing over a path should replace it, as a location bar does.
 				// A click marks the whole path to be selected; the release
 				// rebuilds the view and each rebuild restores the caret at the
@@ -191,7 +191,7 @@ func (d *desk) filesTab(h HostSummary) {
 				// follow, until the text itself changes. Selecting on every
 				// focus after typing would make each character replace the
 				// ones typed before it.
-				d.trackTextFocus(input.Element, func(focused bool) {
+				d.textFieldFocusHook(&d.filesPath, func(focused bool) {
 					if !focused {
 						return
 					}
@@ -731,6 +731,8 @@ func (d *desk) startUploadTo(h HostSummary, dir string, paths []string) {
 					d.enqueueUpload(h, dir, captured)
 				},
 			}
+			d.invalidate()
+
 		})
 	}()
 }
@@ -949,6 +951,8 @@ func (d *desk) saveFileEditorRevision(ed *remoteEditor, expectedRevision string)
 						d.saveFileEditorRevision(ed, "")
 					},
 				}
+				d.invalidate()
+
 				return
 			}
 			if err != nil {
@@ -979,6 +983,8 @@ func (d *desk) reloadFileEditor(ed *remoteEditor) {
 				d.loadEditorDocument(ed)
 			},
 		}
+		d.invalidate()
+
 		return
 	}
 	d.loadEditorDocument(ed)
@@ -999,6 +1005,8 @@ func (d *desk) closeFileEditor(ed *remoteEditor) {
 				d.removeEditorTab(ed)
 			},
 		}
+		d.invalidate()
+
 		return
 	}
 	d.removeEditorTab(ed)
@@ -1029,6 +1037,8 @@ func (d *desk) closeEditorWindow() {
 				d.closeEditorNativeWindow()
 			},
 		}
+		d.invalidate()
+
 		d.invalidate()
 		return
 	}
@@ -1444,6 +1454,8 @@ func (d *desk) newFile(h HostSummary, dir string) {
 			}()
 		},
 	}
+	d.invalidate()
+
 }
 
 func (d *desk) newFolder(h HostSummary) {
@@ -1480,6 +1492,8 @@ func (d *desk) newFolder(h HostSummary) {
 			}()
 		},
 	}
+	d.invalidate()
+
 }
 
 func (d *desk) renameFile(h HostSummary, e FileEntry) {
@@ -1516,6 +1530,8 @@ func (d *desk) renameFile(h HostSummary, e FileEntry) {
 			}()
 		},
 	}
+	d.invalidate()
+
 }
 
 func (d *desk) deleteFile(h HostSummary, e FileEntry) {
@@ -1543,6 +1559,8 @@ func (d *desk) deleteFile(h HostSummary, e FileEntry) {
 			}()
 		},
 	}
+	d.invalidate()
+
 }
 
 func (d *desk) promptView() {
@@ -1552,7 +1570,7 @@ func (d *desk) promptView() {
 	d.modalCard(modalOptions{Open: &d.prompt.Open, Width: 440, Title: d.prompt.Title}, func() {
 		ui.Field(d.prompt.Label, func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.prompt.Value in a *ui.Signal and pass it
-			input := ui.TextInput(bindStr(&d.prompt.Value))
+			input := d.textField(&d.prompt.Value)
 			input.Placeholder(d.prompt.Label).Style(s.Height(34)).Label(d.prompt.Label)
 			input.AutoFocus()
 			input.OnSubmit(func() {

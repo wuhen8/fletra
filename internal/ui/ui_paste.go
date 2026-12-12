@@ -115,7 +115,7 @@ func (d *desk) pastePromptView() {
 			ui.Text(L("每一行都会直接发送到终端。确认这是要执行的命令，不是误复制的日志。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		}
 		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep p.Text in a *ui.Signal and pass it
-		ui.TextArea(bindStr(&p.Text)).Style(s.Height(260), s.Font("monospace")).Label(L("待粘贴内容")).AutoFocus()
+		d.textAreaField(&p.Text).Style(s.Height(260), s.Font("monospace")).Label(L("待粘贴内容")).AutoFocus()
 		ui.Text(L("可以直接修改内容；清空后不会发送任何字符。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 	}, func() {
 		checkValue(!d.settings.SkipMultilinePasteConfirm, L("粘贴多行时先确认"), func(v bool) {

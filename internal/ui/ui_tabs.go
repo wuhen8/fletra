@@ -452,6 +452,8 @@ func (d *desk) requestCloseTabs(tabs []workTab) {
 		},
 		Action: func() { d.closeTabsNow(live) },
 	}
+	d.invalidate()
+
 	d.scheduleView()
 }
 

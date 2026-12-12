@@ -111,6 +111,7 @@ func (d *desk) openSecretForm(mode, name string) {
 	d.settingsErr = ""
 	d.secretForm = secretForm{Mode: mode, Name: name}
 	d.secretModal = true
+	d.invalidate()
 }
 
 func (d *desk) secretModalView() {
@@ -141,23 +142,23 @@ func (d *desk) secretModalView() {
 			if d.app.SecretProtectionEnabled() {
 				ui.Field(L("原保护密码"), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.OldPassword in a *ui.Signal and pass it
-					ui.TextInput(bindStr(&f.OldPassword)).Password(true).Style(s.Height(34)).Label(L("原保护密码"))
+					d.textField(&f.OldPassword).Password(true).Style(s.Height(34)).Label(L("原保护密码"))
 				})
 			}
 			ui.Field(L("新保护密码"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.NewPassword in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&f.NewPassword)).Password(true).Placeholder(L("至少 6 位")).Style(s.Height(34)).Label(L("新保护密码"))
+				d.textField(&f.NewPassword).Password(true).Placeholder(L("至少 6 位")).Style(s.Height(34)).Label(L("新保护密码"))
 			})
 			ui.Field(L("确认新密码"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Confirm in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&f.Confirm)).Password(true).Style(s.Height(34)).Label(L("确认新密码"))
+				d.textField(&f.Confirm).Password(true).Style(s.Height(34)).Label(L("确认新密码"))
 			})
 			ui.Text(L("保护密码只保存在本机配置的哈希中，用于查看门禁；忘记后需要清空加密变量重新添加。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		} else {
 			if f.Mode == "add" {
 				ui.Field(L("变量名"), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Name in a *ui.Signal and pass it
-					ui.TextInput(bindStr(&f.Name)).Placeholder(L("例如 DEPLOY_TOKEN")).Style(s.Height(34), s.Font("monospace")).Label(L("变量名"))
+					d.textField(&f.Name).Placeholder(L("例如 DEPLOY_TOKEN")).Style(s.Height(34), s.Font("monospace")).Label(L("变量名"))
 				}).Description(L("字母开头，只能包含字母、数字和下划线；会自动转成大写。"))
 			} else {
 				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -177,19 +178,19 @@ func (d *desk) secretModalView() {
 			} else if f.Mode == "reveal" || f.Mode == "overwrite" {
 				ui.Field(L("保护密码"), func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.Password in a *ui.Signal and pass it
-					input := ui.TextInput(bindStr(&f.Password)).Password(true).Style(s.Height(34)).Label(L("保护密码"))
+					input := d.textField(&f.Password).Password(true).Style(s.Height(34)).Label(L("保护密码"))
 					input.AutoFocus()
 				})
 				if f.Mode == "overwrite" {
 					ui.Field(L("新的加密内容"), func() {
 						// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep f.Value in a *ui.Signal and pass it
-						ui.TextArea(bindStr(&f.Value)).Placeholder(L("整段覆盖原值")).Style(s.Height(90), s.Font("monospace")).Label(L("新的加密内容"))
+						d.textAreaField(&f.Value).Placeholder(L("整段覆盖原值")).Style(s.Height(90), s.Font("monospace")).Label(L("新的加密内容"))
 					})
 				}
 			} else {
 				ui.Field(L("加密内容"), func() {
 					// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep f.Value in a *ui.Signal and pass it
-					ui.TextArea(bindStr(&f.Value)).Placeholder(L("密码、Token 或密钥")).Style(s.Height(90), s.Font("monospace")).Label(L("加密内容"))
+					d.textAreaField(&f.Value).Placeholder(L("密码、Token 或密钥")).Style(s.Height(90), s.Font("monospace")).Label(L("加密内容"))
 				})
 			}
 		}

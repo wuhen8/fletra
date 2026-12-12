@@ -36,6 +36,7 @@ func (d *desk) openCSVImport() {
 	if d.csvPath != "" {
 		d.loadCSV()
 	}
+	d.invalidate()
 }
 
 func (d *desk) loadCSV() {
@@ -138,7 +139,7 @@ func (d *desk) csvImportView() {
 		ui.Row().Style(s.Gap(8), s.Align(s.End)).Children(func() {
 			ui.Field(L("主机清单文件"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.csvPath in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.csvPath)).Placeholder("/path/to/hosts.csv").Style(s.Height(34)).Label(L("主机清单文件"))
+				d.textField(&d.csvPath).Placeholder("/path/to/hosts.csv").Style(s.Height(34)).Label(L("主机清单文件"))
 			}).Style(s.Grow(1))
 			ui.Button(L("浏览…")).OnClick(func() {
 				d.pickCSV()
@@ -154,7 +155,7 @@ func (d *desk) csvImportView() {
 		ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 			ui.Field(L("默认分组"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.csvGroup in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.csvGroup)).Placeholder(L("未分组")).Style(s.Height(34)).Label(L("默认分组"))
+				d.textField(&d.csvGroup).Placeholder(L("未分组")).Style(s.Height(34)).Label(L("默认分组"))
 			}).Style(s.Width(260))
 		})
 		ui.Text(L("空分组使用上面的默认值。用户名为 root 时直接以 root 执行；普通用户需要 root 执行时，由编排用 root 执行密码 su 提权。认证凭据按名称匹配；列顺序不限，按表头识别。「是否信任」填 yes/是/true 时，该主机首次连接会自动接受并保存指纹；不填或 no 时仍需首次确认。")).

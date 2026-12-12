@@ -238,6 +238,8 @@ func (d *desk) deleteTask(id string) {
 			d.toast(L("任务已删除"))
 		},
 	}
+	d.invalidate()
+
 }
 
 func taskLastRunText(t TaskConfig) string {

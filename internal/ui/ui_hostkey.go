@@ -47,6 +47,7 @@ func (d *desk) enqueueHostKeyPrompt(req *hostKeyPromptRequest) {
 func (d *desk) showHostKeyPrompt(req *hostKeyPromptRequest) {
 	d.hostKeyCurrent = req
 	d.hostKeyModal = true
+	d.invalidate()
 }
 
 func (d *desk) showNextHostKeyPrompt() {

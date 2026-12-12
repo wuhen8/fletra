@@ -44,7 +44,7 @@ func (d *desk) taskSidebar() {
 			})
 		})
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.taskSearch in a *ui.Signal and pass it
-		ui.TextInput(bindStr(&d.taskSearch)).Placeholder(L("搜索任务、编排包、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索任务"))
+		d.textField(&d.taskSearch).Placeholder(L("搜索任务、编排包、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索任务"))
 
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(L("已保存")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
@@ -234,11 +234,11 @@ func (d *desk) taskSettingsCard() {
 		})
 		ui.Field(L("名称"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.taskDraft.Name in a *ui.Signal and pass it
-			ui.TextInput(bindStr(&d.taskDraft.Name)).Placeholder(L("例如：生产 Web 发布")).Style(s.Height(34)).Label(L("任务名称")).Disabled(d.taskRunning)
+			d.textField(&d.taskDraft.Name).Placeholder(L("例如：生产 Web 发布")).Style(s.Height(34)).Label(L("任务名称")).Disabled(d.taskRunning)
 		}).Style(s.Grow(1))
 		ui.Field(L("说明（可选）"), func() {
 			// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.taskDraft.Description in a *ui.Signal and pass it
-			ui.TextArea(bindStr(&d.taskDraft.Description)).Placeholder(L("写清这个任务覆盖哪些主机、什么时候运行")).Style(s.Height(52)).Label(L("任务说明")).Disabled(d.taskRunning)
+			d.textAreaField(&d.taskDraft.Description).Placeholder(L("写清这个任务覆盖哪些主机、什么时候运行")).Style(s.Height(52)).Label(L("任务说明")).Disabled(d.taskRunning)
 		})
 		ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 			ui.Field(L("并发数"), func() {

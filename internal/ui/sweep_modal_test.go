@@ -1,0 +1,42 @@
+package ui
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
+
+func TestHostEditorNameKeepsCaretInTheMiddle(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "caret-host", Address: "10.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.editHost(h)
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	frameT(d, tt)
+	if err := tt.Click("名称"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("a")
+	frameT(d, tt)
+	tt.Type("b")
+	frameT(d, tt)
+	tt.Type("c")
+	frameT(d, tt)
+	if d.hostForm.Name != "caret-hostabc" {
+		t.Fatalf("host name = %q, want caret-hostabc: a dialog field took only one character", d.hostForm.Name)
+	}
+	tt.Key(0, ui.KeyLeft)
+	frameT(d, tt)
+	tt.Type("X")
+	frameT(d, tt)
+	tt.Type("Y")
+	frameT(d, tt)
+	if d.hostForm.Name != "caret-hostabXYc" {
+		t.Fatalf("host name = %q, want caret-hostabXYc: the caret moved to the end on rebuild", d.hostForm.Name)
+	}
+	if !tt.Focused("名称") {
+		t.Fatal("the dialog field lost the focus")
+	}
+}

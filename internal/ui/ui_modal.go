@@ -40,12 +40,20 @@ func (d *desk) modalCard(o modalOptions, body func(), footer func()) {
 	if d.modalSignals == nil {
 		d.modalSignals = make(map[*bool]modalBinding)
 	}
-	b, ok := d.modalSignals[o.Open]
-	if !ok || !b.open.Get() {
-		b = modalBinding{open: bindBool(o.Open), onClose: o.OnClose}
-		d.modalSignals[o.Open] = b
+	if d.modalSlots == nil {
+		d.modalSlots = make(map[*bool]*modalSlot)
 	}
-	modalCardFrame(o, b.open, body, footer)
+	slot, ok := d.modalSlots[o.Open]
+	if !ok || !slot.open.Get() {
+		// Each opening starts with a fresh signal: a layer declares its
+		// visibility once, and remaking it every build would close and
+		// reopen the dialog (and drop the focus) on each keystroke.
+		slot = &modalSlot{open: bindBool(o.Open), seq: d.modalSeq}
+		d.modalSeq++
+		d.modalSlots[o.Open] = slot
+	}
+	slot.opts, slot.body, slot.footer = o, body, footer
+	d.modalSignals[o.Open] = modalBinding{open: slot.open, onClose: o.OnClose}
 }
 
 // closeModal turns a dialog's flag off and closes its layer in the same

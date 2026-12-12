@@ -210,6 +210,10 @@ type desk struct {
 	ver              *ui.Signal[int]
 	themeKey         string
 	modalSignals     map[*bool]modalBinding
+	modalSlots       map[*bool]*modalSlot
+	modalSeq         int
+	dialogVer        *ui.Signal[int]
+	dialogKey        string
 	minWindowW       int
 	minWindowH       int
 	windowGrowQueued bool
@@ -267,6 +271,10 @@ type desk struct {
 	rootEl            ui.Element
 	pointerHeld       bool
 	textFocus         bool
+	lastTextField     *deskTextField
+	caretPending      *deskCaret
+	textFields        map[*string]*deskTextField
+	textFocusHooks    map[*string][]func(bool)
 	filesPathSelect   bool
 	filesPathBase     string
 	dirty             bool
@@ -1115,9 +1123,21 @@ func (d *desk) rootView() {
 	if d.ver == nil {
 		d.ver = ui.NewSignal(0)
 	}
+	if d.dialogVer == nil {
+		d.dialogVer = ui.NewSignal(0)
+	}
 	ui.Dynamic(func() {
 		d.ver.Get()
 		d.view()
+	})
+	// Form dialogs live in their own layers, declared once per opening by
+	// the host below: declaring them again on every build of the view
+	// closed and reopened the layer on each keystroke, so a dialog field
+	// could take one character before losing the focus. Their content
+	// still follows the view through the dynamic inside the frame.
+	ui.Dynamic(func() {
+		d.dialogVer.Get()
+		d.renderModals()
 	})
 }
 
@@ -1127,6 +1147,15 @@ func (d *desk) rootView() {
 // moves and its release, and building the view again would take it away.
 func (d *desk) afterInput(ev ui.InputEvent) {
 	switch ev.Kind {
+	case ui.InputCompose:
+		// An input method composes in the field itself. Building the view
+		// again under a composition would drop it; the committed text comes
+		// as InputText, which rebuilds as usual.
+		if d.textFocus {
+			return
+		}
+		d.scheduleView()
+		return
 	case ui.InputPointerDown:
 		d.pointerHeld = true
 		return
@@ -1195,6 +1224,10 @@ func (d *desk) bumpView() {
 	// visibility signal up until the next build. Close it here, outside the
 	// component body, where writing a signal is allowed.
 	d.syncModalSignals()
+	// Every build makes the text fields anew, each with its caret at the
+	// end. Remember the focused field's caret and selection first, so the
+	// build can put them back and typing in the middle keeps working.
+	d.captureTextCaret()
 	if d.ver == nil {
 		// Called before the view was made: the first build reads this.
 		d.ver = ui.NewSignal(0)
@@ -1236,6 +1269,7 @@ func (d *desk) viewContent() {
 	// from outside input call d.update/invalidate themselves.
 	ui.OnFrame(func(ui.Frame) bool {
 		d.keepTerminalKeyboardFocus()
+		d.syncDialogSlots()
 		if d.tipHold {
 			return true
 		}
@@ -1394,8 +1428,7 @@ func (d *desk) hostSidebar() {
 			})
 		})
 		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.search in a *ui.Signal and pass it
-		search := ui.TextInput(bindStr(&d.search)).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机"))
-		d.trackTextFocus(search)
+		d.textField(&d.search).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机"))
 
 		groups := d.hostGroups()
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {

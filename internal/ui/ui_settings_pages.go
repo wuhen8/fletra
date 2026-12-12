@@ -219,7 +219,7 @@ func (d *desk) settingsTerminalPanel() {
 		settingsCardHeader(iconSettings, L("终端外观"), L("字体、配色、光标与回滚缓冲；修改立即预览，保存后持久化"), nil)
 		ui.Field(L("终端字体"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.TerminalFontFamily in a *ui.Signal and pass it
-			ui.TextInput(bindStr(&d.settings.TerminalFontFamily)).Placeholder("monospace").Style(s.Height(32)).Label(L("终端字体"))
+			d.textField(&d.settings.TerminalFontFamily).Placeholder("monospace").Style(s.Height(32)).Label(L("终端字体"))
 		}).Description(L("填写系统已安装的等宽字体；留空或字体不可用时回退到系统等宽字体。"))
 		ui.Field(L("字号"), func() {
 			label := terminalFontSizeLabel(d.settings.TerminalFontSize)
@@ -373,7 +373,7 @@ func (d *desk) settingsTerminalPanel() {
 		ui.Field(L("日志目录"), func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.LogDir in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.settings.LogDir)).Placeholder("~/Fletra/Logs").Style(s.Height(34), s.Grow(1)).Label(L("终端日志目录"))
+				d.textField(&d.settings.LogDir).Placeholder("~/Fletra/Logs").Style(s.Height(34), s.Grow(1)).Label(L("终端日志目录"))
 				ui.Button(L("浏览…")).OnClick(func() {
 					d.pickDirectory(&d.settings.LogDir)
 				})
@@ -381,7 +381,7 @@ func (d *desk) settingsTerminalPanel() {
 		}).Description(L("只记录单机与批量终端命令，不包含任务日志；目录必须可创建。"))
 		ui.Field(L("文件名"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.LogFileName in a *ui.Signal and pass it
-			ui.TextInput(bindStr(&d.settings.LogFileName)).Placeholder("fletra-${date}.log").Style(s.Height(34)).Label(L("终端日志文件名"))
+			d.textField(&d.settings.LogFileName).Placeholder("fletra-${date}.log").Style(s.Height(34)).Label(L("终端日志文件名"))
 		}).Description(L("支持 ${date}、${time}、${datetime}、${host}、${hostid}、${address}、${group}、${user}、${runas}、${kind}、${runid}。"))
 	})
 }
@@ -392,7 +392,7 @@ func (d *desk) settingsSSHPanel() {
 		ui.Field(L("配置文件"), func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.SSHConfigPath in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.settings.SSHConfigPath)).Placeholder(defaultSSHConfigPath()).Style(s.Height(34), s.Grow(1)).Label(L("SSH 配置文件"))
+				d.textField(&d.settings.SSHConfigPath).Placeholder(defaultSSHConfigPath()).Style(s.Height(34), s.Grow(1)).Label(L("SSH 配置文件"))
 				ui.Button(L("浏览…")).OnClick(func() {
 					d.pickFile(&d.settings.SSHConfigPath, L("选择 SSH 配置文件"))
 				})
@@ -433,7 +433,7 @@ func (d *desk) settingsLogPanel() {
 		ui.Field(L("成功日志目录"), func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.TaskLogSuccessDir in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.settings.TaskLogSuccessDir)).Placeholder("~/Fletra/Logs/Tasks").Style(s.Height(34), s.Grow(1)).Label(L("成功日志目录"))
+				d.textField(&d.settings.TaskLogSuccessDir).Placeholder("~/Fletra/Logs/Tasks").Style(s.Height(34), s.Grow(1)).Label(L("成功日志目录"))
 				ui.Button(L("浏览…")).OnClick(func() {
 					d.pickDirectory(&d.settings.TaskLogSuccessDir)
 				})
@@ -441,12 +441,12 @@ func (d *desk) settingsLogPanel() {
 		})
 		ui.Field(L("成功日志文件名"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.TaskLogSuccessName in a *ui.Signal and pass it
-			ui.TextInput(bindStr(&d.settings.TaskLogSuccessName)).Placeholder("task-success-${date}.log").Style(s.Height(34)).Label(L("成功日志文件名"))
+			d.textField(&d.settings.TaskLogSuccessName).Placeholder("task-success-${date}.log").Style(s.Height(34)).Label(L("成功日志文件名"))
 		})
 		ui.Field(L("失败日志目录"), func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.TaskLogFailureDir in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.settings.TaskLogFailureDir)).Placeholder("~/Fletra/Logs/Tasks").Style(s.Height(34), s.Grow(1)).Label(L("失败日志目录"))
+				d.textField(&d.settings.TaskLogFailureDir).Placeholder("~/Fletra/Logs/Tasks").Style(s.Height(34), s.Grow(1)).Label(L("失败日志目录"))
 				ui.Button(L("浏览…")).OnClick(func() {
 					d.pickDirectory(&d.settings.TaskLogFailureDir)
 				})
@@ -454,7 +454,7 @@ func (d *desk) settingsLogPanel() {
 		})
 		ui.Field(L("失败日志文件名"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.TaskLogFailureName in a *ui.Signal and pass it
-			ui.TextInput(bindStr(&d.settings.TaskLogFailureName)).Placeholder("task-failure-${date}.log").Style(s.Height(34)).Label(L("失败日志文件名"))
+			d.textField(&d.settings.TaskLogFailureName).Placeholder("task-failure-${date}.log").Style(s.Height(34)).Label(L("失败日志文件名"))
 		}).Description(L("支持 ${date}、${time}、${datetime}、${host}、${hostid}、${address}、${group}、${user}、${runas}、${kind}、${runid}、${task}、${taskid}、${flow}、${flowid}、${status}。成功与失败可以放在同一目录，也可以分开。"))
 	})
 }

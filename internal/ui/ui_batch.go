@@ -210,7 +210,7 @@ func (d *desk) batchLoginForm() {
 			}).Style(style.Width(220))
 			ui.Field(L("本次密码（可选）"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.batchPassword in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.batchPassword)).Password(true).
+				d.textField(&d.batchPassword).Password(true).
 					Placeholder(L("输入一个密码，统一用于这批主机")).Style(style.Height(34)).
 					Label(L("本次密码"))
 			}).Style(style.Grow(1))
@@ -287,7 +287,7 @@ func (d *desk) batchExecForm() {
 			ui.Text(L("登录用户是 root 时直接执行；普通用户需要已保存 root 执行密码，用 su 提权")).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
 		})
 		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.execCommand in a *ui.Signal and pass it
-		ui.TextArea(bindStr(&d.execCommand)).Placeholder(L("例如：uname -a && df -h")).Style(style.Height(86), style.Font("monospace")).Label(L("命令"))
+		d.textAreaField(&d.execCommand).Placeholder(L("例如：uname -a && df -h")).Style(style.Height(86), style.Font("monospace")).Label(L("命令"))
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if groups := d.hostGroups(); len(groups) > 0 && !d.batchRunning {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
@@ -358,7 +358,7 @@ func (d *desk) batchUploadForm() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			ui.Text(L("远端目录")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.Width(64))
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.uploadDir in a *ui.Signal and pass it
-			ui.TextInput(bindStr(&d.uploadDir)).Placeholder(".").Style(style.Height(34), style.Font("monospace"), style.Grow(1)).Label(L("远端目录"))
+			d.textField(&d.uploadDir).Placeholder(".").Style(style.Height(34), style.Font("monospace"), style.Grow(1)).Label(L("远端目录"))
 		})
 		// TODO(mygo 1.0): ui.Checkbox takes a signal in 1.0, not a pointer: keep d.batchOverwrite in a *ui.Signal and pass it
 		ui.Checkbox(bindBool(&d.batchOverwrite), L("覆盖远端同名文件")).Disabled(d.batchRunning)

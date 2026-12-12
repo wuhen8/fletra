@@ -57,6 +57,8 @@ func (d *desk) promptNewGroup(after func(string)) {
 			d.toast(fmt.Sprintf(L("已创建分组「%s」"), name))
 		},
 	}
+	d.invalidate()
+
 }
 
 func (d *desk) promptRenameGroup(oldName string) {
@@ -100,6 +102,8 @@ func (d *desk) promptRenameGroup(oldName string) {
 			d.toast(fmt.Sprintf(L("已将分组「%s」重命名为「%s」"), oldName, name))
 		},
 	}
+	d.invalidate()
+
 }
 
 func (d *desk) groupExpandedSet(name string, expanded bool) {

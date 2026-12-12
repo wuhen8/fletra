@@ -411,8 +411,7 @@ func (d *desk) commandInputPanel(activeID string) {
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Gap(6), s.Padding(8, 10, 8, 10), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Border)).Label(L("底栏面板")).Children(func() {
 		// TODO(mygo 1.0): ui.TextArea takes a signal in 1.0, not a pointer: keep d.commandText in a *ui.Signal and pass it
-		area := ui.TextArea(bindStr(&d.commandText))
-		d.trackTextFocus(area.Element)
+		area := d.textAreaField(&d.commandText)
 		area.Placeholder(L("输入命令，Enter 发送，Shift+Enter 换行；加密变量发送时替换，输出显示 ***"))
 		area.Style(s.Grow(1), s.MinHeight(72), s.Font("monospace"), s.FontSize(12), s.Width(s.Fill)).Label(L("命令输入框"))
 

@@ -149,7 +149,7 @@ func (d *desk) agentHostModalView() {
 		ui.Row().Style(s.Gap(10)).Children(func() {
 			ui.Field(L("名称"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.hostForm.Name in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.hostForm.Name)).Placeholder(L("Agent 名称")).Style(s.Height(34)).Label(L("名称"))
+				d.textField(&d.hostForm.Name).Placeholder(L("Agent 名称")).Style(s.Height(34)).Label(L("名称"))
 			}).Style(s.Grow(1))
 			ui.Field(L("分组"), func() {
 				group := d.hostForm.Group

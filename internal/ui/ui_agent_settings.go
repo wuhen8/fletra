@@ -20,20 +20,20 @@ func (d *desk) settingsAgentPanel() {
 		ui.Checkbox(bindBool(&d.settings.MQTTEnabled), L("启用 MQTT Agent 自动发现"))
 		ui.Field(L("Broker 地址"), func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.MQTTBrokerURL in a *ui.Signal and pass it
-			ui.TextInput(bindStr(&d.settings.MQTTBrokerURL)).
+			d.textField(&d.settings.MQTTBrokerURL).
 				Placeholder("ssl://broker.example.com:8883").Style(s.Height(34)).
 				Label(L("MQTT Broker 地址"))
 		}).Description(L("支持 tcp://、ssl://、wss://；不写协议时默认 tcp://。TLS 证书由下面的 CA 或系统根证书校验。"))
 		ui.Row().Style(s.Gap(10)).Children(func() {
 			ui.Field(L("Client ID"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.MQTTClientID in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.settings.MQTTClientID)).
+				d.textField(&d.settings.MQTTClientID).
 					Placeholder(L("留空自动生成")).Style(s.Height(34)).
 					Label(L("MQTT Client ID"))
 			}).Style(s.Grow(1))
 			ui.Field(L("用户名"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.MQTTUsername in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.settings.MQTTUsername)).
+				d.textField(&d.settings.MQTTUsername).
 					Placeholder(L("可选")).Style(s.Height(34)).
 					Label(L("MQTT 用户名"))
 			}).Style(s.Grow(1))
@@ -41,7 +41,7 @@ func (d *desk) settingsAgentPanel() {
 		ui.Field(L("密码"), func() {
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.mqttPassword in a *ui.Signal and pass it
-				pw := ui.TextInput(bindStr(&d.mqttPassword))
+				pw := d.textField(&d.mqttPassword)
 				pw.Placeholder(ternary(d.app.Store.Vault().Has(mqttPasswordKey()), L("已保存，留空不修改"), L("可选")))
 				pw.Style(s.Height(34), s.Grow(1)).Label(L("MQTT 密码"))
 				if !d.mqttShowPassword {
@@ -59,7 +59,7 @@ func (d *desk) settingsAgentPanel() {
 		ui.Field(L("CA 证书"), func() {
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.MQTTCACert in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.settings.MQTTCACert)).
+				d.textField(&d.settings.MQTTCACert).
 					Placeholder(L("留空使用系统根证书")).Style(s.Height(34), s.Grow(1)).Label(L("MQTT CA 证书"))
 				ui.Button(L("浏览…")).OnClick(func() {
 					d.pickFile(&d.settings.MQTTCACert, L("选择 MQTT CA 证书"))
@@ -95,7 +95,7 @@ func (d *desk) settingsAgentPanel() {
 			}).Style(s.Grow(1))
 			ui.Field(L("默认分组"), func() {
 				// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.settings.MQTTDefaultGroup in a *ui.Signal and pass it
-				ui.TextInput(bindStr(&d.settings.MQTTDefaultGroup)).
+				d.textField(&d.settings.MQTTDefaultGroup).
 					Placeholder("mqtt_agents").Style(s.Height(34)).
 					Label(L("Agent 默认分组"))
 			}).Style(s.Grow(1))
@@ -155,7 +155,7 @@ func (d *desk) settingsAgentPanel() {
 			ui.Field(L("手工填写主私钥"), func() {
 				ui.Row().Style(s.Gap(8)).Children(func() {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.agentKeyInput in a *ui.Signal and pass it
-					key := ui.TextInput(bindStr(&d.agentKeyInput))
+					key := d.textField(&d.agentKeyInput)
 					key.Placeholder(L("64 或 128 个十六进制字符的私钥"))
 					key.Style(s.Height(34), s.Grow(1)).Label(L("Agent 主私钥"))
 					if !d.agentKeyShow {
@@ -201,6 +201,8 @@ func (d *desk) settingsAgentPanel() {
 							}()
 						},
 					}
+					d.invalidate()
+
 				})
 			})
 		}
