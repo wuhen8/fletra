@@ -30,4 +30,4 @@
 
 `internal/ui` 内部按 `ui_*.go`、`terminal*.go`、`orchestration.go`、`task*.go` 等文件名分组，只做界面和交互，不直接持有 SSH/SFTP 客户端。`internal/service` 通过 `core.App` 访问连接与存储，UI 只调用服务方法。
 
-界面框架是 MyGo `v1.0.0-beta.11`（GTK 4 原生渲染，无 WebView）。视图只在结构变化时构建，输入框和终端直接写 signal；Fletra 仍用根视图的版本号兜住结构性重建，输入路径已经不再重建整棵树。桥接边界、已迁与未迁的部分见 [MYGO-1.0-PORT.md](MYGO-1.0-PORT.md)。
+界面框架是 MyGo `v1.0.0-beta.11`（GTK 4 原生渲染，无 WebView）。视图只在结构变化时构建，输入框和终端直接写 signal；窗口壳常驻，侧栏、主区头部与页面正文、弹窗各自按区域版本重建。桥接边界见 [MYGO-1.0-PORT.md](MYGO-1.0-PORT.md)。

@@ -37,6 +37,29 @@ func (d *desk) modalCard(o modalOptions, body func(), footer func()) {
 	if !*o.Open {
 		return
 	}
+	if d.directDialogs {
+		// A detached tab paints its own dialogs: there is no shared host in
+		// that window, so declare the frame directly here.
+		open := bindBool(o.Open)
+		modalCardFrame(o, open, func() {
+			ui.Dynamic(func() {
+				d.buildRegion(func() {
+					d.ver.Get()
+					body()
+				})
+			})
+		}, func() {
+			ui.Dynamic(func() {
+				d.buildRegion(func() {
+					d.ver.Get()
+					if footer != nil {
+						footer()
+					}
+				})
+			})
+		})
+		return
+	}
 	if d.modalSignals == nil {
 		d.modalSignals = make(map[*bool]modalBinding)
 	}
@@ -182,13 +205,35 @@ type alertOptions struct {
 	OnConfirm func()
 }
 
-// alertCard draws the alert variant and reports whether its main button was
-// pressed. The caller runs the action after the dialog has closed.
-func alertCard(o alertOptions) bool {
+// alertCard registers the alert variant with the dialog host. The caller
+// runs the action from the buttons themselves.
+func (d *desk) alertCard(o alertOptions) bool {
 	if !*o.Open {
 		return false
 	}
+	if d.directDialogs {
+		d.alertCardFrame(o, bindBool(o.Open))
+		return false
+	}
+	if d.modalSignals == nil {
+		d.modalSignals = make(map[*bool]modalBinding)
+	}
+	if d.alertSlots == nil {
+		d.alertSlots = make(map[*bool]*alertSlot)
+	}
+	slot, ok := d.alertSlots[o.Open]
+	if !ok || !slot.open.Get() {
+		slot = &alertSlot{open: bindBool(o.Open), seq: d.modalSeq}
+		d.modalSeq++
+		d.alertSlots[o.Open] = slot
+	}
+	slot.opts = o
+	d.modalSignals[o.Open] = modalBinding{open: slot.open, onClose: o.OnCancel}
+	return false
+}
 
+// alertCardFrame draws the alert variant in the layer the host declared.
+func (d *desk) alertCardFrame(o alertOptions, open *ui.Signal[bool]) {
 	w := o.Width
 	if w <= 0 {
 		w = 480
@@ -201,8 +246,6 @@ func alertCard(o alertOptions) bool {
 	if cancelLabel == "" {
 		cancelLabel = L("取消")
 	}
-	confirmed := false
-	open := bindBool(o.Open)
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		backdrop.Style(s.Background(s.RGBA(7, 8, 11, 0.64)))
 		panel.Style(
@@ -221,7 +264,12 @@ func alertCard(o alertOptions) bool {
 						ui.Text(o.Message).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center), s.MaxWidth(420), s.MaxLines(4))
 					}
 					if o.Body != nil {
-						o.Body()
+						ui.Dynamic(func() {
+							d.buildRegion(func() {
+								d.ver.Get()
+								o.Body()
+							})
+						})
 					}
 					if o.CheckboxLabel != "" && o.Checkbox != nil {
 						ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(2, 0, 0, 0)).Children(func() {
@@ -257,7 +305,6 @@ func alertCard(o alertOptions) bool {
 					}
 					confirm.Style(s.Hover(s.Background(accent.Alpha(0.09))))
 					confirm.OnClick(func() {
-						confirmed = true
 						*o.Open = false
 						open.Set(false)
 						if o.OnConfirm != nil {
@@ -268,5 +315,4 @@ func alertCard(o alertOptions) bool {
 			})
 		})
 	})
-	return confirmed
 }

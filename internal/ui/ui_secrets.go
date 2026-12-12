@@ -106,7 +106,7 @@ func (d *desk) openSecretForm(mode, name string) {
 	d.settingsErr = ""
 	d.secretForm = secretForm{Mode: mode, Name: name}
 	d.secretModal = true
-	d.invalidate()
+	d.invalidatePage()
 }
 
 func (d *desk) secretModalView() {

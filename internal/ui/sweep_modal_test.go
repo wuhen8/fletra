@@ -63,3 +63,46 @@ func TestTextTypingDoesNotRebuildView(t *testing.T) {
 		t.Fatalf("typing rebuilt the view: version %d -> %d", base, d.ver.Get())
 	}
 }
+
+func TestViewKeepsItsRootAcrossUpdates(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "root-host", Address: "10.0.0.9", Port: 22})
+	d.reloadHosts()
+	d.editHost(h)
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	root := d.rootEl
+	d.bumpView()
+	tt.Frame()
+	if d.rootEl != root {
+		t.Fatal("an update rebuilt the window root instead of only its regions")
+	}
+}
+
+func TestOpeningOneDialogKeepsAnotherDialogLayer(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "layer-host", Address: "10.0.0.7", Port: 22})
+	d.reloadHosts()
+	d.editHost(h)
+	d.commandsModal = true
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	frameT(d, tt)
+	hostVer := d.modalVer(&d.hostModal).Get()
+	commandVer := d.modalVer(&d.commandsModal).Get()
+	pickerVer := d.modalVer(&d.blockSecretPicker).Get()
+	d.blockSecretPicker = true
+	d.bumpView()
+	tt.Frame()
+	if got := d.modalVer(&d.hostModal).Get(); got != hostVer {
+		t.Fatalf("opening the picker re-declared the host dialog layer: %d -> %d", hostVer, got)
+	}
+	if got := d.modalVer(&d.blockSecretPicker).Get(); got == pickerVer {
+		t.Fatalf("opening the picker did not declare its own layer: %d -> %d", pickerVer, got)
+	}
+	if got := d.modalVer(&d.commandsModal).Get(); got != commandVer {
+		t.Fatalf("opening the picker re-declared the command dialog layer: %d -> %d", commandVer, got)
+	}
+}

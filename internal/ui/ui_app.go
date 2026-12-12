@@ -207,9 +207,12 @@ type desk struct {
 	themeKey         string
 	modalSignals     map[*bool]modalBinding
 	modalSlots       map[*bool]*modalSlot
+	modalVers        map[*bool]*ui.Signal[int]
+	alertSlots       map[*bool]*alertSlot
 	modalSeq         int
-	dialogVer        *ui.Signal[int]
-	dialogKey        string
+	navVer           *ui.Signal[int]
+	pageVer          *ui.Signal[int]
+	directDialogs    bool
 	minWindowW       int
 	minWindowH       int
 	windowGrowQueued bool
@@ -284,7 +287,7 @@ type desk struct {
 	commandForm       commandForm
 	commandEditor     *ui.TextAreaElement
 	commandResetCaret bool
-	blockInsertOpen   bool
+	blockInsert       *ui.Signal[bool]
 	blockSecretPicker bool
 	blockSecretQuery  string
 	commandSelStart   int
@@ -409,7 +412,8 @@ type desk struct {
 	// background workers. A real window routes Update through the UI thread;
 	// windowless tests and screenshots do not, and term/emulator state is not
 	// internally synchronized.
-	uiMu sync.Mutex
+	uiMu         sync.Mutex
+	uiBuildDepth int
 }
 
 func newDesk(dir string) (*desk, error) {
@@ -760,6 +764,28 @@ func (d *desk) invalidate() {
 		d.bumpView()
 	}
 	d.refreshAuxWindows()
+}
+
+// invalidatePage refreshes the page below the header without rebuilding the
+// sidebar or the tab strip. Settings controls use it: they change the page
+// they live on and nothing to its left.
+func (d *desk) invalidatePage() {
+	if d.shuttingDown {
+		return
+	}
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.bumpPage()
+	}
+	d.refreshAuxWindows()
+}
+
+func (d *desk) bumpPage() {
+	d.ensureViewSignals()
+	if d.pointerHeld {
+		d.bumpPending = true
+		return
+	}
+	d.pageVer.Set(d.pageVer.Get() + 1)
 }
 
 // invalidateTerminalFrames drops the terminal row bitmap cache for every open
@@ -1123,30 +1149,12 @@ func (d *desk) syncWindowMinimum() {
 	})
 }
 
-// rootView makes the version signal the whole view rebuilds on: MyGo 1.0
-// runs a view once, while Fletra changes its state in plain fields and had
-// MyGo 0.11 rebuild the tree after every change. One Dynamic that reads the
-// version keeps that model until the hot paths move to signals of their own.
+// rootView builds the window shell once: the sidebar, the main area and the
+// dialog host. Each region follows its own version, so a change rebuilds the
+// region it belongs to instead of the whole tree.
 func (d *desk) rootView() {
-	if d.ver == nil {
-		d.ver = ui.NewSignal(0)
-	}
-	if d.dialogVer == nil {
-		d.dialogVer = ui.NewSignal(0)
-	}
-	ui.Dynamic(func() {
-		d.ver.Get()
-		d.view()
-	})
-	// Form dialogs live in their own layers, declared once per opening by
-	// the host below: declaring them again on every build of the view
-	// closed and reopened the layer on each keystroke, so a dialog field
-	// could take one character before losing the focus. Their content
-	// still follows the view through the dynamic inside the frame.
-	ui.Dynamic(func() {
-		d.dialogVer.Get()
-		d.renderModals()
-	})
+	d.ensureViewSignals()
+	d.view()
 }
 
 // afterInput rebuilds the view once the input is handled, so a handler that
@@ -1242,45 +1250,85 @@ func (d *desk) bumpView() {
 	// end. Remember the focused field's caret and selection first, so the
 	// build can put them back and typing in the middle keeps working.
 	d.captureTextCaret()
-	if d.ver == nil {
-		// Called before the view was made: the first build reads this.
-		d.ver = ui.NewSignal(0)
-	}
+	d.ensureViewSignals()
 	if d.pointerHeld {
 		d.bumpPending = true
 		return
 	}
 	d.bumpPending = false
 	d.ver.Set(d.ver.Get() + 1)
+	d.navVer.Set(d.navVer.Get() + 1)
+	d.pageVer.Set(d.pageVer.Get() + 1)
+}
+
+// ensureViewSignals makes the versions of the two regions the window keeps:
+// the sidebar and the main area. Each region's dynamic follows its own
+// version, so a page change does not rebuild the sidebar and the window's
+// root elements stay in place.
+func (d *desk) ensureViewSignals() {
+	if d.ver == nil {
+		d.ver = ui.NewSignal(0)
+	}
+	if d.navVer == nil {
+		d.navVer = ui.NewSignal(0)
+	}
+	if d.pageVer == nil {
+		d.pageVer = ui.NewSignal(0)
+	}
 }
 
 func (d *desk) view() {
 	if d.win == nil {
 		d.uiMu.Lock()
-		defer d.uiMu.Unlock()
+		d.uiBuildDepth = 1
+		defer func() {
+			d.uiBuildDepth = 0
+			d.uiMu.Unlock()
+		}()
 	}
 	defer d.recoverCrash("view")
 	d.viewContent()
 }
 
+// buildRegion runs the body of a dynamic region. A test build has no window
+// to marshal background updates onto, so it shares uiMu with runOnUI: the
+// frame reads the same state the background write is changing. A real window
+// builds on its own UI thread and needs no lock.
+func (d *desk) buildRegion(fn func()) {
+	if d.win == nil && d.uiBuildDepth == 0 {
+		d.uiMu.Lock()
+		d.uiBuildDepth = 1
+		defer func() {
+			d.uiBuildDepth = 0
+			d.uiMu.Unlock()
+		}()
+	}
+	fn()
+}
+
 func (d *desk) viewContent() {
+	d.ensureViewSignals()
 	applyModernTheme(d.settings.Theme, &d.themeKey)
 	d.syncWindowMinimum()
 	d.showPendingToast()
 	d.appShortcuts()
 	root := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip)).Children(func() {
-		d.sidebar()
+		ui.Dynamic(func() {
+			d.buildRegion(func() {
+				d.navVer.Get()
+				d.sidebar()
+			})
+		})
 		d.main()
 	})
 	root.OnKey(d.terminalTabFallback)
 	d.rootEl = root
-	// A view built by hand holds no signal of its own for most state: build
-	// it again once the input that changed that state is handled.
+	// The content of both regions is made by hand: follow the version of
+	// each region, and rebuild it from the frame after the input that
+	// changed its state is handled. Rebuilding on every frame kept hover
+	// and tooltips from ever settling; changes from outside input call
+	// d.update/invalidate themselves.
 	root.ObserveInput(func(ev ui.InputEvent) { d.afterInput(ev) })
-	// The view reads plain fields, as 0.11's did: build it again from the
-	// frame after an input that may have changed them. Rebuilding on every
-	// frame kept hover and tooltips from ever settling; changes that come
-	// from outside input call d.update/invalidate themselves.
 	ui.OnFrame(func(ui.Frame) bool {
 		d.keepTerminalKeyboardFocus()
 		d.syncDialogSlots()
@@ -1295,10 +1343,36 @@ func (d *desk) viewContent() {
 		}
 		return true
 	})
+	// The forms register their dialogs here, following the main area: an
+	// opening brings a new slot, and the host declares its layer.
+	ui.Dynamic(func() {
+		d.buildRegion(func() {
+			d.ver.Get()
+			d.declareModals()
+		})
+	})
+	// A floating editor panel belongs to the main window's overlay.
+	ui.Dynamic(func() {
+		d.buildRegion(func() {
+			d.ver.Get()
+			d.fileEditorView()
+		})
+	})
+	// Form dialogs live in their own layers, declared once per opening by
+	// the host below: declaring them again on every build of the view
+	// closed and reopened the layer on each keystroke, so a dialog field
+	// could take one character before losing the focus. Their content
+	// still follows the view through the dynamic inside the frame.
+	d.renderModalHost()
+}
+
+// declareModals registers the content of every form dialog. The dialog
+// host declares the layers from those slots; this function only updates
+// what the host would draw.
+func (d *desk) declareModals() {
 	d.hostModalView()
 	d.csvImportView()
 	d.credentialModalView()
-	d.fileEditorView()
 	d.commandsModalView()
 	d.blockSecretPickerView()
 	d.authModalView()
@@ -1880,35 +1954,56 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 
 func (d *desk) main() {
 	ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Overflow(s.Clip)).Children(func() {
-		switch d.screen {
-		case screenFlow, screenTask, screenBatch:
-			d.mainHeader()
-		}
-		switch d.screen {
-		case screenHost, screenTerms, screenLocal, screenBatch, screenSettings:
-			if d.hasMainTabs() {
-				d.tabBar()
-			}
-		}
-		switch d.screen {
-		case screenHost:
-			d.hostView()
-		case screenTerms:
-			d.termsView()
-		case screenFlow:
-			d.flowView()
-		case screenTask:
-			d.taskView()
-		case screenBatch:
-			d.batchView()
-		case screenLocal:
-			d.localView()
-		case screenSettings:
-			d.settingsView()
-		default:
-			d.overviewView()
-		}
+		ui.Dynamic(func() {
+			d.buildRegion(func() {
+				d.ver.Get()
+				d.mainTop()
+			})
+		})
+		ui.Dynamic(func() {
+			d.buildRegion(func() {
+				d.pageVer.Get()
+				d.mainPage()
+			})
+		})
 	})
+}
+
+// mainTop is the header and tab strip, the part above the page. It follows
+// the main version; the page below has a version of its own, so a change
+// that only affects one of them does not rebuild the other.
+func (d *desk) mainTop() {
+	switch d.screen {
+	case screenFlow, screenTask, screenBatch:
+		d.mainHeader()
+	}
+	switch d.screen {
+	case screenHost, screenTerms, screenLocal, screenBatch, screenSettings:
+		if d.hasMainTabs() {
+			d.tabBar()
+		}
+	}
+}
+
+func (d *desk) mainPage() {
+	switch d.screen {
+	case screenHost:
+		d.hostView()
+	case screenTerms:
+		d.termsView()
+	case screenFlow:
+		d.flowView()
+	case screenTask:
+		d.taskView()
+	case screenBatch:
+		d.batchView()
+	case screenLocal:
+		d.localView()
+	case screenSettings:
+		d.settingsView()
+	default:
+		d.overviewView()
+	}
 }
 
 func (d *desk) mainHeader() {

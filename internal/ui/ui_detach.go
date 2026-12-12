@@ -504,8 +504,10 @@ func (d *desk) detachedTabView(tabID string) {
 			d.detachedTerminalBody(tab)
 		})
 	})
+	d.directDialogs = true
 	d.pastePromptView()
 	d.confirmView()
+	d.directDialogs = false
 }
 
 func (d *desk) detachedTerminalBody(tab workTab) {

@@ -36,7 +36,7 @@ func (d *desk) openCommandForm(form commandForm) {
 	d.commandForm = form
 	d.commandsErr = ""
 	d.commandResetCaret = true
-	d.blockInsertOpen = false
+	d.closeBlockInsert()
 	d.closeModal(&d.blockSecretPicker)
 	d.blockSecretQuery = ""
 	if form.ID == "" {
@@ -89,7 +89,7 @@ func (d *desk) commandsModalView() {
 			ui.Text(L("命令与动作")).Style(s.FontSize(11), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 			ui.PopoverMenuButton(L("插入操作"), func(m *ui.Menu) {
 				d.blockInsertMenu(m)
-			}, ui.PopoverMenuButtonOptions{Open: bindBool(&d.blockInsertOpen)}).Tooltip(L("插入动作、按键、转义字面量或加密变量"))
+			}, ui.PopoverMenuButtonOptions{Open: d.blockInsertSignal()}).Tooltip(L("插入动作、按键、转义字面量或加密变量"))
 		})
 		area := d.textAreaField(&d.commandForm.Command)
 		area.Placeholder(L("例如：ssh root@10.0.0.1"))
@@ -212,7 +212,7 @@ func (d *desk) blockInsertMenu(m *ui.Menu) {
 		m.Item(L("加密变量…")).Subtitle(L("搜索并选择")).Checked(true).OnClick(func() {
 			d.blockSecretPicker = true
 			d.blockSecretQuery = ""
-			d.blockInsertOpen = false
+			d.closeBlockInsert()
 			d.invalidate()
 		})
 	}
@@ -267,7 +267,24 @@ func (d *desk) insertBlockToken(token string, isolate, avoidActionLine bool) {
 	caret := start + len(replacement)
 	d.commandSelStart, d.commandSelEnd = caret, caret
 	d.commandResetCaret = true
-	d.blockInsertOpen = false
+	d.closeBlockInsert()
+}
+
+// blockInsertSignal keeps the insert menu's open state across the rebuilds
+// of the command dialog's body. A signal made inside the build was a new
+// one every time, so the popover could not stay open while the body
+// around it changed.
+func (d *desk) blockInsertSignal() *ui.Signal[bool] {
+	if d.blockInsert == nil {
+		d.blockInsert = ui.NewSignal(false)
+	}
+	return d.blockInsert
+}
+
+func (d *desk) closeBlockInsert() {
+	if d.blockInsert != nil {
+		d.blockInsert.Set(false)
+	}
 }
 
 type blockTokenInfo struct {

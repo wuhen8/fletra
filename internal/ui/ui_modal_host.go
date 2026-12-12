@@ -1,11 +1,6 @@
 package ui
 
-import (
-	"fmt"
-	"sort"
-
-	"github.com/egoist/mygo/ui"
-)
+import "github.com/egoist/mygo/ui"
 
 // modalSlot is one form dialog declared by a view build. The layer of a
 // dialog must be declared once per opening: declaring it again on each
@@ -18,68 +13,123 @@ type modalSlot struct {
 	opts         modalOptions
 	body, footer func()
 	seq          int
+	// declared is set once the host has picked the slot up. A dialog that
+	// opens asks only its own slot to declare its layer, never the layers
+	// of the dialogs already on screen.
+	declared bool
 }
 
-// renderModals declares the layers of the form dialogs that are open.
-func (d *desk) renderModals() {
-	if len(d.modalSlots) == 0 {
-		return
+// alertSlot is the alert variant of the same idea. Confirmations used to
+// declare their layer inside the view, so every build of the view remade
+// the frame; registering here keeps an open confirmation in place while
+// the page behind it changes.
+type alertSlot struct {
+	open     *ui.Signal[bool]
+	opts     alertOptions
+	seq      int
+	declared bool
+}
+
+// modalOpenPointers is the fixed set of dialog flags the main window can
+// show. The order is the paint order: confirmations last, so they stay on
+// top of a form that opened them.
+func (d *desk) modalOpenPointers() []*bool {
+	return []*bool{
+		&d.hostModal,
+		&d.csvModal,
+		&d.credModal,
+		&d.commandsModal,
+		&d.blockSecretPicker,
+		&d.secretModal,
+		&d.authModal,
+		&d.hostKeyModal,
+		&d.prompt.Open,
+		&d.pastePrompt.Open,
+		&d.confirm.Open,
+		&d.quitModal.Open,
 	}
-	slots := make([]*modalSlot, 0, len(d.modalSlots))
-	for _, slot := range d.modalSlots {
-		if slot.open.Get() && slot.body != nil {
-			slots = append(slots, slot)
+}
+
+func (d *desk) ensureDialogSignals() {
+	if d.modalVers == nil {
+		d.modalVers = make(map[*bool]*ui.Signal[int], len(d.modalOpenPointers()))
+	}
+	for _, p := range d.modalOpenPointers() {
+		if d.modalVers[p] == nil {
+			d.modalVers[p] = ui.NewSignal(0)
 		}
 	}
-	sort.Slice(slots, func(i, j int) bool { return slots[i].seq < slots[j].seq })
-	for _, slot := range slots {
-		slot := slot
-		modalCardFrame(slot.opts, slot.open, func() {
-			ui.Dynamic(func() {
-				d.ver.Get()
-				slot.body()
-			})
-		}, func() {
-			ui.Dynamic(func() {
-				d.ver.Get()
-				if slot.footer != nil {
-					slot.footer()
+}
+
+func (d *desk) modalVer(p *bool) *ui.Signal[int] {
+	d.ensureDialogSignals()
+	return d.modalVers[p]
+}
+
+func (d *desk) bumpModal(p *bool) {
+	d.modalVer(p).Set(d.modalVer(p).Get() + 1)
+}
+
+// renderModalHost declares one fixed dynamic per dialog flag. A dialog's
+// layer is built when its own version moves, so opening a second dialog
+// does not tear down the first one and drop the focus in its fields.
+func (d *desk) renderModalHost() {
+	d.ensureDialogSignals()
+	for _, p := range d.modalOpenPointers() {
+		p := p
+		ui.Dynamic(func() {
+			d.buildRegion(func() {
+				d.modalVer(p).Get()
+				if slot, ok := d.modalSlots[p]; ok && slot.open.Get() && slot.body != nil {
+					slot := slot
+					modalCardFrame(slot.opts, slot.open, func() {
+						ui.Dynamic(func() {
+							d.buildRegion(func() {
+								d.ver.Get()
+								slot.body()
+							})
+						})
+					}, func() {
+						ui.Dynamic(func() {
+							d.buildRegion(func() {
+								d.ver.Get()
+								if slot.footer != nil {
+									slot.footer()
+								}
+							})
+						})
+					})
+					return
+				}
+				if slot, ok := d.alertSlots[p]; ok && slot.open.Get() {
+					d.alertCardFrame(slot.opts, slot.open)
 				}
 			})
 		})
 	}
 }
 
-// syncDialogSlots asks the host to declare the dialogs whose open set
-// changed since the last frame. A dialog that opens is declared on the
-// frame after the view build that registered it.
+// syncDialogSlots asks the host to declare the dialogs whose slot is new
+// since the last frame. A dialog that opens is declared on the frame after
+// the view build that registered it; its own version moves, not the whole
+// host's.
 func (d *desk) syncDialogSlots() {
-	if len(d.modalSlots) == 0 {
-		if d.dialogKey != "" {
-			d.dialogKey = ""
-			d.bumpDialogs()
+	for _, p := range d.modalOpenPointers() {
+		if slot := d.modalSlots[p]; slot != nil {
+			if slot.open.Get() && !slot.declared {
+				slot.declared = true
+				d.bumpModal(p)
+			} else if !slot.open.Get() {
+				slot.declared = false
+			}
 		}
-		return
+		if slot := d.alertSlots[p]; slot != nil {
+			if slot.open.Get() && !slot.declared {
+				slot.declared = true
+				d.bumpModal(p)
+			} else if !slot.open.Get() {
+				slot.declared = false
+			}
+		}
 	}
-	slots := make([]*modalSlot, 0, len(d.modalSlots))
-	for _, slot := range d.modalSlots {
-		slots = append(slots, slot)
-	}
-	sort.Slice(slots, func(i, j int) bool { return slots[i].seq < slots[j].seq })
-	key := ""
-	for _, slot := range slots {
-		key += fmt.Sprintf("%d:%t;", slot.seq, slot.open.Get())
-	}
-	if key == d.dialogKey {
-		return
-	}
-	d.dialogKey = key
-	d.bumpDialogs()
-}
-
-func (d *desk) bumpDialogs() {
-	if d.dialogVer == nil {
-		return
-	}
-	d.dialogVer.Set(d.dialogVer.Get() + 1)
 }

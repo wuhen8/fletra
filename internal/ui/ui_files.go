@@ -1614,5 +1614,5 @@ func (d *desk) confirmView() {
 		opts.CheckboxLabel = d.confirm.CheckboxLabel
 		opts.Checkbox = &d.confirm.Checkbox
 	}
-	alertCard(opts)
+	d.alertCard(opts)
 }

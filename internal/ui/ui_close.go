@@ -171,7 +171,7 @@ func (d *desk) quitModalView() {
 		st.Then = nil
 	}
 
-	alertCard(alertOptions{
+	d.alertCard(alertOptions{
 		Open:         &st.Open,
 		Width:        480,
 		Title:        st.Title,

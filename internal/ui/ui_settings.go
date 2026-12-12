@@ -44,6 +44,9 @@ func (d *desk) chooseThemeMode(mode string) {
 		return
 	}
 	d.settings.Theme = mode
+	// The window's root no longer rebuilds on every view change, so install
+	// the new palette here instead of waiting for another root build.
+	applyModernTheme(d.settings.Theme, &d.themeKey)
 	d.applyThemeSource()
 	stored := d.app.Store.Settings()
 	if stored.Theme != mode {
@@ -55,10 +58,9 @@ func (d *desk) chooseThemeMode(mode string) {
 	}
 	d.settingsMsg = L("主题已切换")
 	d.toast(d.settingsMsg)
-	// The new palette is installed by the next view build; bump the version so
-	// the main and auxiliary windows rebuild even if the click had no other
-	// visible effect.
-	d.invalidate()
+	// The palette is already installed above; refresh the page that shows
+	// the chosen mode, not the whole window.
+	d.invalidatePage()
 }
 
 func shortcutRow(label, keys, note string) {
