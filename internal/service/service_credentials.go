@@ -100,14 +100,20 @@ func (c *Credentials) Save(in CredentialInput) (CredentialView, error) {
 		hasExisting = ok
 	}
 	id := strings.TrimSpace(in.ID)
-	if id == "" {
+	if !hasExisting {
+		// Never trust a caller-supplied ID for a new record. Reusing an ID
+		// that was deleted (but whose vault cleanup failed) could resurrect
+		// an old password under a new credential.
 		id = newCredentialID()
 	}
 	vault := c.app.Store.Vault()
 	hasPassword := hasExisting && vault.Has(credentialPasswordKey(id))
 	hasKey := keyPath != ""
-	if in.PasswordChanged && strings.TrimSpace(in.Password) != "" {
-		hasPassword = true
+	if in.PasswordChanged {
+		// Marking the field changed with an empty value means clear, not
+		// "keep the old password". The vault no longer has a usable secret
+		// either way, and validation below must see that.
+		hasPassword = strings.TrimSpace(in.Password) != ""
 	}
 	if in.ClearPassword {
 		hasPassword = false
@@ -136,34 +142,68 @@ func (c *Credentials) Save(in CredentialInput) (CredentialView, error) {
 		CreatedAt:       created,
 		UpdatedAt:       now,
 	}
+	secretKeys := []string{credentialPasswordKey(id), credentialPassphraseKey(id)}
+	oldSecrets := make(map[string]string, len(secretKeys))
+	for _, key := range secretKeys {
+		oldSecrets[key] = vault.Get(key)
+	}
 	if err := c.app.Store.UpsertCredential(cc); err != nil {
 		return CredentialView{}, err
 	}
+	// Config and vault are separate files. Keep the previous credential and
+	// secret values so a vault write failure cannot leave config.json
+	// pointing at a credential whose password was never saved.
+	rollback := func(cause error) (CredentialView, error) {
+		if hasExisting {
+			_ = c.app.Store.UpsertCredential(existing)
+		} else {
+			_ = c.app.Store.DeleteCredential(id)
+		}
+		for key, value := range oldSecrets {
+			_ = vault.Set(key, value)
+		}
+		return CredentialView{}, cause
+	}
 	if in.ClearPassword {
 		if err := vault.Delete(credentialPasswordKey(id)); err != nil {
-			return CredentialView{}, err
+			return rollback(err)
 		}
 	} else if in.PasswordChanged {
-		if err := vault.Set(credentialPasswordKey(id), in.Password); err != nil {
-			return CredentialView{}, err
+		// Validation treats an all-whitespace password as empty. Store the
+		// same semantics, otherwise the credential passes validation with a
+		// key but leaves an unusable blank password behind.
+		if strings.TrimSpace(in.Password) == "" {
+			if err := vault.Delete(credentialPasswordKey(id)); err != nil {
+				return rollback(err)
+			}
+		} else if err := vault.Set(credentialPasswordKey(id), in.Password); err != nil {
+			return rollback(err)
 		}
 	}
 	if in.ClearPassphrase {
 		if err := vault.Delete(credentialPassphraseKey(id)); err != nil {
-			return CredentialView{}, err
+			return rollback(err)
 		}
 	} else if in.PassphraseChanged {
-		if err := vault.Set(credentialPassphraseKey(id), in.Passphrase); err != nil {
-			return CredentialView{}, err
+		if strings.TrimSpace(in.Passphrase) == "" {
+			if err := vault.Delete(credentialPassphraseKey(id)); err != nil {
+				return rollback(err)
+			}
+		} else if err := vault.Set(credentialPassphraseKey(id), in.Passphrase); err != nil {
+			return rollback(err)
 		}
 	}
 	// A credential stores exactly one authentication method; drop secrets that
 	// belong to the method that was not selected.
 	if mode == AuthKey {
-		_ = vault.Delete(credentialPasswordKey(id))
+		if err := vault.Delete(credentialPasswordKey(id)); err != nil {
+			return rollback(err)
+		}
 	}
 	if mode == AuthPassword {
-		_ = vault.Delete(credentialPassphraseKey(id))
+		if err := vault.Delete(credentialPassphraseKey(id)); err != nil {
+			return rollback(err)
+		}
 	}
 	// Every host that points here may now authenticate differently.
 	c.app.Hub.DisconnectAll()

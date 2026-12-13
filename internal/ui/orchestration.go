@@ -16,6 +16,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/pkg/sftp"
+	"github.com/wuhen8/fletra/internal/atomicfile"
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
@@ -749,7 +750,15 @@ func flowArtifactPath(home, work, raw string) (remote, localRel string, err erro
 	remote = raw
 	if !strings.HasPrefix(remote, "/") {
 		remote = path.Join(work, remote)
-		localRel = strings.TrimPrefix(path.Clean(raw), "./")
+		localRel = path.Clean(strings.ReplaceAll(raw, "\\", "/"))
+		// The remote path is user-controlled, but the local result path must
+		// stay inside the run directory. Reject relative traversal (`../`),
+		// absolute paths and Windows volume names before joining them under
+		// the local results tree.
+		if localRel == "." || localRel == ".." || strings.HasPrefix(localRel, "../") ||
+			path.IsAbs(localRel) || filepath.VolumeName(filepath.FromSlash(localRel)) != "" {
+			return "", "", fmt.Errorf(L("结果路径不能跳出任务目录：%s"), raw)
+		}
 	} else {
 		localRel = path.Join("root", strings.TrimPrefix(path.Clean(raw), "/"))
 	}
@@ -816,10 +825,17 @@ func downloadRemotePath(ctx context.Context, sc *sftp.Client, remote, local, ski
 	}
 	n := 0
 	for _, entry := range entries {
-		if entry.Mode()&os.ModeSymlink != 0 || (skip != "" && entry.Name() == skip) {
+		name := entry.Name()
+		// SFTP servers can return arbitrary entry names. A name containing a
+		// separator or `..` must not be allowed to escape the local results
+		// directory when it is joined below.
+		if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00") {
 			continue
 		}
-		count, err := downloadRemotePath(ctx, sc, path.Join(remote, entry.Name()), filepath.Join(local, entry.Name()), skip)
+		if entry.Mode()&os.ModeSymlink != 0 || (skip != "" && name == skip) {
+			continue
+		}
+		count, err := downloadRemotePath(ctx, sc, path.Join(remote, name), filepath.Join(local, name), skip)
 		if err != nil {
 			return n, err
 		}
@@ -866,52 +882,56 @@ func (d *desk) packageTaskResults(runID string, task TaskConfig) (string, error)
 }
 
 func zipDirectory(src, dst string) error {
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
-	}
-	f, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	zw := zip.NewWriter(f)
-	defer zw.Close()
 	root := filepath.Clean(src)
-	return filepath.WalkDir(root, func(p string, e os.DirEntry, err error) error {
-		if err != nil {
-			return err
+	// Build the archive through a sibling temporary file. A failed collection
+	// must not leave a truncated ZIP that the user later downloads as the
+	// result of a successful task.
+	return atomicfile.WriteLocal(dst, 0o644, func(f *os.File) error {
+		zw := zip.NewWriter(f)
+		walkErr := filepath.WalkDir(root, func(p string, e os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if p == root {
+				return nil
+			}
+			info, err := e.Info()
+			if err != nil {
+				return err
+			}
+			if info.IsDir() {
+				return nil
+			}
+			rel, err := filepath.Rel(root, p)
+			if err != nil {
+				return err
+			}
+			hdr, err := zip.FileInfoHeader(info)
+			if err != nil {
+				return err
+			}
+			hdr.Name = filepath.ToSlash(rel)
+			hdr.Method = zip.Deflate
+			w, err := zw.CreateHeader(hdr)
+			if err != nil {
+				return err
+			}
+			srcFile, err := os.Open(p)
+			if err != nil {
+				return err
+			}
+			_, copyErr := io.Copy(w, srcFile)
+			closeErr := srcFile.Close()
+			if copyErr != nil {
+				return copyErr
+			}
+			return closeErr
+		})
+		closeErr := zw.Close()
+		if walkErr != nil {
+			return walkErr
 		}
-		if p == root {
-			return nil
-		}
-		info, err := e.Info()
-		if err != nil {
-			return err
-		}
-		if info.IsDir() {
-			return nil
-		}
-		rel, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
-		}
-		hdr, err := zip.FileInfoHeader(info)
-		if err != nil {
-			return err
-		}
-		hdr.Name = filepath.ToSlash(rel)
-		hdr.Method = zip.Deflate
-		w, err := zw.CreateHeader(hdr)
-		if err != nil {
-			return err
-		}
-		srcFile, err := os.Open(p)
-		if err != nil {
-			return err
-		}
-		defer srcFile.Close()
-		_, err = io.Copy(w, srcFile)
-		return err
+		return closeErr
 	})
 }
 

@@ -115,6 +115,11 @@ func (s *TelnetShell) sendCommand(cmd, opt byte) error {
 func (s *TelnetShell) writeRaw(p []byte) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	// net.Conn writes have no context. A peer that stops reading must not
+	// block the UI goroutine forever; fail the write and let the read side
+	// report the broken session.
+	_ = s.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	defer func() { _ = s.conn.SetWriteDeadline(time.Time{}) }()
 	_, err := s.conn.Write(p)
 	return err
 }
@@ -213,12 +218,18 @@ func (s *TelnetShell) Close() { s.finish(L("终端已关闭")) }
 // telnetParser is a small byte-state machine. Negotiation bytes never reach
 // the emulator; ordinary data is flushed in batches.
 type telnetParser struct {
-	state int
-	cmd   byte
-	opt   byte
-	sub   []byte
-	out   []byte
+	state       int
+	cmd         byte
+	opt         byte
+	sub         []byte
+	subOverflow bool
+	out         []byte
 }
+
+// A Telnet server could keep a subnegotiation open forever. Keep enough
+// payload for terminal-type negotiation and discard the rest instead of
+// letting a misbehaving peer grow this buffer without bound.
+const maxTelnetSubnegotiation = 4096
 
 const (
 	telnetStateData = iota
@@ -247,6 +258,7 @@ func (p *telnetParser) feed(data []byte, s *TelnetShell) {
 				p.state = telnetStateOption
 			case telnetSB:
 				p.sub = p.sub[:0]
+				p.subOverflow = false
 				p.state = telnetStateSub
 			default:
 				// NOP, GA, AYT and friends need no reply.
@@ -259,15 +271,25 @@ func (p *telnetParser) feed(data []byte, s *TelnetShell) {
 		case telnetStateSub:
 			if b == telnetIAC {
 				p.state = telnetStateSubIAC
-			} else {
+			} else if len(p.sub) < maxTelnetSubnegotiation {
 				p.sub = append(p.sub, b)
+			} else {
+				p.subOverflow = true
 			}
 		case telnetStateSubIAC:
 			if b == telnetSE {
-				s.handleSubnegotiation(p.sub)
+				if !p.subOverflow {
+					s.handleSubnegotiation(p.sub)
+				}
+				p.sub = p.sub[:0]
+				p.subOverflow = false
 				p.state = telnetStateData
 			} else if b == telnetIAC {
-				p.sub = append(p.sub, telnetIAC)
+				if len(p.sub) < maxTelnetSubnegotiation {
+					p.sub = append(p.sub, telnetIAC)
+				} else {
+					p.subOverflow = true
+				}
 				p.state = telnetStateSub
 			} else {
 				// Ignore malformed subnegotiation payload.

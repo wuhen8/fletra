@@ -57,15 +57,21 @@ func RunStarted(ctx context.Context, client *ssh.Client, command string, stdin [
 	}()
 	defer close(done)
 	var wg sync.WaitGroup
+	// Stdout and stderr are drained by two goroutines. Callbacks commonly
+	// append to a shared buffer, so serialize them here instead of requiring
+	// every caller to invent its own lock.
+	var chunkMu sync.Mutex
 	read := func(r io.Reader, kind string) {
 		defer wg.Done()
 		buf := make([]byte, 16*1024)
 		for {
 			n, readErr := r.Read(buf)
-			if n > 0 {
+			if n > 0 && onChunk != nil {
 				chunk := make([]byte, n)
 				copy(chunk, buf[:n])
+				chunkMu.Lock()
 				onChunk(kind, chunk)
+				chunkMu.Unlock()
 			}
 			if readErr != nil {
 				return

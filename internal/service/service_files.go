@@ -23,6 +23,25 @@ import (
 	"github.com/wuhen8/fletra/internal/textenc"
 )
 
+// validRemoteEntryName rejects names that can escape a directory when a
+// remote server returns something other than a basename. SFTP servers
+// normally return basenames, but a malicious or broken server must not be
+// able to make Fletra delete or package files outside the selected directory.
+func validRemoteEntryName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\\\x00")
+}
+
+// safeRemoteArchiveName turns a remote directory basename into a ZIP root
+// entry. The root itself is also untrusted: a path ending in ".." must not
+// become a traversal entry in the archive.
+func safeRemoteArchiveName(name string) string {
+	name = strings.TrimSpace(name)
+	if !validRemoteEntryName(name) || name == "/" {
+		return "download"
+	}
+	return name
+}
+
 // Files is the service for browsing and transferring files over SFTP.
 type Files struct {
 	app     *App
@@ -61,8 +80,9 @@ func (f *Files) ListAt(ctx context.Context, hostID, dir, knownHome string) (Dire
 	if err != nil {
 		return Directory{}, err
 	}
-	stopCancel := CloseSFTPOnCancel(ctx, client)
-	defer stopCancel()
+	// ReadDirContext below honors ctx. Do not close the cached channel here:
+	// a timed-out directory refresh must not tear down the SFTP channel that
+	// an open editor or another transfer is using.
 	home := knownHome
 	if home == "" {
 		home, err = client.RealPath(".")
@@ -88,6 +108,9 @@ func (f *Files) ListAt(ctx context.Context, hostID, dir, knownHome string) (Dire
 	entries := make([]FileEntry, 0, len(infos))
 	for _, info := range infos {
 		name := info.Name()
+		if !validRemoteEntryName(name) {
+			continue
+		}
 		entry := FileEntry{
 			Name:      name,
 			Path:      path.Join(real, name),
@@ -181,7 +204,7 @@ func (f *Files) Download(ctx context.Context, hostID, remotePath string) (string
 	if err != nil || savePath == "" {
 		return "", err
 	}
-	if err := downloadTo(ctx, client, remotePath, savePath); err != nil {
+	if err := f.DownloadTo(ctx, hostID, remotePath, savePath); err != nil {
 		return "", err
 	}
 	return savePath, nil
@@ -198,9 +221,12 @@ func (f *Files) DownloadTo(ctx context.Context, hostID, remotePath, localPath st
 		defer client.Quit()
 		return ftpDownloadTo(ctx, client, remotePath, localPath)
 	}
-	client, err := f.sftp(ctx, hostID)
+	client, owned, err := f.openTransferClient(ctx, hostID)
 	if err != nil {
 		return err
+	}
+	if owned {
+		defer client.Close()
 	}
 	return downloadTo(ctx, client, remotePath, localPath)
 }
@@ -230,9 +256,12 @@ func (f *Files) UploadPaths(ctx context.Context, hostID, remoteDir string, local
 	if err != nil {
 		return UploadReport{}, err
 	}
-	client, err := f.sftp(ctx, hostID)
+	client, owned, err := f.openTransferClient(ctx, hostID)
 	if err != nil {
 		return UploadReport{}, err
+	}
+	if owned {
+		defer client.Close()
 	}
 	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
@@ -262,9 +291,12 @@ func (f *Files) ReadText(ctx context.Context, hostID, remotePath string) (FileDo
 	if f.isFTPHost(hostID) {
 		return ftpReadText(ctx, f, hostID, remotePath)
 	}
-	client, err := f.sftp(ctx, hostID)
+	client, owned, err := f.openTransferClient(ctx, hostID)
 	if err != nil {
 		return FileDocument{}, err
+	}
+	if owned {
+		defer client.Close()
 	}
 	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
@@ -365,9 +397,12 @@ func (f *Files) SaveTextRevisionEncoded(ctx context.Context, hostID, remotePath,
 	if err != nil {
 		return "", err
 	}
-	client, err := f.sftp(ctx, hostID)
+	client, owned, err := f.openTransferClient(ctx, hostID)
 	if err != nil {
 		return "", err
+	}
+	if owned {
+		defer client.Close()
 	}
 	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
@@ -415,9 +450,12 @@ func (f *Files) CreateFile(ctx context.Context, hostID, remotePath string) error
 	if f.isFTPHost(hostID) {
 		return ftpCreateFile(ctx, f, hostID, remotePath)
 	}
-	client, err := f.sftp(ctx, hostID)
+	client, owned, err := f.openTransferClient(ctx, hostID)
 	if err != nil {
 		return err
+	}
+	if owned {
+		defer client.Close()
 	}
 	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
@@ -589,9 +627,12 @@ func (f *Files) DownloadFolder(ctx context.Context, hostID, remotePath, localZip
 	if f.isFTPHost(hostID) {
 		return ftpDownloadFolder(ctx, f, hostID, remotePath, localZip)
 	}
-	client, err := f.sftp(ctx, hostID)
+	client, owned, err := f.openTransferClient(ctx, hostID)
 	if err != nil {
 		return err
+	}
+	if owned {
+		defer client.Close()
 	}
 	stopCancel := CloseSFTPOnCancel(ctx, client)
 	defer stopCancel()
@@ -606,10 +647,7 @@ func (f *Files) DownloadFolder(ctx context.Context, hostID, remotePath, localZip
 	if root == "" {
 		root = "/"
 	}
-	name := path.Base(root)
-	if name == "." || name == "/" || name == "" {
-		name = "download"
-	}
+	name := safeRemoteArchiveName(path.Base(root))
 	return atomicfile.WriteLocal(localZip, 0o644, func(dst *os.File) error {
 		zw := zip.NewWriter(dst)
 		rootHdr := &zip.FileHeader{Name: name + "/", Method: zip.Store}
@@ -646,7 +684,7 @@ func zipRemoteFolder(ctx context.Context, client *sftp.Client, zw *zip.Writer, r
 			}
 		}
 		name := info.Name()
-		if strings.ContainsAny(name, "/\x00") || name == ".." {
+		if !validRemoteEntryName(name) {
 			continue
 		}
 		remote := path.Join(remoteDir, name)
@@ -745,6 +783,9 @@ func (f *Files) Remove(ctx context.Context, hostID, remotePath string, recursive
 	}
 	if info.IsDir() && !recursive {
 		return errors.New(L("这是文件夹：确认删除时请使用递归删除"))
+	}
+	if info.IsDir() && strings.Trim(strings.TrimSpace(remotePath), "/") == "" {
+		return errors.New(L("不能删除根目录"))
 	}
 	return removeAll(client, remotePath)
 }
@@ -1122,6 +1163,9 @@ func removeAll(client *sftp.Client, remotePath string) error {
 		return err
 	}
 	for _, entry := range entries {
+		if !validRemoteEntryName(entry.Name()) {
+			return fmt.Errorf(L("远端目录包含非法文件名：%s"), entry.Name())
+		}
 		if entry.Mode()&os.ModeSymlink != 0 {
 			if err := client.Remove(path.Join(remotePath, entry.Name())); err != nil {
 				return err

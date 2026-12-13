@@ -56,7 +56,10 @@ func (h *Hosts) SyncSSHConfig(path, group string) (SSHConfigSyncResult, error) {
 	result := SSHConfigSyncResult{Path: path, Group: group, Warnings: append([]string{}, imported.Warnings...)}
 	known := map[string]HostConfig{}
 	for _, hc := range h.app.Store.Hosts() {
-		known[hc.Name] = hc
+		// OpenSSH aliases are case-insensitive. Key the map the same way so
+		// `Host Web` and a later `Host web` update one record instead of
+		// creating a duplicate.
+		known[strings.ToLower(strings.TrimSpace(hc.Name))] = hc
 	}
 	for _, item := range imported.Hosts {
 		name := strings.TrimSpace(item.Alias)
@@ -68,7 +71,7 @@ func (h *Hosts) SyncSSHConfig(path, group string) (SSHConfigSyncResult, error) {
 		if address == "" {
 			address = name
 		}
-		existing, found := known[name]
+		existing, found := known[strings.ToLower(name)]
 		if found && existing.Source != "ssh-config" {
 			result.Skipped++
 			continue
@@ -144,7 +147,7 @@ func (h *Hosts) SyncSSHConfig(path, group string) (SSHConfigSyncResult, error) {
 		// A later alias in the same config (for example a wildcard block) must
 		// see the fields just persisted, including the one-time import marker.
 		if saved, err := h.app.Store.Host(out.ID); err == nil {
-			known[name] = saved
+			known[strings.ToLower(name)] = saved
 		}
 	}
 	return result, nil

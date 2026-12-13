@@ -136,6 +136,12 @@ func (s *Store) load() error {
 			seen[g] = true
 			s.cfg.Groups = append(s.cfg.Groups, g)
 		}
+		// The derived list must reach disk too; otherwise every restart
+		// rebuilds it in memory and the next unrelated save can persist a
+		// different ordering.
+		if len(s.cfg.Groups) > 0 {
+			changed = true
+		}
 	}
 	sort.Strings(s.cfg.Groups)
 	s.cfg.Groups = UniqueStrings(s.cfg.Groups)
@@ -202,8 +208,13 @@ func (s *Store) Settings() model.Settings {
 func (s *Store) SetSettings(v model.Settings) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	old := s.cfg.Settings
 	s.cfg.Settings = v
-	return s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Settings = old
+		return err
+	}
+	return nil
 }
 
 // HostByAgentID returns the discovered host for one MQTT agent ID.
@@ -231,12 +242,17 @@ func (s *Store) UpdateHostMeta(id, name, group string) error {
 		if s.cfg.Hosts[i].ID != id {
 			continue
 		}
+		old := s.cfg.Hosts[i]
 		if strings.TrimSpace(name) != "" {
 			s.cfg.Hosts[i].Name = strings.TrimSpace(name)
 		}
 		s.cfg.Hosts[i].Group = NormalizeGroupName(group)
 		Touch(&s.cfg.Hosts[i])
-		return s.save()
+		if err := s.save(); err != nil {
+			s.cfg.Hosts[i] = old
+			return err
+		}
+		return nil
 	}
 	return fmt.Errorf(i18n.L("主机不存在：%s"), id)
 }
@@ -252,6 +268,7 @@ func (s *Store) MoveHostsToGroup(ids []string, group string) (int, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	old := append([]model.HostConfig(nil), s.cfg.Hosts...)
 	moved := 0
 	for i := range s.cfg.Hosts {
 		if !wanted[s.cfg.Hosts[i].ID] || s.cfg.Hosts[i].Group == group {
@@ -264,7 +281,11 @@ func (s *Store) MoveHostsToGroup(ids []string, group string) (int, error) {
 	if moved == 0 {
 		return 0, nil
 	}
-	return moved, s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Hosts = old
+		return 0, err
+	}
+	return moved, nil
 }
 
 // Hosts returns a copy of every host.
@@ -387,14 +408,23 @@ func (s *Store) HasTempPassword(id string) bool {
 func (s *Store) UpsertHost(h model.HostConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	old := append([]model.HostConfig(nil), s.cfg.Hosts...)
 	for i := range s.cfg.Hosts {
 		if s.cfg.Hosts[i].ID == h.ID {
 			s.cfg.Hosts[i] = h
-			return s.save()
+			if err := s.save(); err != nil {
+				s.cfg.Hosts = old
+				return err
+			}
+			return nil
 		}
 	}
 	s.cfg.Hosts = append(s.cfg.Hosts, h)
-	return s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Hosts = old
+		return err
+	}
+	return nil
 }
 
 // DeleteHost removes a host and its secrets.
@@ -411,13 +441,16 @@ func (s *Store) DeleteHost(id string) error {
 	if idx < 0 {
 		return fmt.Errorf(i18n.L("主机不存在：%s"), id)
 	}
+	old := append([]model.HostConfig(nil), s.cfg.Hosts...)
 	s.cfg.Hosts = append(s.cfg.Hosts[:idx], s.cfg.Hosts[idx+1:]...)
 	if err := s.save(); err != nil {
+		s.cfg.Hosts = old
 		return err
 	}
 	s.vault.Delete(HostPasswordKey(id))
 	s.vault.Delete(HostPassphraseKey(id))
 	s.vault.Delete(HostRootPasswordKey(id))
+	s.vault.Delete(HostProxyPasswordKey(id))
 	return nil
 }
 
@@ -444,14 +477,23 @@ func (s *Store) Credential(id string) (model.CredentialConfig, bool) {
 func (s *Store) UpsertCredential(c model.CredentialConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	old := append([]model.CredentialConfig(nil), s.cfg.Credentials...)
 	for i := range s.cfg.Credentials {
 		if s.cfg.Credentials[i].ID == c.ID {
 			s.cfg.Credentials[i] = c
-			return s.save()
+			if err := s.save(); err != nil {
+				s.cfg.Credentials = old
+				return err
+			}
+			return nil
 		}
 	}
 	s.cfg.Credentials = append(s.cfg.Credentials, c)
-	return s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Credentials = old
+		return err
+	}
+	return nil
 }
 
 // DeleteCredential removes a credential, detaches every host that used it,
@@ -469,6 +511,9 @@ func (s *Store) DeleteCredential(id string) error {
 	if idx < 0 {
 		return fmt.Errorf(i18n.L("凭据不存在：%s"), id)
 	}
+	oldCreds := append([]model.CredentialConfig(nil), s.cfg.Credentials...)
+	oldHosts := append([]model.HostConfig(nil), s.cfg.Hosts...)
+	oldDefault := s.cfg.Settings.DefaultCredentialID
 	s.cfg.Credentials = append(s.cfg.Credentials[:idx], s.cfg.Credentials[idx+1:]...)
 	if s.cfg.Settings.DefaultCredentialID == id {
 		s.cfg.Settings.DefaultCredentialID = ""
@@ -480,6 +525,9 @@ func (s *Store) DeleteCredential(id string) error {
 		}
 	}
 	if err := s.save(); err != nil {
+		s.cfg.Credentials = oldCreds
+		s.cfg.Hosts = oldHosts
+		s.cfg.Settings.DefaultCredentialID = oldDefault
 		return err
 	}
 	_ = s.vault.Delete(CredentialPasswordKey(id))
@@ -504,8 +552,13 @@ func (s *Store) SetDefaultCredential(id string) error {
 			return fmt.Errorf(i18n.L("凭据不存在：%s"), id)
 		}
 	}
+	old := s.cfg.Settings.DefaultCredentialID
 	s.cfg.Settings.DefaultCredentialID = id
-	return s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Settings.DefaultCredentialID = old
+		return err
+	}
+	return nil
 }
 
 // Groups returns the managed groups. A group may exist before any host
@@ -533,14 +586,23 @@ func (s *Store) UpsertOrchestration(o model.OrchestrationConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	o = CloneOrchestration(o)
+	old := append([]model.OrchestrationConfig(nil), s.cfg.Flows...)
 	for i := range s.cfg.Flows {
 		if s.cfg.Flows[i].ID == o.ID {
 			s.cfg.Flows[i] = o
-			return s.save()
+			if err := s.save(); err != nil {
+				s.cfg.Flows = old
+				return err
+			}
+			return nil
 		}
 	}
 	s.cfg.Flows = append(s.cfg.Flows, o)
-	return s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Flows = old
+		return err
+	}
+	return nil
 }
 
 // DeleteOrchestration removes a saved workflow. Existing result files stay on
@@ -548,7 +610,8 @@ func (s *Store) UpsertOrchestration(o model.OrchestrationConfig) error {
 func (s *Store) DeleteOrchestration(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := s.cfg.Flows[:0]
+	old := append([]model.OrchestrationConfig(nil), s.cfg.Flows...)
+	out := make([]model.OrchestrationConfig, 0, len(s.cfg.Flows))
 	found := false
 	for _, o := range s.cfg.Flows {
 		if o.ID == id {
@@ -561,7 +624,11 @@ func (s *Store) DeleteOrchestration(id string) error {
 		return fmt.Errorf(i18n.L("编排不存在：%s"), id)
 	}
 	s.cfg.Flows = out
-	return s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Flows = old
+		return err
+	}
+	return nil
 }
 
 // Tasks returns saved task bindings in creation order.
@@ -580,21 +647,31 @@ func (s *Store) UpsertTask(t model.TaskConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	t = CloneTask(t)
+	old := append([]model.TaskConfig(nil), s.cfg.Tasks...)
 	for i := range s.cfg.Tasks {
 		if s.cfg.Tasks[i].ID == t.ID {
 			s.cfg.Tasks[i] = t
-			return s.save()
+			if err := s.save(); err != nil {
+				s.cfg.Tasks = old
+				return err
+			}
+			return nil
 		}
 	}
 	s.cfg.Tasks = append(s.cfg.Tasks, t)
-	return s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Tasks = old
+		return err
+	}
+	return nil
 }
 
 // DeleteTask removes one task. Downloaded result files stay on disk.
 func (s *Store) DeleteTask(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := s.cfg.Tasks[:0]
+	old := append([]model.TaskConfig(nil), s.cfg.Tasks...)
+	out := make([]model.TaskConfig, 0, len(s.cfg.Tasks))
 	found := false
 	for _, t := range s.cfg.Tasks {
 		if t.ID == id {
@@ -607,7 +684,11 @@ func (s *Store) DeleteTask(id string) error {
 		return fmt.Errorf(i18n.L("任务不存在：%s"), id)
 	}
 	s.cfg.Tasks = out
-	return s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Tasks = old
+		return err
+	}
+	return nil
 }
 
 func CloneTask(t model.TaskConfig) model.TaskConfig {
@@ -649,8 +730,13 @@ func (s *Store) AddGroup(name string) error {
 			return nil
 		}
 	}
+	old := append([]string(nil), s.cfg.Groups...)
 	s.cfg.Groups = append(s.cfg.Groups, name)
-	return s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Groups = old
+		return err
+	}
+	return nil
 }
 
 // RemoveGroup deletes a managed group. Hosts in it are moved to the
@@ -662,7 +748,10 @@ func (s *Store) RemoveGroup(name string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := s.cfg.Groups[:0]
+	oldGroups := append([]string(nil), s.cfg.Groups...)
+	oldSettings := s.cfg.Settings
+	oldHosts := append([]model.HostConfig(nil), s.cfg.Hosts...)
+	out := make([]string, 0, len(s.cfg.Groups))
 	for _, g := range s.cfg.Groups {
 		if g != name {
 			out = append(out, g)
@@ -678,7 +767,13 @@ func (s *Store) RemoveGroup(name string) error {
 			s.cfg.Hosts[i].UpdatedAt = time.Now()
 		}
 	}
-	return s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Groups = oldGroups
+		s.cfg.Settings = oldSettings
+		s.cfg.Hosts = oldHosts
+		return err
+	}
+	return nil
 }
 
 // RenameGroup renames a managed group and moves its hosts and SSH sync
@@ -707,6 +802,9 @@ func (s *Store) RenameGroup(oldName, newName string) error {
 	if exists {
 		return fmt.Errorf(i18n.L("分组「%s」已存在"), newName)
 	}
+	oldGroups := append([]string(nil), s.cfg.Groups...)
+	oldSettings := s.cfg.Settings
+	oldHosts := append([]model.HostConfig(nil), s.cfg.Hosts...)
 	replaced := false
 	out := make([]string, 0, len(s.cfg.Groups))
 	for _, g := range s.cfg.Groups {
@@ -730,7 +828,13 @@ func (s *Store) RenameGroup(oldName, newName string) error {
 			s.cfg.Hosts[i].UpdatedAt = time.Now()
 		}
 	}
-	return s.save()
+	if err := s.save(); err != nil {
+		s.cfg.Groups = oldGroups
+		s.cfg.Settings = oldSettings
+		s.cfg.Hosts = oldHosts
+		return err
+	}
+	return nil
 }
 
 // KnownHost returns the pinned fingerprint of address, "" when the host was
@@ -745,8 +849,17 @@ func (s *Store) KnownHost(address string) string {
 func (s *Store) RememberKnownHost(address, fingerprint string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	old, had := s.cfg.KnownHosts[address]
 	s.cfg.KnownHosts[address] = fingerprint
-	return s.save()
+	if err := s.save(); err != nil {
+		if had {
+			s.cfg.KnownHosts[address] = old
+		} else {
+			delete(s.cfg.KnownHosts, address)
+		}
+		return err
+	}
+	return nil
 }
 
 // ForgetKnownHost removes a pinned fingerprint, so the next connection
@@ -754,8 +867,15 @@ func (s *Store) RememberKnownHost(address, fingerprint string) error {
 func (s *Store) ForgetKnownHost(address string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	old, had := s.cfg.KnownHosts[address]
 	delete(s.cfg.KnownHosts, address)
-	return s.save()
+	if err := s.save(); err != nil {
+		if had {
+			s.cfg.KnownHosts[address] = old
+		}
+		return err
+	}
+	return nil
 }
 
 // Vault keeps secrets encrypted at rest: AES-256-GCM with a random key kept
@@ -770,6 +890,15 @@ type Vault struct {
 }
 
 func openVault(path, keyPath string) (*Vault, error) {
+	if _, err := os.Stat(path); err == nil {
+		if _, keyErr := os.Stat(keyPath); errors.Is(keyErr, os.ErrNotExist) {
+			// The vault is still there but its key is gone. Generating a new
+			// key here would silently replace the only chance of restoring
+			// the old key from a backup, and every existing secret would
+			// become undecryptable. Refuse and let the user restore the key.
+			return nil, fmt.Errorf(i18n.L("凭据密钥 %s 丢失，无法打开已有凭据库"), keyPath)
+		}
+	}
 	key, err := loadOrCreateKey(keyPath)
 	if err != nil {
 		return nil, err
@@ -809,10 +938,20 @@ func openVault(path, keyPath string) (*Vault, error) {
 
 func loadOrCreateKey(path string) ([]byte, error) {
 	data, err := os.ReadFile(path)
-	if err == nil && len(data) == 32 {
+	if err == nil {
+		if len(data) != 32 {
+			// Never overwrite an existing key just because its length is
+			// wrong. Doing so makes every existing vault entry permanently
+			// undecryptable and looks like data loss to the user.
+			return nil, fmt.Errorf(i18n.L("凭据密钥 %s 长度无效"), path)
+		}
+		// Repair a key file copied from a backup or created by an older
+		// version with wider permissions. A readable vault.key defeats the
+		// at-rest encryption, so this must not stay world-readable.
+		_ = os.Chmod(path, 0o600)
 		return data, nil
 	}
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	if !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf(i18n.L("读取凭据密钥失败：%w"), err)
 	}
 	key := make([]byte, 32)
@@ -842,12 +981,25 @@ func (v *Vault) Has(key string) bool { return v.Get(key) != "" }
 func (v *Vault) Set(key, value string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	old, hadOld := v.items[key]
 	if value == "" {
 		delete(v.items, key)
 	} else {
 		v.items[key] = value
 	}
-	return v.saveLocked()
+	if err := v.saveLocked(); err != nil {
+		// saveLocked writes the whole map. If it fails, the in-memory map
+		// must not disagree with the on-disk vault: a later unrelated save
+		// would otherwise silently promote a change the caller was told had
+		// failed.
+		if hadOld {
+			v.items[key] = old
+		} else {
+			delete(v.items, key)
+		}
+		return err
+	}
+	return nil
 }
 
 // Delete removes a secret.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -63,6 +64,10 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		return h.app.Summary(hc), nil
 	}
 	address := strings.TrimSpace(in.Address)
+	username := strings.TrimSpace(in.Username)
+	if strings.HasPrefix(username, "-") || strings.ContainsAny(username, "@ \t\r\n\x00") {
+		return HostSummary{}, errors.New(L("用户名包含非法字符"))
+	}
 	serialDevice := strings.TrimSpace(in.SerialPort)
 	port := in.Port
 	if protocol == ProtocolSerial {
@@ -73,6 +78,21 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 	} else {
 		if address == "" {
 			return HostSummary{}, errors.New(L("请填写主机地址"))
+		}
+		// These values become a command-line target for the system ssh
+		// helper used by local SFTP, and an @ in an address would silently
+		// change the user part. Reject them at the model boundary.
+		if strings.HasPrefix(address, "-") || strings.ContainsAny(address, " \t\r\n\x00@") {
+			return HostSummary{}, errors.New(L("主机地址包含非法字符"))
+		}
+		// The port has its own field. A colon in a non-IPv6 address is
+		// usually a pasted host:port pair and would be passed to ssh as one
+		// opaque target; reject it instead of guessing.
+		if strings.Contains(address, ":") {
+			ip, err := netip.ParseAddr(strings.Trim(address, "[]"))
+			if err != nil || !ip.Is6() {
+				return HostSummary{}, errors.New(L("主机地址包含非法字符"))
+			}
 		}
 		if port == 0 {
 			port = hostproto.DefaultPort(protocol)
@@ -220,9 +240,9 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		Address:              address,
 		Port:                 port,
 		SerialPort:           serialDevice,
-		Username:             strings.TrimSpace(in.Username),
+		Username:             username,
 		CredentialID:         credentialID,
-		Group:                strings.TrimSpace(in.Group),
+		Group:                normalizeGroupName(in.Group),
 		AuthMode:             mode,
 		KeyPath:              keyPath,
 		CertificatePath:      expandHome(strings.TrimSpace(in.CertificatePath)),
@@ -301,7 +321,12 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		hc.ProxyAddress = ""
 		hc.ProxyPort = 0
 		hc.ProxyUsername = ""
-		hc.FTPS = false
+		if protocol != ProtocolFTP {
+			// FTPS is an FTP transport flag. Saving an FTP host must not
+			// silently turn explicit TLS off just because the protocol is
+			// not SSH.
+			hc.FTPS = false
+		}
 		hc.LoginBlockID = ""
 		hc.KeepAliveInterval = 0
 		hc.KeepAliveCountMax = 0
@@ -309,45 +334,75 @@ func (h *Hosts) Save(in HostInput) (HostSummary, error) {
 		hc.AutoTrustHostKey = false
 	}
 	touch(&hc)
+	vault := h.app.Store.Vault()
+	secretKeys := []string{
+		hostPasswordKey(id),
+		hostPassphraseKey(id),
+		hostRootPasswordKey(id),
+		hostProxyPasswordKey(id),
+	}
+	oldSecrets := make(map[string]string, len(secretKeys))
+	for _, key := range secretKeys {
+		oldSecrets[key] = vault.Get(key)
+	}
 	if err := h.app.Store.UpsertHost(hc); err != nil {
 		return HostSummary{}, err
 	}
-	vault := h.app.Store.Vault()
+	// Config and vault are separate files, so a vault failure after the host
+	// record was written must put the host and every touched secret back.
+	// Otherwise the page reports a failed save while config.json already
+	// names a password that was never persisted.
+	rollback := func(cause error) (HostSummary, error) {
+		if existing != nil {
+			_ = h.app.Store.UpsertHost(*existing)
+		} else {
+			_ = h.app.Store.DeleteHost(id)
+		}
+		for key, value := range oldSecrets {
+			_ = vault.Set(key, value)
+		}
+		return HostSummary{}, cause
+	}
 	if existing != nil && hostproto.NormalizeProtocol(existing.Protocol) != protocol {
 		// A password saved for SSH is not an FTP password. Changing the
 		// protocol starts with a clean secret store unless the form supplies
 		// a new password below.
-		_ = vault.Delete(hostPasswordKey(id))
-		_ = vault.Delete(hostPassphraseKey(id))
-		_ = vault.Delete(hostRootPasswordKey(id))
-		_ = vault.Delete(hostProxyPasswordKey(id))
+		for _, key := range secretKeys {
+			if err := vault.Delete(key); err != nil {
+				return rollback(err)
+			}
+		}
 	}
 	if in.PasswordChanged && (protocol == ProtocolSSH || protocol == ProtocolFTP) {
 		if err := vault.Set(hostPasswordKey(id), in.Password); err != nil {
-			return HostSummary{}, err
+			return rollback(err)
 		}
 	}
 	if in.KeyPassphraseChanged && protocol == ProtocolSSH {
 		if err := vault.Set(hostPassphraseKey(id), in.KeyPassphrase); err != nil {
-			return HostSummary{}, err
+			return rollback(err)
 		}
 	}
 	if in.RootPasswordChanged && protocol == ProtocolSSH {
 		if err := vault.Set(hostRootPasswordKey(id), in.RootPassword); err != nil {
-			return HostSummary{}, err
+			return rollback(err)
 		}
 	}
 	if protocol == ProtocolSSH && hc.ProxyType != "" {
 		if in.ProxyPasswordChanged {
 			if err := vault.Set(hostProxyPasswordKey(id), in.ProxyPassword); err != nil {
-				return HostSummary{}, err
+				return rollback(err)
 			}
 		}
 	} else {
-		_ = vault.Delete(hostProxyPasswordKey(id))
+		if err := vault.Delete(hostProxyPasswordKey(id)); err != nil {
+			return rollback(err)
+		}
 	}
 	if hc.Group != "" {
-		_ = h.app.Store.AddGroup(hc.Group)
+		if err := h.app.Store.AddGroup(hc.Group); err != nil {
+			return rollback(err)
+		}
 	}
 	// Credentials, protocol or the address may have changed: start over.
 	h.app.Hub.Disconnect(id)

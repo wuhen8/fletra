@@ -133,7 +133,7 @@ func ftpList(ctx context.Context, f *Files, hostID, dir, knownHome string) (Dire
 	}
 	entries := make([]FileEntry, 0, len(infos))
 	for _, info := range infos {
-		if info.Name == "" || info.Name == "." || info.Name == ".." {
+		if !validRemoteEntryName(info.Name) {
 			continue
 		}
 		entries = append(entries, FileEntry{
@@ -413,7 +413,10 @@ func ftpRemove(ctx context.Context, f *Files, hostID, remotePath string, recursi
 		if !recursive {
 			return errors.New(L("这是文件夹：确认删除时请使用递归删除"))
 		}
-		if err := client.RemoveDirRecur(remotePath); err != nil {
+		if strings.Trim(remotePath, "/") == "" {
+			return errors.New(L("不能删除根目录"))
+		}
+		if err := ftpRemoveAll(client, remotePath); err != nil {
 			return fmt.Errorf(L("删除目录失败：%w"), err)
 		}
 		return nil
@@ -422,6 +425,38 @@ func ftpRemove(ctx context.Context, f *Files, hostID, remotePath string, recursi
 		return fmt.Errorf(L("删除文件失败：%w"), err)
 	}
 	return nil
+}
+
+// ftpRemoveAll recursively removes a directory without trusting server-supplied
+// entry names. The FTP client library's RemoveDirRecur joins names from List
+// and would follow a malicious `..` name outside the selected tree.
+func ftpRemoveAll(client *ftp.ServerConn, dir string) error {
+	infos, err := client.List(dir)
+	if err != nil {
+		return err
+	}
+	for _, info := range infos {
+		if !validRemoteEntryName(info.Name) {
+			return fmt.Errorf(L("远端目录包含非法文件名：%s"), info.Name)
+		}
+		p := path.Join(dir, info.Name)
+		if info.Type == ftp.EntryTypeLink {
+			if err := client.Delete(p); err != nil {
+				return err
+			}
+			continue
+		}
+		if ftpIsDir(info) {
+			if err := ftpRemoveAll(client, p); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := client.Delete(p); err != nil {
+			return err
+		}
+	}
+	return client.RemoveDir(dir)
 }
 
 func ftpRename(ctx context.Context, f *Files, hostID, from, to string) error {
@@ -453,10 +488,7 @@ func ftpDownloadFolder(ctx context.Context, f *Files, hostID, remotePath, localZ
 	if root == "" {
 		root = "/"
 	}
-	name := path.Base(root)
-	if name == "." || name == "/" || name == "" {
-		name = "download"
-	}
+	name := safeRemoteArchiveName(path.Base(root))
 	return atomicfile.WriteLocal(localZip, 0o644, func(dst *os.File) error {
 		zw := zip.NewWriter(dst)
 		rootHdr := &zip.FileHeader{Name: name + "/", Method: zip.Store}
@@ -488,7 +520,7 @@ func zipFTPFolder(ctx context.Context, client *ftp.ServerConn, zw *zip.Writer, r
 			return errors.New(L("已取消"))
 		}
 		name := info.Name
-		if name == "" || strings.ContainsAny(name, "/\x00") || name == ".." || name == "." {
+		if !validRemoteEntryName(name) {
 			continue
 		}
 		remote := path.Join(remoteDir, name)

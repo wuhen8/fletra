@@ -188,10 +188,14 @@ func (b *Batch) uploadAllWithOverwrite(ctx context.Context, hostIDs []string, re
 				return
 			}
 			defer func() { <-sem }()
-			client, err := b.app.Hub.SFTP(runCtx, id)
+			files := &Files{app: b.app}
+			client, owned, err := files.openTransferClient(runCtx, id)
 			if err != nil {
 				send(UploadEvent{HostID: id, Kind: "error", Error: err.Error()})
 				return
+			}
+			if owned {
+				defer client.Close()
 			}
 			if !overwrite {
 				conflicts, checkErr := uploadConflictsWithClient(runCtx, client, remoteDir, localPaths)

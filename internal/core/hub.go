@@ -125,7 +125,12 @@ func hostAddress(hc HostConfig) string {
 	if port == 0 {
 		port = hostproto.DefaultPort(hc.Protocol)
 	}
-	return net.JoinHostPort(hc.Address, strconv.Itoa(port))
+	addr := strings.TrimSpace(hc.Address)
+	// Pasting the common bracketed IPv6 form must not become `[[::1]]`.
+	if strings.HasPrefix(addr, "[") && strings.HasSuffix(addr, "]") {
+		addr = addr[1 : len(addr)-1]
+	}
+	return net.JoinHostPort(addr, strconv.Itoa(port))
 }
 
 func (h *Hub) hostAddr(hc HostConfig) string { return hostAddress(hc) }
@@ -700,6 +705,12 @@ func (h *Hub) DisconnectAll() {
 	for _, sh := range h.shells {
 		ids[sh.HostID] = true
 	}
+	// A local-SSH control channel can outlive its terminal and has no entry
+	// in conns/terminals. Include it so closing the app (or rotating
+	// credentials) does not leave an ssh helper process behind.
+	for id := range h.controls {
+		ids[id] = true
+	}
 	h.mu.Unlock()
 	for id := range ids {
 		h.Disconnect(id)
@@ -885,6 +896,20 @@ func (h *Hub) SFTPKey(ctx context.Context, hostID, key string) (*sftp.Client, er
 	}
 	conn.sftp = client
 	sftpOwners.Store(client, conn)
+	// A server can close the SFTP subsystem while the SSH connection and its
+	// shell remain healthy. Wait publishes that event; clear the cache so the
+	// next file-browser call opens a fresh channel instead of returning the
+	// dead one forever.
+	go func() {
+		_ = client.Wait()
+		conn.mu.Lock()
+		if conn.sftp == client {
+			conn.sftp = nil
+			sftpOwners.Delete(client)
+		}
+		conn.mu.Unlock()
+		_ = client.Close()
+	}()
 	return client, nil
 }
 
@@ -987,7 +1012,11 @@ func (h *Hub) OpenShellKey(ctx context.Context, hostID, key string, cols, rows i
 	}
 	sess, err := client.NewSession()
 	if err != nil {
-		h.drop(conn, L("创建终端失败：")+err.Error())
+		// A server can refuse a new channel because of MaxSessions or a
+		// per-user limit while the connection and the existing terminals are
+		// perfectly healthy. Dropping the shared connection here would close
+		// every other tab on this host; let the keepalive decide whether the
+		// transport itself is dead.
 		return ShellInfo{}, fmt.Errorf(L("创建终端失败：%w"), err)
 	}
 	modes := ssh.TerminalModes{

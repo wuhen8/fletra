@@ -29,6 +29,7 @@ type proxyCommandConn struct {
 	stderr     *proxyCommandStderr
 	stderrDone chan struct{}
 	done       chan struct{}
+	waitMu     sync.Mutex
 	waitErr    error
 	target     string
 
@@ -188,7 +189,10 @@ func safeProxyToken(value string) bool {
 }
 
 func (c *proxyCommandConn) wait() {
-	c.waitErr = c.cmd.Wait()
+	err := c.cmd.Wait()
+	c.waitMu.Lock()
+	c.waitErr = err
+	c.waitMu.Unlock()
 	close(c.done)
 }
 
@@ -231,16 +235,19 @@ func (c *proxyCommandConn) commandError() error {
 	case <-time.After(200 * time.Millisecond):
 	}
 	msg := c.stderr.String()
-	if c.waitErr == nil {
+	c.waitMu.Lock()
+	waitErr := c.waitErr
+	c.waitMu.Unlock()
+	if waitErr == nil {
 		if msg == "" {
 			return errors.New(L("代理命令已退出"))
 		}
 		return fmt.Errorf(L("代理命令已退出：%s"), msg)
 	}
 	if msg == "" {
-		return fmt.Errorf(L("代理命令已退出：%w"), c.waitErr)
+		return fmt.Errorf(L("代理命令已退出：%w"), waitErr)
 	}
-	return fmt.Errorf(L("代理命令已退出：%w：%s"), c.waitErr, msg)
+	return fmt.Errorf(L("代理命令已退出：%w：%s"), waitErr, msg)
 }
 
 func (c *proxyCommandConn) Close() error {

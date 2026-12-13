@@ -1481,6 +1481,7 @@
   "结果文件 %d 个": "%d result file(s)",
   "结果文件数": "Result files",
   "结果路径不能是工作目录的上级目录": "A result path cannot be a parent of the work directory",
+  "结果路径不能跳出任务目录：%s": "Result path cannot escape the task directory: %s",
   "结果路径为空": "Result path is empty",
   "结果路径包含非法字符：%s": "Result path contains invalid characters: %s",
   "继续": "Resume",

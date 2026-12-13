@@ -323,10 +323,13 @@ func splitSSHFields(s string) []string {
 }
 
 func sshBlockMatches(patterns []string, alias string) bool {
+	// OpenSSH matches Host patterns case-insensitively, while the alias
+	// itself keeps its original spelling in config.json.
+	alias = strings.ToLower(alias)
 	positive := false
 	for _, p := range patterns {
 		neg := strings.HasPrefix(p, "!")
-		p = strings.TrimPrefix(p, "!")
+		p = strings.ToLower(strings.TrimPrefix(p, "!"))
 		matched, _ := path.Match(p, alias)
 		if neg && matched {
 			return false

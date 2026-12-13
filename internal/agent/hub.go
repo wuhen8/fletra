@@ -798,9 +798,14 @@ func (h *AgentHub) ensureMasterKey() (ed25519.PrivateKey, error) {
 	vault := h.store.Vault()
 	raw := vault.Get(store.MQTTMasterKeyKey())
 	if raw != "" {
-		if key, err := parseAgentMasterKey(raw); err == nil {
-			return key, nil
+		key, err := parseAgentMasterKey(raw)
+		if err != nil {
+			// Never replace a damaged stored key silently: doing so would
+			// invalidate every agent that still trusts the old public key.
+			// The user can explicitly regenerate from the settings page.
+			return nil, fmt.Errorf(i18n.L("Agent 主密钥无法解析，已拒绝自动更换：%w"), err)
 		}
+		return key, nil
 	}
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {

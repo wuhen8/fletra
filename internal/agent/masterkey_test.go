@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/wuhen8/fletra/internal/agentproto"
+	"github.com/wuhen8/fletra/internal/store"
 )
 
 func TestAgentMasterKeyManualImport(t *testing.T) {
@@ -57,5 +58,19 @@ func TestAgentMasterKeyManualImport(t *testing.T) {
 	broken[len(broken)-1] ^= 0xff
 	if _, err := hub.SetMasterKey(hex.EncodeToString(broken)); err == nil {
 		t.Fatal("private key with a mismatched public half was accepted")
+	}
+}
+
+func TestCorruptStoredMasterKeyIsNotRotatedSilently(t *testing.T) {
+	hub := newAgentTestHub(t)
+	const broken = "not-a-valid-private-key"
+	if err := hub.store.Vault().Set(store.MQTTMasterKeyKey(), broken); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := hub.EnsureMasterKey(); err == nil {
+		t.Fatal("corrupt stored key was replaced instead of reported")
+	}
+	if got := hub.store.Vault().Get(store.MQTTMasterKeyKey()); got != broken {
+		t.Fatalf("corrupt key was overwritten: %q", got)
 	}
 }

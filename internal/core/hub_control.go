@@ -3,9 +3,13 @@ package core
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"net/netip"
 	"os/exec"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/pkg/sftp"
 )
@@ -18,6 +22,37 @@ type controlConn struct {
 	cmd    *exec.Cmd
 	cancel context.CancelFunc
 	stderr bytes.Buffer
+}
+
+// localSSHTarget builds the user@host argument for the system ssh helper.
+// OpenSSH accepts IPv6 literals only in brackets, so a bare `::1` would be
+// parsed as host `:` and port `:1`. Usernames cannot contain `@` or shell
+// separators because that would change which side is the host.
+func localSSHTarget(host HostConfig) (string, error) {
+	address := strings.TrimSpace(host.Address)
+	if strings.HasPrefix(address, "[") && strings.HasSuffix(address, "]") {
+		address = strings.TrimSpace(address[1 : len(address)-1])
+	}
+	if strings.Contains(address, ":") {
+		ip, err := netip.ParseAddr(address)
+		if err != nil || !ip.Is6() {
+			return "", errors.New(L("主机地址包含非法字符"))
+		}
+	}
+	if ip, err := netip.ParseAddr(address); err == nil && ip.Is6() {
+		address = "[" + address + "]"
+	}
+	user := strings.TrimSpace(host.Username)
+	if strings.HasPrefix(user, "-") || strings.ContainsAny(user, "@ \t\r\n\x00") {
+		return "", errors.New(L("用户名包含非法字符"))
+	}
+	if address == "" || strings.HasPrefix(address, "-") || strings.ContainsAny(address, " \t\r\n\x00@") {
+		return "", errors.New(L("主机地址包含非法字符"))
+	}
+	if user != "" {
+		return user + "@" + address, nil
+	}
+	return address, nil
 }
 
 func (h *Hub) controlClient(ctx context.Context, hostID, socket string) (*sftp.Client, error) {
@@ -37,9 +72,9 @@ func (h *Hub) controlClient(ctx context.Context, hostID, socket string) (*sftp.C
 	if err != nil {
 		return nil, fmt.Errorf(L("找不到系统 ssh：%w"), err)
 	}
-	target := host.Address
-	if host.Username != "" {
-		target = host.Username + "@" + target
+	target, err := localSSHTarget(host)
+	if err != nil {
+		return nil, err
 	}
 	args := []string{"-S", socket, "-T", "-o", "ControlMaster=no", "-o", "ControlPath=" + socket}
 	if host.Port != 0 && host.Port != 22 {
@@ -49,6 +84,16 @@ func (h *Hub) controlClient(ctx context.Context, hostID, socket string) (*sftp.C
 
 	runCtx, cancel := context.WithCancel(context.Background())
 	cmd := exec.CommandContext(runCtx, sshPath, args...)
+	// NewClientPipe performs the SFTP handshake on the pipes. A server that
+	// accepts TCP but never speaks would block this call forever; kill the
+	// helper if the handshake takes too long.
+	startupTimer := time.AfterFunc(20*time.Second, func() {
+		cancel()
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+		}
+	})
+	defer startupTimer.Stop()
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		cancel()
@@ -78,10 +123,14 @@ func (h *Hub) controlClient(ctx context.Context, hostID, socket string) (*sftp.C
 	}
 	c.client = client
 	h.mu.Lock()
-	if old := h.controls[hostID]; old != nil {
+	if old := h.controls[hostID]; old != nil && old.client != nil {
+		// Another caller won the race while this helper was handshaking.
+		// Keep the established one and discard the duplicate instead of
+		// closing a client that the other caller is already using.
+		existing := old.client
 		h.mu.Unlock()
-		closeControl(old)
-		h.mu.Lock()
+		closeControl(c)
+		return existing, nil
 	}
 	h.controls[hostID] = c
 	h.mu.Unlock()
@@ -92,6 +141,19 @@ func (h *Hub) controlClient(ctx context.Context, hostID, socket string) (*sftp.C
 			delete(h.controls, hostID)
 		}
 		h.mu.Unlock()
+	}()
+	// The helper process can stay alive while the SFTP subsystem itself
+	// reports EOF. Wait clears the cache on that event too, so the next file
+	// operation does not receive a permanently dead cached client.
+	go func() {
+		_ = client.Wait()
+		h.mu.Lock()
+		if h.controls[hostID] == c && c.client == client {
+			c.client = nil
+			delete(h.controls, hostID)
+		}
+		h.mu.Unlock()
+		_ = client.Close()
 	}()
 	return client, nil
 }

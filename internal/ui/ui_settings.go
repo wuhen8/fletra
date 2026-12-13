@@ -179,22 +179,30 @@ func (d *desk) saveSettings(quiet bool) bool {
 		v.TaskLogSuccessDir = expandHome(v.TaskLogSuccessDir)
 		v.TaskLogFailureDir = expandHome(v.TaskLogFailureDir)
 	}
-	if err := d.app.Store.SetSettings(v); err != nil {
-		d.settingsErr = err.Error()
-		return false
-	}
+	vault := d.app.Store.Vault()
+	oldMQTTPassword := vault.Get(mqttPasswordKey())
+	passwordChanged := d.mqttClearPassword || strings.TrimSpace(d.mqttPassword) != ""
 	if d.mqttClearPassword {
-		if err := d.app.Store.Vault().Delete(mqttPasswordKey()); err != nil {
+		if err := vault.Delete(mqttPasswordKey()); err != nil {
 			d.settingsErr = L("清除 MQTT 密码失败：") + err.Error()
 			return false
 		}
 	} else if strings.TrimSpace(d.mqttPassword) != "" {
-		if err := d.app.Store.Vault().Set(mqttPasswordKey(), d.mqttPassword); err != nil {
+		if err := vault.Set(mqttPasswordKey(), d.mqttPassword); err != nil {
 			d.settingsErr = L("保存 MQTT 密码失败：") + err.Error()
 			return false
 		}
 	}
-	passwordChanged := d.mqttClearPassword || strings.TrimSpace(d.mqttPassword) != ""
+	if err := d.app.Store.SetSettings(v); err != nil {
+		// Keep the settings file and the vault in agreement: a failed config
+		// write must not leave a new broker password behind, and a failed
+		// password write must be reported before config changes land.
+		if passwordChanged {
+			_ = vault.Set(mqttPasswordKey(), oldMQTTPassword)
+		}
+		d.settingsErr = err.Error()
+		return false
+	}
 	d.mqttPassword = ""
 	d.mqttClearPassword = false
 	d.mqttShowPassword = false

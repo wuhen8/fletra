@@ -239,6 +239,11 @@ func TestFlowCommandAndArtifactPath(t *testing.T) {
 	if err != nil || remote != "/var/log/app.log" || local != "root/var/log/app.log" {
 		t.Fatalf("absolute artifact = %q %q %v", remote, local, err)
 	}
+	for _, raw := range []string{"../outside", "../../config.json", "..\\windows", "./../outside"} {
+		if _, _, err := flowArtifactPath("/home/u", "/tmp/work", raw); err == nil {
+			t.Fatalf("artifact traversal %q was accepted", raw)
+		}
+	}
 }
 
 func TestFlowZipDirectory(t *testing.T) {
