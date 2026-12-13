@@ -149,7 +149,7 @@ Host both
 		t.Fatalf("both = %+v", h)
 	}
 	joined := strings.Join(got.Warnings, " ")
-	if !strings.Contains(joined, "默认不执行") || !strings.Contains(joined, "使用 ProxyJump") {
+	if !strings.Contains(joined, "使用 ProxyJump") {
 		t.Fatalf("warnings = %v", got.Warnings)
 	}
 }

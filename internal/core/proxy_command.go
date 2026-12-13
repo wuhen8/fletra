@@ -64,6 +64,7 @@ func (h *Hub) dialProxyCommand(ctx context.Context, host HostConfig, loginUser, 
 	}
 	stderr := &proxyCommandStderr{}
 	cmd.Env = os.Environ()
+	configureProxyCommand(cmd)
 	if err := cmd.Start(); err != nil {
 		_ = stdin.Close()
 		_ = stdout.Close()
@@ -251,9 +252,7 @@ func (c *proxyCommandConn) Close() error {
 		_ = c.stdin.Close()
 		_ = c.stdout.Close()
 		_ = c.stderrPipe.Close()
-		if c.cmd.Process != nil {
-			_ = c.cmd.Process.Kill()
-		}
+		terminateProxyCommand(c.cmd)
 		select {
 		case <-c.done:
 		case <-time.After(5 * time.Second):

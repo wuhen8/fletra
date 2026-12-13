@@ -230,6 +230,10 @@ type HostConfig struct {
 	// the user confirms them in the host editor.
 	ProxyCommand        string `json:"proxyCommand,omitempty"`
 	ProxyCommandEnabled bool   `json:"proxyCommandEnabled,omitempty"`
+	// ProxyCommandImported marks that an SSH config sync has already consumed
+	// this field. Later syncs must not overwrite a command the user confirmed
+	// or edited, matching Motty's first-import behavior.
+	ProxyCommandImported bool `json:"proxyCommandImported,omitempty"`
 	// ProxyType routes SSH through a SOCKS5 or HTTP CONNECT proxy: "socks5"
 	// or "http". Empty connects directly. ProxyJump and a proxy combine:
 	// the first jump is dialed through the proxy.
@@ -333,6 +337,7 @@ type HostInput struct {
 	ProxyJump            string `json:"proxyJump"`
 	ProxyCommand         string `json:"proxyCommand,omitempty"`
 	ProxyCommandEnabled  bool   `json:"proxyCommandEnabled,omitempty"`
+	ProxyCommandImported bool   `json:"proxyCommandImported,omitempty"`
 	ProxyType            string `json:"proxyType,omitempty"`
 	ProxyAddress         string `json:"proxyAddress,omitempty"`
 	ProxyPort            int    `json:"proxyPort,omitempty"`

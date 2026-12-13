@@ -77,40 +77,61 @@ func (h *Hosts) SyncSSHConfig(path, group string) (SSHConfigSyncResult, error) {
 		if port == 0 {
 			port = 22
 		}
+		proxyJump := strings.TrimSpace(item.ProxyJump)
 		loginBlockID := ""
+		proxyCommand := strings.TrimSpace(item.ProxyCommand)
 		proxyCommandEnabled := false
+		proxyCommandImported := true
 		if found {
 			loginBlockID = existing.LoginBlockID
-			// Re-syncing the same imported command must not silently disable a
-			// command the user has already confirmed. A changed command starts
-			// unconfirmed again.
-			if existing.ProxyCommandEnabled &&
-				strings.TrimSpace(existing.ProxyCommand) == strings.TrimSpace(item.ProxyCommand) {
-				proxyCommandEnabled = true
+			// Motty consumes ProxyCommand only the first time a host enters the
+			// app. An existing command (including one saved before this marker
+			// existed) is a user-visible value; later SSH config edits must not
+			// overwrite it or silently re-enable it.
+			alreadyImported := existing.ProxyCommandImported || strings.TrimSpace(existing.ProxyCommand) != ""
+			if alreadyImported {
+				proxyCommand = existing.ProxyCommand
+				proxyCommandEnabled = existing.ProxyCommandEnabled
+				if strings.TrimSpace(existing.ProxyCommand) != strings.TrimSpace(item.ProxyCommand) {
+					result.Warnings = append(result.Warnings, fmt.Sprintf("%s：%s", name, L("SSH 配置中的代理命令已变化；按首次导入规则保留主机中的命令")))
+				}
+				if proxyCommand != "" && proxyCommandEnabled && proxyJump != "" {
+					// The host already owns a proxy command, so a newly added
+					// ProxyJump would be rejected by Save as a conflicting route.
+					// Keep the command and report the ignored file change instead
+					// of dropping the whole host from the sync.
+					result.Warnings = append(result.Warnings, fmt.Sprintf("%s：%s", name, L("SSH 配置新增了跳板机；主机保留代理命令，已忽略配置文件中的跳板机")))
+					proxyJump = ""
+				}
 			}
 		}
+		if proxyCommand != "" && (!found || !existing.ProxyCommandImported) {
+			result.Warnings = append(result.Warnings, fmt.Sprintf("%s：%s", name, L("ProxyCommand 只在主机首次导入时带入；默认不执行，需在主机编辑器中确认")))
+		}
 		in := HostInput{
-			Name:                name,
-			Address:             address,
-			Port:                port,
-			Username:            strings.TrimSpace(item.User),
-			Group:               group,
-			AuthMode:            AuthAuto,
-			KeyPath:             item.IdentityFile,
-			CertificatePath:     item.CertificateFile,
-			ProxyJump:           item.ProxyJump,
-			ProxyCommand:        item.ProxyCommand,
-			ProxyCommandEnabled: proxyCommandEnabled,
-			KeepAliveInterval:   item.KeepAliveInterval,
-			KeepAliveCountMax:   item.KeepAliveCountMax,
-			KeepAliveDisabled:   item.KeepAliveDisabled,
-			LoginBlockID:        loginBlockID,
-			Source:              "ssh-config",
+			Name:                 name,
+			Address:              address,
+			Port:                 port,
+			Username:             strings.TrimSpace(item.User),
+			Group:                group,
+			AuthMode:             AuthAuto,
+			KeyPath:              item.IdentityFile,
+			CertificatePath:      item.CertificateFile,
+			ProxyJump:            proxyJump,
+			ProxyCommand:         proxyCommand,
+			ProxyCommandEnabled:  proxyCommandEnabled,
+			ProxyCommandImported: proxyCommandImported,
+			KeepAliveInterval:    item.KeepAliveInterval,
+			KeepAliveCountMax:    item.KeepAliveCountMax,
+			KeepAliveDisabled:    item.KeepAliveDisabled,
+			LoginBlockID:         loginBlockID,
+			Source:               "ssh-config",
 		}
 		if found {
 			in.ID = existing.ID
 		}
-		if _, err := h.Save(in); err != nil {
+		out, err := h.Save(in)
+		if err != nil {
 			result.Skipped++
 			result.Warnings = append(result.Warnings, fmt.Sprintf("%s：%v", name, err))
 			continue
@@ -119,7 +140,11 @@ func (h *Hosts) SyncSSHConfig(path, group string) (SSHConfigSyncResult, error) {
 			result.Updated++
 		} else {
 			result.Added++
-			known[name] = HostConfig{Name: name, Source: "ssh-config", Group: group}
+		}
+		// A later alias in the same config (for example a wildcard block) must
+		// see the fields just persisted, including the one-time import marker.
+		if saved, err := h.app.Store.Host(out.ID); err == nil {
+			known[name] = saved
 		}
 	}
 	return result, nil

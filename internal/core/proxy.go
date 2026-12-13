@@ -19,12 +19,20 @@ import (
 // carry the SSH stream.
 func (h *Hub) dialTransport(ctx context.Context, host HostConfig, timeout time.Duration, loginUser string) (net.Conn, []*ssh.Client, error) {
 	targetAddr := h.hostAddr(host)
-	if strings.TrimSpace(host.ProxyCommand) != "" {
-		if strings.TrimSpace(host.ProxyJump) != "" || strings.TrimSpace(host.ProxyType) != "" {
+	proxyCommand := strings.TrimSpace(host.ProxyCommand)
+	proxyJump := strings.TrimSpace(host.ProxyJump)
+	proxyType := strings.TrimSpace(host.ProxyType)
+	if strings.EqualFold(proxyJump, "none") {
+		proxyJump = ""
+	}
+	if strings.EqualFold(proxyType, "none") {
+		proxyType = ""
+	}
+	host.ProxyJump = proxyJump
+	host.ProxyType = proxyType
+	if proxyCommand != "" && host.ProxyCommandEnabled {
+		if proxyJump != "" || proxyType != "" {
 			return nil, nil, errors.New(L("代理命令不能与跳板机或 SOCKS/HTTP 代理同时使用"))
-		}
-		if !host.ProxyCommandEnabled {
-			return nil, nil, fmt.Errorf(L("主机 %s 的代理命令尚未确认启用，请在编辑主机中勾选“启用代理命令”"), host.Name)
 		}
 		raw, err := h.dialProxyCommand(ctx, host, loginUser, targetAddr, timeout)
 		if err != nil {
@@ -33,7 +41,13 @@ func (h *Hub) dialTransport(ctx context.Context, host HostConfig, timeout time.D
 		setTCPNoDelay(raw)
 		return raw, nil, nil
 	}
-	if strings.TrimSpace(host.ProxyJump) == "" {
+	// An imported command is disabled until confirmed. If the host also has a
+	// jump/proxy route, the disabled command must not block that route; only
+	// fail when there is no other path to the target.
+	if proxyCommand != "" && proxyJump == "" && proxyType == "" {
+		return nil, nil, fmt.Errorf(L("主机 %s 的代理命令尚未确认启用，请在编辑主机中勾选“启用代理命令”"), host.Name)
+	}
+	if proxyJump == "" {
 		raw, err := h.dialOutbound(ctx, host, targetAddr, timeout)
 		if err != nil {
 			return nil, nil, fmt.Errorf(L("无法连接 %s：%w"), targetAddr, err)
@@ -44,7 +58,7 @@ func (h *Hub) dialTransport(ctx context.Context, host HostConfig, timeout time.D
 
 	clients := make([]*ssh.Client, 0, 4)
 	var parent *ssh.Client
-	for _, spec := range splitProxyChain(host.ProxyJump) {
+	for _, spec := range splitProxyChain(proxyJump) {
 		jump, err := h.resolveProxyHost(spec)
 		if err != nil {
 			closeProxyClients(clients)
@@ -178,12 +192,10 @@ func (h *Hub) openProxyClient(ctx context.Context, jump HostConfig, parent *ssh.
 	}
 	addr := h.hostAddr(jump)
 	var raw net.Conn
-	if strings.TrimSpace(jump.ProxyCommand) != "" {
+	proxyCommand := strings.TrimSpace(jump.ProxyCommand)
+	if proxyCommand != "" && jump.ProxyCommandEnabled {
 		if strings.TrimSpace(jump.ProxyJump) != "" || strings.TrimSpace(jump.ProxyType) != "" {
 			return nil, errors.New(L("跳板机的代理命令不能与跳板机或 SOCKS/HTTP 代理同时使用"))
-		}
-		if !jump.ProxyCommandEnabled {
-			return nil, fmt.Errorf(L("跳板机 %s 的代理命令尚未确认启用"), jump.Name)
 		}
 		if parent != nil {
 			return nil, fmt.Errorf(L("多级跳板链中的非首级跳板机 %s 不能使用代理命令"), jump.Name)
@@ -198,6 +210,9 @@ func (h *Hub) openProxyClient(ctx context.Context, jump HostConfig, parent *ssh.
 			return nil, fmt.Errorf(L("通过上一级跳板机连接 %s 失败：%w"), addr, err)
 		}
 	} else {
+		if proxyCommand != "" && strings.TrimSpace(jump.ProxyJump) == "" && strings.TrimSpace(jump.ProxyType) == "" {
+			return nil, fmt.Errorf(L("跳板机 %s 的代理命令尚未确认启用"), jump.Name)
+		}
 		raw, err = h.dialOutbound(ctx, jump, addr, timeout)
 		if err != nil {
 			return nil, fmt.Errorf(L("无法连接跳板机 %s：%w"), addr, err)

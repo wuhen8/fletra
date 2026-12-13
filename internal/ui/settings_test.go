@@ -172,7 +172,7 @@ func TestProxyCommandPersistsAndClearsForNonSSH(t *testing.T) {
 	}
 	if _, err := NewHosts(d.app).Save(HostInput{
 		Name: "bad-route", Address: "10.0.0.9", Port: 22, Username: "deploy",
-		ProxyJump: "bastion", ProxyCommand: "nc %h %p",
+		ProxyJump: "bastion", ProxyCommand: "nc %h %p", ProxyCommandEnabled: true,
 	}); err == nil || !strings.Contains(err.Error(), "不能与跳板机") {
 		t.Fatalf("conflict err = %v", err)
 	}
@@ -189,7 +189,44 @@ func TestProxyCommandPersistsAndClearsForNonSSH(t *testing.T) {
 	}
 }
 
-func TestSSHSyncKeepsProxyCommandPendingUntilConfirmed(t *testing.T) {
+func TestSSHSyncDoesNotReimportProxyCommandAfterFirstPass(t *testing.T) {
+	d, err := newDesk(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.app.Close()
+	cfg := filepath.Join(t.TempDir(), "config")
+	if err := os.WriteFile(cfg, []byte("Host plain\n  HostName 192.0.2.61\n  User deploy\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewHosts(d.app).SyncSSHConfig(cfg, "本地"); err != nil {
+		t.Fatal(err)
+	}
+	d.reloadHosts()
+	h := d.hosts[0]
+	if h.ProxyCommand != "" {
+		t.Fatalf("first sync unexpectedly had a command: %+v", h)
+	}
+	if err := os.WriteFile(cfg, []byte("Host plain\n  HostName 192.0.2.61\n  User deploy\n  ProxyCommand nc %h %p\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := NewHosts(d.app).SyncSSHConfig(cfg, "本地")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(res.Warnings, " "), "首次导入规则") {
+		t.Fatalf("missing one-time import warning: %v", res.Warnings)
+	}
+	after, err := d.app.Store.Host(h.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.ProxyCommand != "" || after.ProxyCommandEnabled {
+		t.Fatalf("command was re-imported after the first pass: %+v", after)
+	}
+}
+
+func TestSSHSyncImportsProxyCommandOnce(t *testing.T) {
 	d, err := newDesk(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -231,14 +268,129 @@ func TestSSHSyncKeepsProxyCommandPendingUntilConfirmed(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("Host cmd\n  HostName 192.0.2.60\n  User deploy\n  ProxyCommand nc -w 5 %h %p\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewHosts(d.app).SyncSSHConfig(cfg, "本地"); err != nil {
+	res, err = NewHosts(d.app).SyncSSHConfig(cfg, "本地")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(res.Warnings, " "), "首次导入规则") {
+		t.Fatalf("missing one-time import warning: %v", res.Warnings)
 	}
 	changed, err := d.app.Store.Host(h.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if changed.ProxyCommandEnabled {
-		t.Fatalf("changed command stayed enabled: %+v", changed)
+	if changed.ProxyCommand != "nc %h %p" || !changed.ProxyCommandEnabled {
+		t.Fatalf("SSH config overwrote the confirmed command: %+v", changed)
+	}
+
+	// A manual edit is the source of truth after the first import; a later
+	// config sync must not overwrite it either.
+	if _, err := NewHosts(d.app).Save(HostInput{
+		ID: h.ID, Name: h.Name, Address: h.Address, Port: h.Port,
+		Username: h.StoredUsername, AuthMode: AuthAuto,
+		ProxyCommand: "manual %h %p", ProxyCommandEnabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewHosts(d.app).SyncSSHConfig(cfg, "本地"); err != nil {
+		t.Fatal(err)
+	}
+	manual, err := d.app.Store.Host(h.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manual.ProxyCommand != "manual %h %p" || !manual.ProxyCommandEnabled {
+		t.Fatalf("manual proxy command was overwritten: %+v", manual)
+	}
+
+	// Adding ProxyJump to the file must not make Save reject the host and skip
+	// it from the sync. The confirmed command wins; the file change is reported.
+	if err := os.WriteFile(cfg, []byte("Host cmd\n  HostName 192.0.2.60\n  User deploy\n  ProxyJump bastion\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	res, err = NewHosts(d.app).SyncSSHConfig(cfg, "本地")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(res.Warnings, " "), "已忽略配置文件中的跳板机") {
+		t.Fatalf("missing ignored jump warning: %v", res.Warnings)
+	}
+	withJump, err := d.app.Store.Host(h.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if withJump.ProxyCommand != "manual %h %p" || withJump.ProxyJump != "" || !withJump.ProxyCommandEnabled {
+		t.Fatalf("file ProxyJump replaced the command route: %+v", withJump)
+	}
+}
+
+func TestSSHSyncPreservesLegacyProxyCommand(t *testing.T) {
+	d, err := newDesk(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.app.Close()
+	legacy, err := NewHosts(d.app).Save(HostInput{
+		Name: "legacy-cmd", Address: "192.0.2.62", Port: 22, Username: "deploy",
+		AuthMode: AuthAuto, Group: "本地", Source: "ssh-config",
+		ProxyCommand: "legacy %h %p", ProxyCommandEnabled: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(t.TempDir(), "config")
+	if err := os.WriteFile(cfg, []byte("Host legacy-cmd\n  HostName 192.0.2.62\n  User deploy\n  ProxyCommand new %h %p\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := NewHosts(d.app).SyncSSHConfig(cfg, "本地")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Added != 0 || res.Updated != 1 {
+		t.Fatalf("sync = %+v", res)
+	}
+	after, err := d.app.Store.Host(legacy.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.ProxyCommand != "legacy %h %p" || !after.ProxyCommandEnabled || !after.ProxyCommandImported {
+		t.Fatalf("legacy proxy command was overwritten: %+v", after)
+	}
+	if !strings.Contains(strings.Join(res.Warnings, " "), "首次导入") {
+		t.Fatalf("missing one-time import warning: %v", res.Warnings)
+	}
+}
+
+func TestSSHSyncDisabledProxyCommandDoesNotBlockJump(t *testing.T) {
+	d, err := newDesk(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.app.Close()
+	cfg := filepath.Join(t.TempDir(), "config")
+	if err := os.WriteFile(cfg, []byte("Host mixed\n  HostName 192.0.2.63\n  User deploy\n  ProxyCommand nc %h %p\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewHosts(d.app).SyncSSHConfig(cfg, "本地"); err != nil {
+		t.Fatal(err)
+	}
+	d.reloadHosts()
+	h := d.hosts[0]
+	if err := os.WriteFile(cfg, []byte("Host mixed\n  HostName 192.0.2.63\n  User deploy\n  ProxyJump bastion\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := NewHosts(d.app).SyncSSHConfig(cfg, "本地")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.Join(res.Warnings, " "), "已忽略配置文件中的跳板机") {
+		t.Fatalf("disabled command blocked the jump route: %v", res.Warnings)
+	}
+	after, err := d.app.Store.Host(h.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.ProxyCommand != "nc %h %p" || after.ProxyCommandEnabled || after.ProxyJump != "bastion" {
+		t.Fatalf("unexpected mixed route state: %+v", after)
 	}
 }

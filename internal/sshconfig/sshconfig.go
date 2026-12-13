@@ -155,9 +155,6 @@ func ParseSSHConfig(path string) (SSHConfigImport, error) {
 			hc.Warnings = append(hc.Warnings, i18n.L("ProxyJump 与 ProxyCommand 同时存在，已按 OpenSSH 规则使用 ProxyJump"))
 			hc.ProxyCommand = ""
 		}
-		if hc.ProxyCommand != "" {
-			hc.Warnings = append(hc.Warnings, i18n.L("ProxyCommand 已导入；新主机默认不执行，已确认的主机会保持启用"))
-		}
 		hosts = append(hosts, hc)
 	}
 	for _, hc := range hosts {

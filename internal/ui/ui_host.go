@@ -739,7 +739,7 @@ func (d *desk) hostModalView() {
 					ui.Field(L("代理命令（ProxyCommand，可选）"), func() {
 						d.textField(&d.hostForm.ProxyCommand).Placeholder("ssh -W %h:%p bastion").Style(s.Height(34), s.Font("monospace")).Label(L("代理命令"))
 						ui.Checkbox(bindBool(&d.hostForm.ProxyCommandEnabled), L("启用这条代理命令"))
-					}).Description(L("启动本地程序，用它的标准输入/输出承载 SSH 流量；支持 %h、%p、%r、%% 占位符。不能与跳板机或 SOCKS/HTTP 代理同时使用。新填写或从 SSH 配置导入的命令默认不执行，勾选后才生效；图形界面启动时建议填写程序完整路径。"))
+					}).Description(L("启动本地程序，用它的标准输入/输出承载 SSH 流量；支持 %h、%p、%r、%% 占位符。启用后不能与跳板机或 SOCKS/HTTP 代理同时使用；未启用的命令不会阻断已配置的跳板机或 SOCKS/HTTP 代理。新填写或从 SSH 配置导入的命令默认不执行，勾选后才生效；SSH 配置中的命令只在主机首次导入时带入，之后同步不会覆盖主机里的命令。图形界面启动时建议填写程序完整路径。"))
 
 					proxyOpts := []string{L("不使用"), "SOCKS5", "HTTP"}
 					proxyIDs := []string{"", "socks5", "http"}
