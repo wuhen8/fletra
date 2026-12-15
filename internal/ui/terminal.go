@@ -215,10 +215,13 @@ type termState struct {
 	onClipboard     func(string)
 	onNotify        func(string)
 	onNotifyMeta    func(termNotification)
-	notePending     []kittyNote
-	images          map[uint32]*ui.Bitmap
-	imageFrames     map[uint32]int
-	imageVersions   map[uint32]uint64
+	// onBacklog surfaces a jammed input queue: the bytes were dropped, and a
+	// silent drop looks like a dead keyboard.
+	onBacklog     func(error)
+	notePending   []kittyNote
+	images        map[uint32]*ui.Bitmap
+	imageFrames   map[uint32]int
+	imageVersions map[uint32]uint64
 
 	frameRows       []*ui.Canvas
 	frameDirty      []bool
@@ -1586,7 +1589,7 @@ var terminalInputInline = false
 // actual write happens on the terminal's own goroutine, so a peer that stopped
 // reading can never freeze the UI thread.
 func (ts *termState) pushInput(b []byte) error {
-	if len(b) == 0 {
+	if len(b) == 0 || ts.isClosed() {
 		return nil
 	}
 	if terminalInputInline {
@@ -1596,8 +1599,50 @@ func (ts *termState) pushInput(b []byte) error {
 		}
 		return w.Write(b)
 	}
-	ts.input.bind(ts.shellWriter, nil)
-	return ts.input.push(b)
+	w := ts.shellWriter()
+	if w == nil {
+		return nil
+	}
+	if err := ts.input.pushTo(w, b); err != nil {
+		ts.noteBacklog(err)
+		return err
+	}
+	return nil
+}
+
+// pushInputSync writes on the terminal's writer goroutine and returns the
+// write error. Background runners use it so a block step fails loudly instead
+// of timing out against a half-dead channel, and so bytes typed before the
+// block keep their order.
+func (ts *termState) pushInputSync(w termWriter, b []byte) error {
+	if len(b) == 0 || w == nil || ts.isClosed() {
+		return nil
+	}
+	if terminalInputInline {
+		return w.Write(b)
+	}
+	if err := ts.input.pushToSync(w, b); err != nil {
+		ts.noteBacklog(err)
+		return err
+	}
+	return nil
+}
+
+// isClosed reports whether the terminal was dropped for good. A nil closed
+// channel (tests building a bare termState) means "still open".
+func (ts *termState) isClosed() bool {
+	select {
+	case <-ts.closed:
+		return true
+	default:
+		return false
+	}
+}
+
+func (ts *termState) noteBacklog(err error) {
+	if err != nil && ts.onBacklog != nil {
+		ts.onBacklog(err)
+	}
 }
 
 // reportNotificationClick answers a kitty notification that asked for
@@ -1632,8 +1677,12 @@ func (ts *termState) startReplies() {
 	pending := ts.replyBuf
 	ts.replyBuf = nil
 	ts.replyMu.Unlock()
+	// Buffered answers are flushed right after the shell is attached, which
+	// happens on the UI thread: queue them like any other input so a channel
+	// whose window is already full cannot block the paint loop. Without a
+	// shell the answers belong to the session that just ended and are dropped.
 	if sh != nil && len(pending) > 0 {
-		_ = sh.Write(pending)
+		_ = ts.pushInput(pending)
 	}
 }
 

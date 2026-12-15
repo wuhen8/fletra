@@ -1891,5 +1891,6 @@
   "；%d 台未填写 root 执行密码，暂不能 root 执行": "; %d host(s) have no root execution password and cannot run root commands yet",
   "终端输入积压：远端暂未读取输入，已丢弃部分按键": "Terminal input backlog: the remote is not reading input, some keys were dropped",
   "保活探测超时": "Keepalive probe timed out",
-  "SSH 握手超时：%s 未在 %s 内完成协商": "SSH handshake timed out: %s did not finish negotiation within %s"
+  "SSH 握手超时：%s 未在 %s 内完成协商": "SSH handshake timed out: %s did not finish negotiation within %s",
+  "终端会话已结束，输入未发送": "The terminal session has ended, so the input was not sent"
 }

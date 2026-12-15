@@ -705,12 +705,12 @@ func (d *desk) sendCommand(command, activeID string, clearInput bool) bool {
 // manual code-block sends and the login runner. Text pasted as a command
 // keeps its internal newlines; only trailing line breaks are removed before
 // the final Enter so a trailing blank line cannot execute twice.
-func writePlainCommand(sh termWriter, command string) error {
+func writePlainCommand(ts *termState, sh termWriter, command string) error {
 	command = strings.TrimRight(command, "\r\n")
 	if strings.TrimSpace(command) == "" {
 		return nil
 	}
-	return sh.Write([]byte(command + "\r"))
+	return ts.pushInputSync(sh, []byte(command+"\r"))
 }
 
 func (d *desk) sendPlainCommand(command, activeID string, clearInput bool) bool {

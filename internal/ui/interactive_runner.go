@@ -168,7 +168,7 @@ func (d *desk) writeCodeBlockText(ts *termState, sh termWriter, command string) 
 	} else {
 		text = unescapeBlockText(command)
 	}
-	return writePlainCommand(sh, text)
+	return writePlainCommand(ts, sh, text)
 }
 
 func (d *desk) executeBlockAction(ts *termState, sh termWriter, action blockAction) error {
@@ -182,7 +182,7 @@ func (d *desk) executeBlockAction(ts *termState, sh termWriter, action blockActi
 		if text == "" {
 			return nil
 		}
-		if err := sh.Write([]byte(text)); err != nil {
+		if err := ts.pushInputSync(sh, []byte(text)); err != nil {
 			return fmt.Errorf("%s%s", L("写入终端失败："), err.Error())
 		}
 		return nil
@@ -195,17 +195,17 @@ func (d *desk) executeBlockAction(ts *termState, sh termWriter, action blockActi
 			return fmt.Errorf(L("加密变量「%s」包含换行，不能作为交互输入"), action.Secret)
 		}
 		ts.addSecretMasks([]string{value})
-		if err := sh.Write([]byte(value)); err != nil {
+		if err := ts.pushInputSync(sh, []byte(value)); err != nil {
 			return fmt.Errorf("%s%s", L("写入加密内容失败："), err.Error())
 		}
 		return nil
 	case blockActionEnter:
-		if err := sh.Write([]byte("\r")); err != nil {
+		if err := ts.pushInputSync(sh, []byte("\r")); err != nil {
 			return fmt.Errorf("%s%s", L("发送回车失败："), err.Error())
 		}
 		return nil
 	case blockActionKey:
-		if err := sh.Write(action.Bytes); err != nil {
+		if err := ts.pushInputSync(sh, action.Bytes); err != nil {
 			return fmt.Errorf("%s%s", L("发送按键失败："), err.Error())
 		}
 		return nil

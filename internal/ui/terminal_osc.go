@@ -453,6 +453,12 @@ func (d *desk) bindTerm(ts *termState) {
 	// to the main loop itself; doing that inline would deadlock.
 	ts.onClipboard = func(text string) { go d.writeClipboard(text) }
 	ts.onNotify = func(msg string) { d.toast(msg) }
+	// A jammed input queue drops keystrokes; say so once per jam instead of
+	// leaving the user with a keyboard that silently ate the keys.
+	ts.onBacklog = func(err error) {
+		msg := err.Error()
+		d.update(func() { d.toastErr(msg) })
+	}
 	ts.onNotifyMeta = func(n termNotification) {
 		msg := n.Body
 		if n.Title != "" && n.Body != "" {
