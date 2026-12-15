@@ -294,11 +294,58 @@ func initConfig() {
 }
 
 // --- 签名验证逻辑 ---
+//
+// The timestamp window alone is not replay protection: an attacker who can
+// read the MQTT traffic can resend the same frame for five minutes and the
+// command would run again. Every accepted nonce is remembered for a little
+// longer than the window, so a replayed frame is dropped.
+var seenNonces = struct {
+	sync.Mutex
+	at map[string]int64
+}{at: map[string]int64{}}
+
+const (
+	nonceWindow     = 300
+	nonceRetention  = 600
+	nonceMaxEntries = 8192
+)
+
+func acceptNonce(nonce string, now int64) bool {
+	if nonce == "" {
+		return false
+	}
+	seenNonces.Lock()
+	defer seenNonces.Unlock()
+	for k, at := range seenNonces.at {
+		if now-at > nonceRetention {
+			delete(seenNonces.at, k)
+		}
+	}
+	if _, ok := seenNonces.at[nonce]; ok {
+		return false
+	}
+	if len(seenNonces.at) >= nonceMaxEntries {
+		// Keep the cache bounded even under a flood: drop the oldest half.
+		for k := range seenNonces.at {
+			delete(seenNonces.at, k)
+			if len(seenNonces.at) < nonceMaxEntries/2 {
+				break
+			}
+		}
+	}
+	seenNonces.at[nonce] = now
+	return true
+}
+
 func verifySignature(req CommandReq) bool {
-	// 1. 防重放 (30秒有效期)
+	// 1. 防重放 (300秒有效期)
 	now := time.Now().Unix()
-	if now-req.Ts > 300 || now-req.Ts < -300 {
+	if now-req.Ts > nonceWindow || now-req.Ts < -nonceWindow {
 		log.Printf("[安全] 拒绝过期命令 (延迟 %ds)", now-req.Ts)
+		return false
+	}
+	if req.Nonce == "" {
+		log.Printf("[安全] 拒绝缺少随机数的命令")
 		return false
 	}
 
@@ -317,8 +364,14 @@ func verifySignature(req CommandReq) bool {
 	valid := ed25519.Verify(MasterPubKey, []byte(data), sigBytes)
 	if !valid {
 		log.Printf("[安全] 签名验证失败！可能遭到篡改或未授权访问。")
+		return false
 	}
-	return valid
+	// 5. 验签通过后登记随机数；重复出现即为重放
+	if !acceptNonce(req.Nonce, now) {
+		log.Printf("[安全] 拒绝重放的命令 (nonce 已使用)")
+		return false
+	}
+	return true
 }
 
 // 执行 Shell (返回: 输出, 状态码, 错误信息)

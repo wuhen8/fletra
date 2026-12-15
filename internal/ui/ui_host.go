@@ -77,6 +77,16 @@ func (d *desk) dockedTerminalWorkspace(h HostSummary, terminal func()) {
 	d.hostRail(h)
 }
 
+// dropTermState stops a terminal's workers and forgets it. Callers use it
+// instead of deleting the map entry so the resize and reply goroutines end
+// with the tab.
+func (d *desk) dropTermState(session string) {
+	if ts := d.terms[session]; ts != nil {
+		ts.close()
+		delete(d.terms, session)
+	}
+}
+
 func (d *desk) termForSession(session string) *termState {
 	if ts := d.terms[session]; ts != nil {
 		return ts
@@ -1501,7 +1511,7 @@ func (d *desk) deleteHostsNow(ids []string) error {
 	for id := range doomed {
 		d.forceDisconnectHostFully(id)
 		d.dropFilePanelsForHost(id)
-		delete(d.terms, id)
+		d.dropTermState(id)
 		delete(d.status, id)
 		delete(d.batch, id)
 		d.selection.Remove(id)

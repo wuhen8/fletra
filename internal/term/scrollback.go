@@ -111,6 +111,11 @@ func (s *Scrollback) pushLine(line []Cell, wrapped bool, width int, id uint64, c
 	cost := lineCost(cloned, wrapped, width)
 	if s.count == len(s.lines) {
 		idx := s.head
+		// The ring is full, so this slot is being evicted: release any image
+		// placement anchored to the row before its id is overwritten.
+		if s.owner != nil {
+			s.owner.dropPlacementsOnLine(s.ids[idx])
+		}
 		s.bytes -= lineCost(s.lines[idx], s.wrapped[idx], s.widths[idx])
 		s.lines[idx] = cloned
 		s.wrapped[idx] = wrapped

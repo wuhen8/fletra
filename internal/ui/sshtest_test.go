@@ -39,6 +39,9 @@ func TestMain(m *testing.M) {
 		runUIProxyCommandHelper(addr)
 		return
 	}
+	// Tests assert the exact bytes a key event produces right after the call,
+	// so terminal writes run inline instead of on the per-terminal goroutine.
+	terminalInputInline = true
 	os.Exit(m.Run())
 }
 

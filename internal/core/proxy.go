@@ -225,7 +225,7 @@ func (h *Hub) openProxyClient(ctx context.Context, jump HostConfig, parent *ssh.
 		Timeout:         timeout,
 		ClientVersion:   "SSH-2.0-Fletra_0.2",
 	}
-	cc, chans, reqs, err := ssh.NewClientConn(raw, addr, cfg)
+	cc, chans, reqs, err := sshHandshake(ctx, raw, addr, cfg, timeout)
 	if err != nil {
 		_ = raw.Close()
 		if strings.Contains(err.Error(), "unable to authenticate") {

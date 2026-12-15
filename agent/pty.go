@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"runtime"
@@ -36,6 +37,12 @@ type ptySession struct {
 	lastSeq uint64
 	seq     atomic.Uint64
 	closed  atomic.Bool
+
+	// in/out move keystrokes off the MQTT dispatch goroutine. A PTY whose
+	// child stopped reading would otherwise park the paho router and stall
+	// every status and command reply.
+	in   chan []byte
+	done chan struct{}
 
 	closeOnce sync.Once
 }
@@ -129,7 +136,10 @@ func openPty(client mqtt.Client, req CommandReq) {
 	if req.Cols > 0 && req.Rows > 0 {
 		_ = term.Resize(req.Cols, req.Rows)
 	}
-	s := &ptySession{id: req.Session, term: term, cmd: cmd, client: client}
+	s := &ptySession{
+		id: req.Session, term: term, cmd: cmd, client: client,
+		in: make(chan []byte, 256), done: make(chan struct{}),
+	}
 	ptyRegistry.Lock()
 	ptyRegistry.m[req.Session] = s
 	ptyRegistry.Unlock()
@@ -141,6 +151,22 @@ func openPty(client mqtt.Client, req CommandReq) {
 		Output: "", ExitCode: 0, Timestamp: time.Now().Unix(),
 	})
 	go s.pump()
+	go s.writeLoop()
+}
+
+// writeLoop applies queued keystrokes in order. It exits with the session, and
+// a full queue drops new bytes instead of blocking the MQTT dispatcher.
+func (s *ptySession) writeLoop() {
+	for {
+		select {
+		case <-s.done:
+			return
+		case b := <-s.in:
+			if _, err := s.term.Write(b); err != nil {
+				return
+			}
+		}
+	}
 }
 
 func (s *ptySession) pump() {
@@ -200,6 +226,7 @@ func (s *ptySession) closeWithReason(reason string, notify bool) {
 				Error: reason, Ts: time.Now().Unix(),
 			})
 		}
+		close(s.done)
 		_ = s.term.Close()
 		if s.cmd != nil && s.cmd.Process != nil {
 			_ = s.cmd.Process.Kill()
@@ -224,8 +251,12 @@ func writePty(req CommandReq) {
 	if req.Seq != 0 && req.Seq != s.lastSeq+1 {
 		return
 	}
-	if _, err := s.term.Write(data); err != nil {
-		return
+	select {
+	case s.in <- data:
+	default:
+		// The shell is not draining its input; keep the newest bytes and let
+		// the sequence number advance so the transport stays in step.
+		log.Printf("[终端] 输入积压，已丢弃一帧 (session=%s)", s.id)
 	}
 	if req.Seq != 0 {
 		s.lastSeq = req.Seq

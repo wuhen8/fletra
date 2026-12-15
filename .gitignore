@@ -15,6 +15,7 @@ mygo_windows_*.syso
 /agent/fletra-agent.exe
 /agent/myssh-agent.exe
 /agent/build/
+/agent/agent
 .DS_Store
 
 # Local runtime data

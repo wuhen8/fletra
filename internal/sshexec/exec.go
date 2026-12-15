@@ -70,7 +70,12 @@ func RunStarted(ctx context.Context, client *ssh.Client, command string, stdin [
 				chunk := make([]byte, n)
 				copy(chunk, buf[:n])
 				chunkMu.Lock()
-				onChunk(kind, chunk)
+				// A panic in a consumer callback would otherwise crash the
+				// whole process: panics do not stay inside their goroutine.
+				func() {
+					defer func() { _ = recover() }()
+					onChunk(kind, chunk)
+				}()
 				chunkMu.Unlock()
 			}
 			if readErr != nil {

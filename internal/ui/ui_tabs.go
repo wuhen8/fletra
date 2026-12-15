@@ -566,8 +566,8 @@ func (d *desk) closeHostSessionTab(t workTab) {
 		ts.invalidateAttempt()
 		ts.connecting.Store(false)
 		ts.clearShell()
-		delete(d.terms, session)
 	}
+	d.dropTermState(session)
 	d.app.Hub.ForceDisconnectKey(connKey)
 	d.dropFilePanel(session)
 	if d.currentSession == session {
@@ -622,6 +622,12 @@ func (d *desk) cleanupTab(t workTab) {
 		d.closeHostSessionTab(t)
 	case "local":
 		d.closeLocalSession(t.ID)
+		if ls := d.locals[t.ID]; ls != nil {
+			if ls.Term != nil {
+				ls.Term.close()
+			}
+			delete(d.locals, t.ID)
+		}
 		if d.currentLocal == t.ID {
 			d.currentLocal = ""
 		}

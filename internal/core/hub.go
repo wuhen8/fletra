@@ -29,6 +29,10 @@ var ShellData = mygo.NewEvent[ShellChunk]("shell:data")
 // ShellClosedEvent tells the page a terminal ended.
 var ShellClosedEvent = mygo.NewEvent[ShellClosed]("shell:closed")
 
+// errKeepAliveTimeout reports a keepalive that never came back. It is a
+// transport failure like any other, only produced by the local timer.
+var errKeepAliveTimeout = errors.New(L("保活探测超时"))
+
 // HostKeyDecision is a user's answer to the first-connection prompt.
 type HostKeyDecision int
 
@@ -248,7 +252,7 @@ func (h *Hub) ClientAs(ctx context.Context, hostID string, override *auth.Overri
 		Timeout:         timeout,
 		ClientVersion:   "SSH-2.0-Fletra_0.2",
 	}
-	cc, chans, reqs, err := ssh.NewClientConn(raw, addr, cfg)
+	cc, chans, reqs, err := sshHandshake(ctx, raw, addr, cfg, timeout)
 	if err != nil {
 		_ = raw.Close()
 		for _, proxy := range proxies {
@@ -329,7 +333,7 @@ func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, overr
 		Timeout:         timeout,
 		ClientVersion:   "SSH-2.0-Fletra_0.2",
 	}
-	cc, chans, reqs, err := ssh.NewClientConn(raw, addr, cfg)
+	cc, chans, reqs, err := sshHandshake(ctx, raw, addr, cfg, timeout)
 	if err != nil {
 		_ = raw.Close()
 		for _, proxy := range proxies {
@@ -448,6 +452,21 @@ func (h *Hub) clientAlive(conn *Connection) bool {
 	if client == nil {
 		return false
 	}
+	err := probeAlive(client, 2*time.Second)
+	if err == nil {
+		conn.mu.Lock()
+		conn.lastAlive = time.Now()
+		conn.mu.Unlock()
+		return true
+	}
+	return false
+}
+
+// probeAlive sends an OpenSSH keepalive and gives up after timeout. A
+// half-open TCP link never answers and never errors on its own, so a blocking
+// SendRequest would park the keepalive loop forever instead of dropping the
+// dead connection.
+func probeAlive(client *ssh.Client, timeout time.Duration) error {
 	done := make(chan error, 1)
 	go func() {
 		_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
@@ -455,17 +474,9 @@ func (h *Hub) clientAlive(conn *Connection) bool {
 	}()
 	select {
 	case err := <-done:
-		if err == nil {
-			conn.mu.Lock()
-			conn.lastAlive = time.Now()
-			conn.mu.Unlock()
-			return true
-		}
-		return false
-	case <-time.After(2 * time.Second):
-		// A half-dead link must not hold a new tab for the full connect
-		// timeout. Reconnecting is cheaper than waiting on a dead probe.
-		return false
+		return err
+	case <-time.After(timeout):
+		return errKeepAliveTimeout
 	}
 }
 
@@ -495,7 +506,14 @@ func (h *Hub) keepAlive(conn *Connection, host HostConfig, stop <-chan struct{})
 			if client == nil {
 				return
 			}
-			if _, _, err := client.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+			probeTimeout := interval
+			if probeTimeout > 15*time.Second {
+				probeTimeout = 15 * time.Second
+			}
+			if probeTimeout < 3*time.Second {
+				probeTimeout = 3 * time.Second
+			}
+			if err := probeAlive(client, probeTimeout); err != nil {
 				// The request can block while a reconnect replaces the client.
 				// Never drop the new connection because the old channel failed.
 				select {

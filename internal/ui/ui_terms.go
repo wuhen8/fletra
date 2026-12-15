@@ -725,7 +725,7 @@ func (d *desk) sendPlainCommand(command, activeID string, clearInput bool) bool 
 		if ts == nil || ts.shellWriter() == nil {
 			continue
 		}
-		if err := writePlainCommand(ts.shell, command); err != nil {
+		if err := ts.pushInput([]byte(command + "\r")); err != nil {
 			d.toastErr(L("发送命令失败：") + err.Error())
 			return false
 		}
@@ -783,7 +783,7 @@ func (d *desk) sendSecretCommand(command, activeID string, clearInput bool) bool
 	failed := 0
 	for _, ts := range targets {
 		ts.addSecretMasks(values)
-		if err := writePlainCommand(ts.shell, expanded); err != nil {
+		if err := ts.pushInput([]byte(expanded + "\r")); err != nil {
 			failed++
 			d.toastErr(L("发送命令失败：") + err.Error())
 			continue

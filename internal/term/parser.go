@@ -23,12 +23,30 @@ type parser struct {
 	charset        byte   // pending G0-G3 selector
 	stringKind     byte   // 'P' DCS, '_' APC, '^' PM, 'X' SOS
 	stringOverflow bool
+	oscOverflow    bool
 }
 
 func (p *parser) resetSequence() {
 	p.state = stGround
 	p.buf = p.buf[:0]
 	p.esc = p.esc[:0]
+	p.oscOverflow = false
+}
+
+// dispatchOSC hands a complete OSC payload to the emulator. A payload that hit
+// the length cap is dropped whole instead of being parsed half-way. The
+// scratch buffer is released after a large payload so one pasted image does
+// not keep megabytes pinned for the rest of the session.
+func (p *parser) dispatchOSC(e *Emulator) {
+	if !p.oscOverflow && len(p.buf) > 0 {
+		e.handleOSC(p.buf)
+	}
+	p.oscOverflow = false
+	if cap(p.buf) > 1<<20 {
+		p.buf = nil
+	} else {
+		p.buf = p.buf[:0]
+	}
 }
 
 func (p *parser) feed(e *Emulator, data []byte) {
@@ -89,6 +107,7 @@ func (p *parser) feed(e *Emulator, data []byte) {
 			case b == ']':
 				p.state = stOSC
 				p.buf = p.buf[:0]
+				p.oscOverflow = false
 				i++
 			case b == 'P' || b == '_' || b == '^' || b == 'X':
 				p.state = stString
@@ -167,8 +186,7 @@ func (p *parser) feed(e *Emulator, data []byte) {
 		case stOSC:
 			switch b {
 			case 0x07:
-				e.handleOSC(p.buf)
-				p.buf = p.buf[:0]
+				p.dispatchOSC(e)
 				p.state = stGround
 				i++
 			case 0x1b:
@@ -177,19 +195,24 @@ func (p *parser) feed(e *Emulator, data []byte) {
 			default:
 				if len(p.buf) < 16<<20 {
 					p.buf = append(p.buf, b)
+				} else {
+					// Dropping the tail turns an image or hyperlink payload
+					// into garbage, so the whole sequence is discarded.
+					p.oscOverflow = true
 				}
 				i++
 			}
 
 		case stOSCEsc:
 			if b == '\\' {
-				e.handleOSC(p.buf)
-				p.buf = p.buf[:0]
+				p.dispatchOSC(e)
 				p.state = stGround
 				i++
 				continue
 			}
-			if len(p.buf) < 64<<10 {
+			if p.oscOverflow || len(p.buf) >= 16<<20 {
+				p.oscOverflow = true
+			} else {
 				p.buf = append(p.buf, 0x1b, b)
 			}
 			p.state = stOSC

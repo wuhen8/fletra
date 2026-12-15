@@ -195,12 +195,16 @@ type termState struct {
 	attemptSettled atomic.Bool
 	cancel         context.CancelFunc
 
-	scroll          int
-	scrollAccum     float64
-	lastHistory     int
-	lastDropped     uint64
-	modes           termRemoteModes
-	osc             termOSCScanner
+	scroll      int
+	scrollAccum float64
+	lastHistory int
+	lastDropped uint64
+	modes       termRemoteModes
+	osc         termOSCScanner
+	// input serializes bytes written to the shell off the UI thread. A SSH or
+	// PTY write blocks when the peer stops reading, so the key handler only
+	// enqueues.
+	input           terminalInputQueue
 	title           string
 	cwd             string
 	progressState   int
@@ -267,6 +271,12 @@ type termState struct {
 	resizeRows    int
 	resizeWake    chan struct{}
 
+	// closed stops the per-terminal workers (resize pump and reply pump) when
+	// the terminal is dropped for good. Without it every closed tab left two
+	// goroutines and its emulator scrollback behind.
+	closed    chan struct{}
+	closeOnce sync.Once
+
 	mu      sync.Mutex
 	ready   bool
 	pending []byte
@@ -294,6 +304,7 @@ func newTermState(scrollback ...int) *termState {
 		rows:       termRows,
 		caret:      ui.Rect{W: 8, H: 18},
 		resizeWake: make(chan struct{}, 1),
+		closed:     make(chan struct{}),
 	}
 	if len(scrollback) > 0 && scrollback[0] > 0 {
 		ts.emu.SetScrollbackSize(scrollback[0])
@@ -443,7 +454,12 @@ func (ts *termState) requestSize(cols, rows int) {
 }
 
 func (ts *termState) resizeLoop() {
-	for range ts.resizeWake {
+	for {
+		select {
+		case <-ts.closed:
+			return
+		case <-ts.resizeWake:
+		}
 		for {
 			ts.resizeMu.Lock()
 			if !ts.resizePending {
@@ -458,6 +474,24 @@ func (ts *termState) resizeLoop() {
 			}
 		}
 	}
+}
+
+// close releases everything a dropped terminal still owns: queued input, the
+// reply pump (released through the emulator), the resize worker and the cached
+// row bitmaps. It is safe to call more than once.
+func (ts *termState) close() {
+	if ts == nil {
+		return
+	}
+	ts.closeOnce.Do(func() {
+		close(ts.closed)
+		ts.clearShell()
+		ts.input.reset()
+		if ts.emu != nil {
+			ts.emu.Close()
+		}
+		ts.releaseFrameCache()
+	})
 }
 
 // termColor converts an emulator color to the UI palette. A nil color means
@@ -1440,7 +1474,7 @@ func (ts *termState) reportFocus(focused bool) {
 		if focused {
 			seq = []byte("\x1b[I")
 		}
-		_ = ts.shellWriter().Write(seq)
+		_ = ts.pushInput(seq)
 	}
 }
 
@@ -1530,8 +1564,8 @@ func (ts *termState) setShell(sh termWriter) {
 	pending := ts.replyBuf
 	ts.replyBuf = nil
 	ts.replyMu.Unlock()
-	if sh != nil && len(pending) > 0 {
-		_ = sh.Write(pending)
+	if len(pending) > 0 {
+		_ = ts.pushInput(pending)
 	}
 }
 
@@ -1539,6 +1573,31 @@ func (ts *termState) clearShell() {
 	ts.replyMu.Lock()
 	ts.shell = nil
 	ts.replyMu.Unlock()
+	// Bytes queued for the session that just ended must not reach the next one.
+	ts.input.reset()
+}
+
+// terminalInputInline writes terminal input on the calling goroutine. Only the
+// package tests enable it: they assert the exact bytes an event produces right
+// after the call, and a background writer would race those assertions.
+var terminalInputInline = false
+
+// pushInput queues bytes for the terminal writer. It returns immediately: the
+// actual write happens on the terminal's own goroutine, so a peer that stopped
+// reading can never freeze the UI thread.
+func (ts *termState) pushInput(b []byte) error {
+	if len(b) == 0 {
+		return nil
+	}
+	if terminalInputInline {
+		w := ts.shellWriter()
+		if w == nil {
+			return nil
+		}
+		return w.Write(b)
+	}
+	ts.input.bind(ts.shellWriter, nil)
+	return ts.input.push(b)
 }
 
 // reportNotificationClick answers a kitty notification that asked for
@@ -1548,8 +1607,8 @@ func (ts *termState) reportNotificationClick(id string) {
 		id = "0"
 	}
 	data := []byte("\x1b]99;i=" + id + ";\x1b\\")
-	if sh := ts.shellWriter(); sh != nil {
-		_ = sh.Write(data)
+	if ts.shellWriter() != nil {
+		_ = ts.pushInput(data)
 	}
 }
 
@@ -1603,7 +1662,7 @@ func (ts *termState) pumpReplies(emu *term.Emulator) {
 				continue
 			}
 			ts.replyMu.Unlock()
-			_ = sh.Write(data)
+			_ = ts.pushInput(data)
 		}
 		if err != nil {
 			return
@@ -1810,7 +1869,7 @@ func (d *desk) writeTerm(ts *termState, b []byte) {
 		if t.emu != nil {
 			t.lastHistory = t.screenHistory()
 		}
-		if err := t.shellWriter().Write(b); err != nil && firstErr == nil {
+		if err := t.pushInput(b); err != nil && firstErr == nil {
 			firstErr = err
 		}
 	}
@@ -3342,7 +3401,7 @@ func (d *desk) scrollTerminal(ts *termState, ev ui.InputEvent, lines int) {
 		col, row := ts.cellAtPoint(ev.X, ev.Y)
 		seq := wheelMouseBytes(up, col, row, &ts.modes)
 		for i := 0; i < notches && ts.shellWriter() != nil; i++ {
-			_ = ts.shellWriter().Write(seq)
+			_ = ts.pushInput(seq)
 		}
 		return
 	}
@@ -3358,7 +3417,7 @@ func (d *desk) scrollTerminal(ts *termState, ev ui.InputEvent, lines int) {
 		seq = []byte("\x1b[B")
 	}
 	for i := 0; i < notches*3 && ts.shellWriter() != nil; i++ {
-		_ = ts.shellWriter().Write(seq)
+		_ = ts.pushInput(seq)
 	}
 }
 
@@ -3441,7 +3500,7 @@ func (d *desk) writeTermMouse(ts *termState, button, col, row int, motion, relea
 		}
 		seq = []byte{0x1b, '[', 'M', byte(32 + b), byte(33 + col), byte(33 + row)}
 	}
-	_ = ts.shellWriter().Write(seq)
+	_ = ts.pushInput(seq)
 }
 
 // mouseUTF8 encodes X10 mouse bytes as UTF-8 code points, the 1005
