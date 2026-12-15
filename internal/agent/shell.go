@@ -2,9 +2,13 @@ package agent
 
 import (
 	"errors"
+	"fmt"
+	"os"
+	"sync"
+	"time"
+
 	"github.com/wuhen8/fletra/internal/agentproto"
 	"github.com/wuhen8/fletra/internal/i18n"
-	"sync"
 )
 
 const agentTerminalBacklogLimit = 256 << 10
@@ -135,10 +139,23 @@ func (s *AgentShell) Close() {
 	}
 	s.closing = true
 	s.mu.Unlock()
+	closeMsg := agentShellSend{kind: agentproto.PtyClose}
 	select {
-	case s.sendCh <- agentShellSend{kind: agentproto.PtyClose}:
+	case s.sendCh <- closeMsg:
+		return
 	case <-s.done:
+		return
 	default:
+	}
+	// The queue is full because buffered input is still draining. Wait a
+	// short window instead of dropping the close frame: without it the
+	// agent keeps the remote PTY alive until its own timeout.
+	timer := time.NewTimer(3 * time.Second)
+	defer timer.Stop()
+	select {
+	case s.sendCh <- closeMsg:
+	case <-s.done:
+	case <-timer.C:
 		s.markClosed(i18n.L("终端已关闭"))
 	}
 }
@@ -187,8 +204,19 @@ func (s *AgentShell) handleOutput(data []byte) {
 	out := s.output
 	s.mu.Unlock()
 	if out != nil {
-		out(data)
+		safeShellCallback(func() { out(data) })
 	}
+}
+
+// safeShellCallback keeps a UI callback panic from killing the MQTT dispatch
+// goroutine that handed it terminal output.
+func safeShellCallback(fn func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintf(os.Stderr, "fletra: agent terminal callback panic: %v\n", r)
+		}
+	}()
+	fn()
 }
 
 func (s *AgentShell) markClosed(reason string) {
@@ -204,7 +232,7 @@ func (s *AgentShell) markClosed(reason string) {
 			s.hub.removePtyShell(s.session, s)
 		}
 		if fn != nil {
-			fn(reason)
+			safeShellCallback(func() { fn(reason) })
 		}
 	})
 }

@@ -138,6 +138,39 @@ func TestMissingVaultKeyIsNotRegenerated(t *testing.T) {
 	}
 }
 
+func TestLoadPrunesOrphanedSecrets(t *testing.T) {
+	dir := t.TempDir()
+	s, err := OpenStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpsertHost(model.HostConfig{ID: "h1", Name: "web", Address: "10.0.0.1", Port: 22, Protocol: model.ProtocolSSH}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Vault().Set(HostPasswordKey("h1"), "kept"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Vault().Set(HostPasswordKey("gone"), "orphan"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Vault().Set(MQTTPasswordKey(), "mqtt"); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := OpenStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s2.Vault().Get(HostPasswordKey("h1")); got != "kept" {
+		t.Fatalf("live host secret was pruned: %q", got)
+	}
+	if got := s2.Vault().Get(HostPasswordKey("gone")); got != "" {
+		t.Fatalf("orphan host secret survived: %q", got)
+	}
+	if got := s2.Vault().Get(MQTTPasswordKey()); got != "mqtt" {
+		t.Fatalf("unrelated secret was pruned: %q", got)
+	}
+}
+
 func TestLoadPersistsDerivedGroups(t *testing.T) {
 	dir := t.TempDir()
 	s, err := OpenStore(dir)

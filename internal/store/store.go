@@ -177,8 +177,33 @@ func (s *Store) load() error {
 		changed = true
 	}
 	if changed {
-		return s.save()
+		if err := s.save(); err != nil {
+			return err
+		}
 	}
+	// Drop secrets whose host or credential no longer exists. Deletion is
+	// config-first, vault-second; a crash in between leaves an unreachable
+	// secret behind. Errors here must not block startup: the config is valid
+	// and the orphan cleanup simply retries on the next launch.
+	owners := make(map[string]bool, len(s.cfg.Hosts)+len(s.cfg.Credentials))
+	for _, h := range s.cfg.Hosts {
+		owners["host/"+h.ID] = true
+	}
+	for _, c := range s.cfg.Credentials {
+		owners["credential/"+c.ID] = true
+	}
+	_ = s.vault.Prune(func(key string) bool {
+		owner, _, ok := strings.Cut(key, "/")
+		if !ok || (owner != "host" && owner != "credential") {
+			return true
+		}
+		rest := key[len(owner)+1:]
+		id, _, ok := strings.Cut(rest, "/")
+		if !ok {
+			return true
+		}
+		return owners[owner+"/"+id]
+	})
 	return nil
 }
 
@@ -1005,6 +1030,34 @@ func (v *Vault) Set(key, value string) error {
 // Delete removes a secret.
 func (v *Vault) Delete(key string) error {
 	return v.Set(key, "")
+}
+
+// Prune drops secrets whose owner no longer exists. Host and credential
+// removal writes config.json first and clears the vault afterwards; if the
+// process stops or the vault write fails between those steps, the secret
+// would otherwise stay readable at rest forever with no UI able to show or
+// delete it. Running this at load makes the vault self-healing.
+func (v *Vault) Prune(keep func(key string) bool) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	removed := map[string]string{}
+	for key, value := range v.items {
+		if keep(key) {
+			continue
+		}
+		removed[key] = value
+		delete(v.items, key)
+	}
+	if len(removed) == 0 {
+		return nil
+	}
+	if err := v.saveLocked(); err != nil {
+		for key, value := range removed {
+			v.items[key] = value
+		}
+		return err
+	}
+	return nil
 }
 
 func (v *Vault) saveLocked() error {

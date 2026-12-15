@@ -2,9 +2,24 @@ package core
 
 import (
 	"encoding/base64"
+	"fmt"
+	"os"
 	"sync"
 	"sync/atomic"
 )
+
+// safeTerminalCallback runs a UI callback from a terminal reader goroutine.
+// A panic in the callback would otherwise take down the goroutine that owns
+// the output pipe: the tab would stop updating and never report that it
+// closed. Report the panic and keep the session alive instead.
+func safeTerminalCallback(fn func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintf(os.Stderr, "fletra: terminal callback panic: %v\n", r)
+		}
+	}()
+	fn()
+}
 
 const streamBacklogLimit = 256 << 10
 
@@ -34,7 +49,7 @@ func (b *terminalBuffer) emit(id string, data []byte) {
 	b.mu.Unlock()
 	_ = ShellData.Broadcast(ShellChunk{ShellID: id, Data: base64.StdEncoding.EncodeToString(data)})
 	if output != nil {
-		output(data)
+		safeTerminalCallback(func() { output(data) })
 	}
 }
 
@@ -58,7 +73,7 @@ func (b *terminalBuffer) notify(reason string) {
 		fn := b.onClosed
 		b.mu.Unlock()
 		if fn != nil {
-			fn(reason)
+			safeTerminalCallback(func() { fn(reason) })
 		}
 	})
 }

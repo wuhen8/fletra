@@ -1089,7 +1089,7 @@ func (s *Shell) appendBacklog(data []byte) {
 	output := s.output
 	s.mu.Unlock()
 	if output != nil {
-		output(data)
+		safeTerminalCallback(func() { output(data) })
 	}
 }
 
@@ -1118,7 +1118,7 @@ func (s *Shell) notifyClosed(reason string) {
 		fn := s.onClosed
 		s.mu.Unlock()
 		if fn != nil {
-			fn(reason)
+			safeTerminalCallback(func() { fn(reason) })
 		}
 	})
 }

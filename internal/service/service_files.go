@@ -76,13 +76,18 @@ func (f *Files) ListAt(ctx context.Context, hostID, dir, knownHome string) (Dire
 	if f.isFTPHost(hostID) {
 		return ftpList(ctx, f, hostID, dir, knownHome)
 	}
-	client, err := f.sftp(ctx, hostID)
+	client, owned, err := f.openTransferClient(ctx, hostID)
 	if err != nil {
 		return Directory{}, err
 	}
-	// ReadDirContext below honors ctx. Do not close the cached channel here:
-	// a timed-out directory refresh must not tear down the SFTP channel that
-	// an open editor or another transfer is using.
+	if owned {
+		defer client.Close()
+	}
+	// RealPath has no context variant, so a server that stops answering
+	// would block this call forever. Cancelling closes only this dedicated
+	// channel; the file browser's cached channel and any editor stay intact.
+	stopCancel := CloseSFTPOnCancel(ctx, client)
+	defer stopCancel()
 	home := knownHome
 	if home == "" {
 		home, err = client.RealPath(".")
@@ -170,10 +175,15 @@ func (f *Files) Download(ctx context.Context, hostID, remotePath string) (string
 	if f.isFTPHost(hostID) {
 		return f.ftpDownloadCommand(ctx, hostID, remotePath)
 	}
-	client, err := f.sftp(ctx, hostID)
+	client, owned, err := f.openTransferClient(ctx, hostID)
 	if err != nil {
 		return "", err
 	}
+	if owned {
+		defer client.Close()
+	}
+	stopCancel := CloseSFTPOnCancel(ctx, client)
+	defer stopCancel()
 	info, err := client.Stat(remotePath)
 	if err != nil {
 		return "", fmt.Errorf(L("文件不存在：%s"), remotePath)
@@ -758,10 +768,15 @@ func (f *Files) Mkdir(ctx context.Context, hostID, dir string) error {
 	if f.isFTPHost(hostID) {
 		return ftpMkdir(ctx, f, hostID, dir)
 	}
-	client, err := f.sftp(ctx, hostID)
+	client, owned, err := f.openTransferClient(ctx, hostID)
 	if err != nil {
 		return err
 	}
+	if owned {
+		defer client.Close()
+	}
+	stopCancel := CloseSFTPOnCancel(ctx, client)
+	defer stopCancel()
 	if err := client.Mkdir(dir); err != nil {
 		return fmt.Errorf(L("创建目录 %s 失败：%w"), dir, err)
 	}
@@ -773,10 +788,15 @@ func (f *Files) Remove(ctx context.Context, hostID, remotePath string, recursive
 	if f.isFTPHost(hostID) {
 		return ftpRemove(ctx, f, hostID, remotePath, recursive)
 	}
-	client, err := f.sftp(ctx, hostID)
+	client, owned, err := f.openTransferClient(ctx, hostID)
 	if err != nil {
 		return err
 	}
+	if owned {
+		defer client.Close()
+	}
+	stopCancel := CloseSFTPOnCancel(ctx, client)
+	defer stopCancel()
 	info, err := client.Stat(remotePath)
 	if err != nil {
 		return fmt.Errorf(L("路径不存在：%s"), remotePath)
@@ -795,10 +815,15 @@ func (f *Files) Rename(ctx context.Context, hostID, from, to string) error {
 	if f.isFTPHost(hostID) {
 		return ftpRename(ctx, f, hostID, from, to)
 	}
-	client, err := f.sftp(ctx, hostID)
+	client, owned, err := f.openTransferClient(ctx, hostID)
 	if err != nil {
 		return err
 	}
+	if owned {
+		defer client.Close()
+	}
+	stopCancel := CloseSFTPOnCancel(ctx, client)
+	defer stopCancel()
 	if err := client.Rename(from, to); err != nil {
 		return fmt.Errorf(L("重命名失败：%w"), err)
 	}
