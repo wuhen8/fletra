@@ -285,3 +285,54 @@ func TestTerminalEdgeDragStepsOncePerEntry(t *testing.T) {
 		t.Fatalf("pointer up stepped again: first=%d now=%d", first, ts.scroll)
 	}
 }
+
+func TestTerminalCopyRequestsRepaintToClearHighlight(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	var copied string
+	d.clipboardWrite = func(text string) { copied = text }
+	ts := newTermState()
+	ts.emu.Resize(20, 4)
+	ts.emu.Write([]byte("ready\x1b[2 q"))
+	ts.shell = &captureTermWriter{}
+
+	shown := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		ui.Show(shown, func() {
+			d.terminalCanvasBox("term", ts, func(ui.InputEvent) {})
+		})
+	}, 600, 400)
+	shown.Set(true)
+	tt.Frame()
+	if ts.geom.cellW <= 0 || ts.geom.cellH <= 0 {
+		t.Fatal("terminal grid not laid out")
+	}
+	for range 4 {
+		tt.Frame()
+	}
+	if tt.FrameRequested() {
+		t.Fatal("terminal not at rest before copy")
+	}
+	ts.sel = termSelection{
+		active: true,
+		anchor: termPos{line: 0, x: 0},
+		focus:  termPos{line: 0, x: 4},
+	}
+	d.requestTerminalFrame(ts)
+	for range 4 {
+		tt.Frame()
+	}
+	if tt.FrameRequested() {
+		t.Fatal("terminal not at rest after showing selection")
+	}
+	d.copyTerminalText(ts)
+	if ts.sel.active {
+		t.Fatal("selection still active after copy")
+	}
+	if copied != "ready" {
+		t.Fatalf("clipboard = %q, want ready", copied)
+	}
+	if !tt.FrameRequested() {
+		t.Fatal("copy cleared the selection without requesting a repaint")
+	}
+}

@@ -1952,6 +1952,10 @@ func (d *desk) copyTerminalText(ts *termState) {
 	d.writeClipboard(text)
 	if hadSelection {
 		ts.sel = termSelection{}
+		// The canvas paints a selection from its last frame: ask for a new
+		// one right away, otherwise the highlight stays on screen until the
+		// next unrelated event even though the selection is already gone.
+		d.requestTerminalFrame(ts)
 	}
 }
 

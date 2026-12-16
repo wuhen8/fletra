@@ -70,21 +70,32 @@ func TestGroupRowClickCollapsesGroup(t *testing.T) {
 
 func TestLocalPlusCreatesIndependentTerminals(t *testing.T) {
 	d := newTestDesk(t)
-	d.openLocalTerminal()
-	d.openLocalTerminal()
-	if len(d.locals) != 2 || len(d.tabs) != 2 {
-		t.Fatalf("locals=%d tabs=%+v", len(d.locals), d.tabs)
+	// Windowless shell output arrives through d.update under d.uiMu; a test
+	// acting on the desk directly plays the UI thread and takes the same lock.
+	uiDo := func(fn func()) {
+		d.uiMu.Lock()
+		defer d.uiMu.Unlock()
+		fn()
 	}
-	if d.tabs[0].ID == d.tabs[1].ID || d.tabs[0].Title == d.tabs[1].Title {
-		t.Fatalf("tabs are not independent: %+v", d.tabs)
-	}
-	if d.currentLocal != d.tabs[1].ID {
-		t.Fatalf("current=%q want %q", d.currentLocal, d.tabs[1].ID)
-	}
-	d.focusLocalSession(d.tabs[0].ID)
-	if d.currentLocal != d.tabs[0].ID || d.screen != screenLocal {
-		t.Fatalf("focus failed: screen=%s current=%q", d.screen, d.currentLocal)
-	}
+	uiDo(func() {
+		d.openLocalTerminal()
+		d.openLocalTerminal()
+	})
+	uiDo(func() {
+		if len(d.locals) != 2 || len(d.tabs) != 2 {
+			t.Fatalf("locals=%d tabs=%+v", len(d.locals), d.tabs)
+		}
+		if d.tabs[0].ID == d.tabs[1].ID || d.tabs[0].Title == d.tabs[1].Title {
+			t.Fatalf("tabs are not independent: %+v", d.tabs)
+		}
+		if d.currentLocal != d.tabs[1].ID {
+			t.Fatalf("current=%q want %q", d.currentLocal, d.tabs[1].ID)
+		}
+		d.focusLocalSession(d.tabs[0].ID)
+		if d.currentLocal != d.tabs[0].ID || d.screen != screenLocal {
+			t.Fatalf("focus failed: screen=%s current=%q", d.screen, d.currentLocal)
+		}
+	})
 	d.closeAllLocalTerminals()
 }
 
