@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -148,7 +147,7 @@ func listRowHandlers(el ui.Element, st *listState, i int) ui.Element {
 // ui.List bound to a *ListState before MyGo 1.0.
 func listView(d *desk, key string, st *listState, n int, row func(i int)) ui.Element {
 	st.DoublePressed = func(i int) bool {
-		return d.doublePressed(fmt.Sprintf("%s#%d", key, i), time.Now())
+		return d.doublePressed(fmt.Sprintf("%s#%d", key, i), ui.Current().Now())
 	}
 	sv := ui.ScrollView().TrackScroll(d.scrollState(key)).Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
@@ -178,7 +177,7 @@ type tableColumn struct {
 // *ListState before MyGo 1.0.
 func tableView(d *desk, key string, st *listState, cols []tableColumn, n int, cell func(row, col int)) ui.Element {
 	st.DoublePressed = func(i int) bool {
-		return d.doublePressed(fmt.Sprintf("%s#%d", key, i), time.Now())
+		return d.doublePressed(fmt.Sprintf("%s#%d", key, i), ui.Current().Now())
 	}
 	rowH := st.height()
 	visible := make([]int, 0, len(cols))

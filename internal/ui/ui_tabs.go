@@ -730,9 +730,6 @@ func (d *desk) tabBar() {
 			d.openLocalTerminal()
 		})
 	})
-	if d.tabDrag.active {
-		d.tabDragGhost()
-	}
 }
 
 func (d *desk) tabContextMenu(m *ui.Menu, anchorID string) {
@@ -828,7 +825,13 @@ func (d *desk) tabByID(id string) (workTab, bool) {
 	return workTab{}, false
 }
 
-func (d *desk) tabDragGhost() {
+func (d *desk) notifyTabDrag() {
+	if d.tabDragVer != nil {
+		d.tabDragVer.Set(d.tabDragVer.Get() + 1)
+	}
+}
+
+func (d *desk) tabDragOverlay() {
 	c := ui.Current()
 	if !d.tabDrag.active {
 		return
@@ -850,14 +853,12 @@ func (d *desk) tabDragGhost() {
 		// read as one motion instead of a tab that suddenly disappears.
 		pose = s.Transform{Y: -2, Scale: 1.045}
 	}
-	ui.Overlay(func() {
-		ghost := ui.Row().Key("tab-drag-ghost").Style(s.Position(s.Absolute), s.Left(left), s.Top(top), s.Width(b.W), s.Height(b.H), s.Padding(3, 9), s.Gap(5), s.Align(s.Center), s.Radius(9), s.Background(s.Palette.
-			Accent.Alpha(0.26)), s.BorderWidth(1), s.BorderColor(s.Palette.
-			Accent.Alpha(0.60)), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 22, Spread: 0, Color: s.RGBA(20, 17, 26, 0.18)}),
-			s.Pose(pose), ui.Animate(&ui.Transition{Animation: ui.Snappy, Pose: true})).IgnoreInput(true)
-		ghost.Children(func() {
-			d.tabChipBody(tab, s.Palette.Accent, t, false)
-		})
+	ghost := ui.Row().Key("tab-drag-ghost").Style(s.Position(s.Absolute), s.Left(left), s.Top(top), s.Width(b.W), s.Height(b.H), s.Padding(3, 9), s.Gap(5), s.Align(s.Center), s.Radius(9), s.Background(s.Palette.
+		Accent.Alpha(0.26)), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Accent.Alpha(0.60)), s.Shadow(s.BoxShadow{X: 0, Y: 8, Blur: 22, Spread: 0, Color: s.RGBA(20, 17, 26, 0.18)}),
+		s.Pose(pose), ui.Animate(&ui.Transition{Animation: ui.Snappy, Pose: true})).IgnoreInput(true)
+	ghost.Children(func() {
+		d.tabChipBody(tab, s.Palette.Accent, t, false)
 	})
 }
 
@@ -1087,6 +1088,7 @@ func (d *desk) tabChipPointer(tab workTab, ev ui.PointerEvent, viewW, viewH floa
 		if !d.tabDrag.outside {
 			d.dragTabToPointer(tab.ID, x)
 		}
+		d.notifyTabDrag()
 	case ui.PointerRelease, ui.PointerCancel:
 		if d.tabDrag.id != tab.ID {
 			return
@@ -1103,7 +1105,9 @@ func (d *desk) tabChipPointer(tab workTab, ev ui.PointerEvent, viewW, viewH floa
 			}
 			return
 		}
+		d.notifyTabDrag()
 		if ev.Kind == ui.PointerCancel {
+			d.scheduleView()
 			return
 		}
 		if outside {
@@ -1120,5 +1124,6 @@ func (d *desk) tabChipPointer(tab workTab, ev ui.PointerEvent, viewW, viewH floa
 			return
 		}
 		d.dragTabToPointer(tab.ID, origin+ev.X)
+		d.scheduleView()
 	}
 }

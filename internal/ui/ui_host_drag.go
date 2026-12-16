@@ -68,23 +68,35 @@ func (d *desk) moveHostsToGroup(ids []string, group string) {
 	d.toast(fmt.Sprintf(L("已将 %d 台主机移到「%s」"), moved, groupDisplayName(group)))
 }
 
-// hostDragGhost is deliberately quiet: one compact pill that tells how many
+// hostDragOverlay is deliberately quiet: one compact pill that tells how many
 // hosts are moving and, once over a group, where they will land.
-func (d *desk) hostDragGhost() {
+func (d *desk) notifyHostDrag() {
+	if d.hostDragVer != nil {
+		d.hostDragVer.Set(d.hostDragVer.Get() + 1)
+	}
+}
+
+// hostDragOverlay draws above the window from the live drag state, so the
+// sidebar tree stays untouched while a row owns the pointer.
+func (d *desk) hostDragOverlay() {
 	if !d.hostDrag.active || len(d.hostDrag.ids) == 0 {
 		return
 	}
-
+	if d.hostDrag.hasTarget {
+		if r := d.groupRects[d.hostDrag.target]; r.W > 0 && r.H > 0 {
+			ui.Box().Style(s.Position(s.Absolute), s.Left(r.X), s.Top(r.Y), s.Width(r.W), s.Height(r.H),
+				s.Radius(9), s.Background(s.Palette.Accent.Alpha(0.14)), s.BorderWidth(1),
+				s.BorderColor(s.Palette.Accent.Alpha(0.50))).IgnoreInput(true)
+		}
+	}
 	label := fmt.Sprintf(L("移动 %d 台主机"), len(d.hostDrag.ids))
 	if d.hostDrag.hasTarget {
 		label = fmt.Sprintf(L("移到「%s」"), groupDisplayName(d.hostDrag.target))
 	}
-	ui.Overlay(func() {
-		ui.Row().Style(s.Position(s.Absolute), s.Left(d.hostDrag.pointerX+13), s.Top(d.hostDrag.pointerY+10), s.Padding(4, 9), s.Gap(5), s.Radius(8), s.Background(s.Palette.
-			Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
-			Accent.Alpha(0.40)), s.Shadow(s.BoxShadow{X: 0, Y: 7, Blur: 20, Spread: 0, Color: s.RGBA(20, 17, 26, 0.16)}), s.MaxWidth(250)).IgnoreInput(true).Children(func() {
-			ui.Icon(iconServer).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.Accent))
-			ui.Text(label).Style(s.FontSize(10), s.TextColor(s.Palette.Text), s.SingleLine(true))
-		})
+	ui.Row().Style(s.Position(s.Absolute), s.Left(d.hostDrag.pointerX+13), s.Top(d.hostDrag.pointerY+10), s.Padding(4, 9), s.Gap(5), s.Radius(8), s.Background(s.Palette.
+		Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Accent.Alpha(0.40)), s.Shadow(s.BoxShadow{X: 0, Y: 7, Blur: 20, Spread: 0, Color: s.RGBA(20, 17, 26, 0.16)}), s.MaxWidth(250)).IgnoreInput(true).Children(func() {
+		ui.Icon(iconServer).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.Accent))
+		ui.Text(label).Style(s.FontSize(10), s.TextColor(s.Palette.Text), s.SingleLine(true))
 	})
 }

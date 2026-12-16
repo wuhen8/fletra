@@ -263,6 +263,7 @@ type desk struct {
 	overviewAt  int
 	serialPorts []string
 	hostDrag    hostDragState
+	hostDragVer *ui.Signal[int]
 	hostRects   map[string]ui.Rect
 	groupRects  map[string]ui.Rect
 
@@ -270,6 +271,7 @@ type desk struct {
 	terms              map[string]*termState
 	tabs               []workTab
 	tabDrag            tabDragState
+	tabDragVer         *ui.Signal[int]
 	tabRects           map[string]ui.Rect
 	lastTermTab        string
 	termViewMode       string
@@ -277,7 +279,9 @@ type desk struct {
 	commandTarget      string
 	blockRunBusy       atomic.Bool
 	dockHeight         float32
+	dockHeightSig      *ui.Signal[float32]
 	dockDragY          float32
+	dockDragStartH     float32
 	rootEl             ui.Element
 	pointerHeld        bool
 	textFocus          bool
@@ -293,6 +297,8 @@ type desk struct {
 	bumpPending        bool
 	lastPressID        string
 	lastPressAt        time.Time
+	hostClickBefore    hostClickRollback
+	skipHostClick      string
 	bottomPanel        string
 	commandsModal      bool
 	commandForm        commandForm
@@ -615,6 +621,33 @@ func (d *desk) selectedIDs() []string {
 		out = append(out, h.ID)
 	}
 	return out
+}
+
+// hostClickRollback remembers the sidebar selection from before a click, so
+// the first click of a double click cannot disturb a batch selection that is
+// still being used while its host opens in a terminal.
+type hostClickRollback struct {
+	id        string
+	at        time.Time
+	selection idSet
+	multi     bool
+}
+
+func (d *desk) rememberSelectionBeforeClick(id string, now time.Time) {
+	d.hostClickBefore = hostClickRollback{id: id, at: now, multi: d.multiSelecting}
+	for hid := range d.selection.All() {
+		d.hostClickBefore.selection.Add(hid)
+	}
+}
+
+func (d *desk) restoreSelectionBeforeDoubleClick(id string, now time.Time) {
+	r := d.hostClickBefore
+	if r.id != id || now.Sub(r.at) > 800*time.Millisecond {
+		return
+	}
+	d.selection = r.selection
+	d.multiSelecting = r.multi
+	d.hostClickBefore = hostClickRollback{}
 }
 
 // selectSingleHost highlights one row without entering the multi-select UI.
@@ -1406,6 +1439,19 @@ func (d *desk) ensureViewSignals() {
 	if d.modalBodyVer == nil {
 		d.modalBodyVer = ui.NewSignal(0)
 	}
+	if d.hostDragVer == nil {
+		d.hostDragVer = ui.NewSignal(0)
+	}
+	if d.tabDragVer == nil {
+		d.tabDragVer = ui.NewSignal(0)
+	}
+	if d.dockHeightSig == nil {
+		h := d.dockHeight
+		if h <= 0 {
+			h = defaultDockHeight
+		}
+		d.dockHeightSig = ui.NewSignal(h)
+	}
 }
 
 func (d *desk) bumpSearch() {
@@ -1586,6 +1632,15 @@ func (d *desk) viewContent() {
 	})
 	root.OnKey(d.terminalTabFallback)
 	d.rootEl = root
+	ui.Overlay(func() {
+		ui.Dynamic(func() {
+			d.ensureViewSignals()
+			d.hostDragVer.Get()
+			d.tabDragVer.Get()
+			d.hostDragOverlay()
+			d.tabDragOverlay()
+		})
+	})
 	// The content of both regions is made by hand: follow the version of
 	// each region, and rebuild it from the frame after the input that
 	// changed its state is handled. Rebuilding on every frame kept hover
@@ -1846,9 +1901,6 @@ func (d *desk) hostSidebar() {
 			})
 		})
 	})
-	if d.hostDrag.active {
-		d.hostDragGhost()
-	}
 }
 
 type sideRow struct {
@@ -1951,21 +2003,10 @@ func (d *desk) groupRow(group, name string) {
 	total := len(d.hostsInGroup(group))
 	chosen := d.groupSelectedCount(group)
 	expanded := d.groupExpanded(group)
-	dropTarget := d.hostDrag.active && d.hostDrag.hasTarget && d.hostDrag.target == normalizeGroupName(group)
 	nameColor := s.Palette.Text
 	countColor := s.Palette.TextMuted
-	if dropTarget {
-		nameColor = s.Palette.Accent
-		countColor = s.Palette.Accent
-	}
-
-	rowStyle := []s.Attr{s.Padding(6, 7, 6, 7), s.Gap(5), s.Align(s.Center), s.Radius(9)}
-	if dropTarget {
-		rowStyle = append(rowStyle, s.Background(s.Palette.Accent.Alpha(0.18)),
-			s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.46)))
-	} else {
-		rowStyle = append(rowStyle, s.Hover(s.Background(s.Palette.SurfaceHover)))
-	}
+	rowStyle := []s.Attr{s.Padding(6, 7, 6, 7), s.Gap(5), s.Align(s.Center), s.Radius(9),
+		s.Hover(s.Background(s.Palette.SurfaceHover))}
 	degree := float32(0)
 	if expanded {
 		degree = 90
@@ -2047,7 +2088,6 @@ func (d *desk) groupRow(group, name string) {
 }
 
 func (d *desk) hostRowAt(h HostSummary, indent int) {
-	current := (d.screen == screenHost || d.screen == screenTerms) && d.current == h.ID
 	chosen := d.selection.Has(h.ID)
 	st := d.status[h.ID]
 	cursor := s.CursorGrab
@@ -2056,12 +2096,9 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 	}
 
 	rowStyle := []s.Attr{s.Padding(5, 7, 5, float32(8+indent)), s.Gap(7), s.Align(s.Center), s.Radius(9), s.Cursor(cursor)}
-	switch {
-	case chosen:
+	if chosen {
 		rowStyle = append(rowStyle, s.Background(s.Palette.Accent.Alpha(0.16)))
-	case current:
-		rowStyle = append(rowStyle, s.Background(s.Palette.Accent.Alpha(0.10)))
-	default:
+	} else {
 		rowStyle = append(rowStyle, s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
 
@@ -2100,19 +2137,22 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 		targets = d.selectedIDs()
 	}
 	row = row.OnClick(func() {
-		if multiSelectModifier(ui.Current().Modifiers()) {
-			d.update(func() {
-				d.multiSelecting = true
-				if chosen {
-					d.selection.Remove(h.ID)
-				} else {
-					d.selection.Add(h.ID)
-				}
-				d.normalizeSelectionMode()
-			})
+		if d.skipHostClick == h.ID {
+			d.skipHostClick = ""
 			return
 		}
-		d.update(func() { d.selectSingleHost(h.ID) })
+		d.rememberSelectionBeforeClick(h.ID, ui.Current().Now())
+		if multiSelectModifier(ui.Current().Modifiers()) {
+			d.multiSelecting = true
+			if d.selection.Has(h.ID) {
+				d.selection.Remove(h.ID)
+			} else {
+				d.selection.Add(h.ID)
+			}
+			d.normalizeSelectionMode()
+			return
+		}
+		d.selectSingleHost(h.ID)
 	})
 	row = row.OnPointer(func(ev ui.PointerEvent) {
 		switch ev.Kind {
@@ -2120,13 +2160,30 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 			if ev.Button != 0 {
 				return
 			}
-			if ev.Clicks >= 2 || d.doublePressed(h.ID, time.Now()) {
-				d.update(func() {
-					d.selectSingleHost(h.ID)
-					d.openHostDoubleClick(h)
-				})
+			now := ui.Current().Now()
+			second := false
+			if multiSelectModifier(ev.Mods) {
+				d.lastPressID = ""
+				d.lastPressAt = time.Time{}
+			} else {
+				second = d.doublePressed(h.ID, now)
+				if ev.Clicks >= 2 {
+					second = true
+				}
+			}
+			if second {
+				d.lastPressID = ""
+				d.lastPressAt = time.Time{}
+				if d.hostDrag.active {
+					d.hostDrag = hostDragState{}
+					d.notifyHostDrag()
+				}
+				d.skipHostClick = h.ID
+				d.restoreSelectionBeforeDoubleClick(h.ID, now)
+				d.update(func() { d.openHostDoubleClick(h) })
 				return
 			}
+			d.skipHostClick = ""
 			b := d.hostRects[h.ID]
 			if b.W <= 0 {
 				return
@@ -2161,8 +2218,8 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 				d.hostDrag.active = true
 			}
 			d.hostDrag.target, d.hostDrag.hasTarget = d.hostDropGroupAt(x, y)
-			d.invalidate()
-		case ui.PointerRelease:
+			d.notifyHostDrag()
+		case ui.PointerRelease, ui.PointerCancel:
 			if d.hostDrag.sourceID != h.ID {
 				return
 			}
@@ -2174,10 +2231,14 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 			}
 			group, hasTarget := d.hostDropGroupAt(x, y)
 			d.hostDrag = hostDragState{}
-			if active && hasTarget {
+			if !active {
+				return
+			}
+			d.notifyHostDrag()
+			if ev.Kind == ui.PointerRelease && hasTarget {
 				d.update(func() { d.moveHostsToGroup(ids, group) })
 			}
-			d.invalidate()
+			d.scheduleView()
 		}
 	})
 	row = row.Draw(func(_ *ui.Painter, r ui.Rect) {

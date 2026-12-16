@@ -537,7 +537,12 @@ func (d *desk) commandDock(activeID string) {
 
 	dockAttrs := []s.Attr{s.Width(s.Fill), s.Overflow(s.Clip), s.Background(barBG), s.Radius(0, 0, 14, 14)}
 	if expanded {
-		dockAttrs = append(dockAttrs, s.Height(d.dockAreaHeight()))
+		dockAttrs = append(dockAttrs, s.Height(func() float32 {
+			if d.dockHeightSig != nil {
+				d.dockHeightSig.Get()
+			}
+			return d.dockAreaHeight()
+		}))
 	}
 	dock := ui.Column().Style(dockAttrs...)
 	dock.Children(func() {
@@ -553,21 +558,29 @@ func (d *desk) commandDock(activeID string) {
 			handle.OnPointer(func(ev ui.PointerEvent) {
 				switch ev.Kind {
 				case ui.PointerPress:
-					d.dockDragY = ev.Y
+					d.dockDragY = ev.Window.Y
+					d.dockDragStartH = d.dockAreaHeight()
 				case ui.PointerMove:
 					if ev.Button != 0 {
 						return
 					}
-					dy := ev.Y - d.dockDragY
-					h := d.dockAreaHeight() - dy
+					dy := ev.Window.Y - d.dockDragY
+					h := d.dockDragStartH - dy
 					if h < minDockHeight {
 						h = minDockHeight
 					}
 					if h > maxDockHeight {
 						h = maxDockHeight
 					}
+					if h == d.dockHeight {
+						return
+					}
 					d.dockHeight = h
-					d.invalidate()
+					if d.dockHeightSig != nil {
+						d.dockHeightSig.Set(h)
+					} else {
+						d.invalidate()
+					}
 				}
 			})
 		}

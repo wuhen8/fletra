@@ -38,12 +38,22 @@ func TestBottomDockResizeAppliesToCommandAndBlockPanels(t *testing.T) {
 	cx, cy := handle.X+handle.W/2, handle.Y+handle.H/2
 	tt.Press(ui.Point{X: cx, Y: cy}, 0)
 	frameT(d, tt)
+	tt.MoveTo(ui.Point{X: cx, Y: cy - 10})
+	frameT(d, tt)
+	if got := d.dockHeight - before; math.Abs(float64(got-10)) > 1.5 {
+		t.Fatalf("first dock drag step: delta=%.1f want 10", got)
+	}
+	tt.MoveTo(ui.Point{X: cx, Y: cy - 30})
+	frameT(d, tt)
+	if got := d.dockHeight - before; math.Abs(float64(got-30)) > 1.5 {
+		t.Fatalf("second dock drag step accumulated drift: delta=%.1f want 30", got)
+	}
 	tt.MoveTo(ui.Point{X: cx, Y: cy - 40})
 	frameT(d, tt)
 	tt.Release(ui.Point{X: cx, Y: cy - 40})
 	frameT(d, tt)
-	if d.dockHeight <= before {
-		t.Fatalf("dock height did not grow: before=%.1f after=%.1f", before, d.dockHeight)
+	if got := d.dockHeight - before; math.Abs(float64(got-40)) > 1.5 {
+		t.Fatalf("dock height did not track pointer: delta=%.1f want 40", got)
 	}
 	resized, ok := tt.Find("底栏面板")
 	if !ok || resized.H <= panel.H+20 {

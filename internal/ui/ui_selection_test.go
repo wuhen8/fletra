@@ -124,6 +124,90 @@ func TestSidebarModifierSelection(t *testing.T) {
 	}
 }
 
+func TestModifierClickDoesNotOpenHost(t *testing.T) {
+	d := newTestDesk(t)
+	deferredClose(t, d)
+	a, err := NewHosts(d.app).Save(HostInput{Name: "prod-a", Address: "127.0.0.1", Port: 1, Group: "生产"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.reloadHosts()
+	tt := ui.NewTester(d.rootView, 1200, 820)
+	frameT(d, tt)
+
+	if err := clickWith(d, tt, ui.Cmd, "prod-a"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	if !d.multiSelecting || !d.selection.Has(a.ID) {
+		t.Fatalf("first modifier click selection: multi=%v selected=%v", d.multiSelecting, d.selectedIDs())
+	}
+	if err := clickWith(d, tt, ui.Cmd, "prod-a"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	if d.screen != screenOverview || d.tabIndex("host:"+a.ID) >= 0 {
+		t.Fatalf("modifier click opened host: screen=%s tabs=%+v", d.screen, d.tabs)
+	}
+	if d.selection.Len() != 0 || d.multiSelecting {
+		t.Fatalf("second modifier click did not toggle off: multi=%v selected=%v", d.multiSelecting, d.selectedIDs())
+	}
+}
+
+func TestOpeningHostKeepsSidebarSelection(t *testing.T) {
+	d := newTestDesk(t)
+	deferredClose(t, d)
+	a, err := NewHosts(d.app).Save(HostInput{Name: "prod-a", Address: "127.0.0.1", Port: 1, Group: "生产"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewHosts(d.app).Save(HostInput{Name: "prod-b", Address: "127.0.0.1", Port: 1, Group: "生产"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.reloadHosts()
+	tt := ui.NewTester(d.rootView, 1200, 820)
+	frameT(d, tt)
+
+	if err := clickWith(d, tt, ui.Cmd, "prod-a"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	if err := clickWith(d, tt, ui.Cmd, "prod-b"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	if !d.multiSelecting || d.selection.Len() != 2 || !d.selection.Has(a.ID) || !d.selection.Has(b.ID) {
+		t.Fatalf("multi selection setup: multi=%v selected=%v", d.multiSelecting, d.selectedIDs())
+	}
+
+	d.ensureHostTab(b.ID)
+	d.terms[b.ID] = newTermState()
+	d.terms[b.ID].shell = &sessionTestShell{}
+	d.terms["host:"+b.ID+"#2"] = newTermState()
+	d.terms["host:"+b.ID+"#2"].shell = &sessionTestShell{}
+	d.status[b.ID] = "connected"
+	doubleClickLabel(t, tt, "prod-b")
+	if d.screen != screenHost || d.current != b.ID {
+		t.Fatalf("double click did not open host: screen=%s current=%s", d.screen, d.current)
+	}
+	if !d.multiSelecting || d.selection.Len() != 2 || !d.selection.Has(a.ID) || !d.selection.Has(b.ID) {
+		t.Fatalf("double click changed multi selection: multi=%v selected=%v", d.multiSelecting, d.selectedIDs())
+	}
+
+	d.ensureHostTab(a.ID)
+	d.terms[a.ID] = newTermState()
+	d.terms[a.ID].shell = &sessionTestShell{}
+	d.status[a.ID] = "connected"
+	d.openHostPrimary(hostSummaryOr(d, a.ID))
+	if d.current != a.ID {
+		t.Fatalf("second host did not become current: %s", d.current)
+	}
+	if !d.multiSelecting || d.selection.Len() != 2 || !d.selection.Has(a.ID) || !d.selection.Has(b.ID) {
+		t.Fatalf("opening another host changed selection: multi=%v selected=%v", d.multiSelecting, d.selectedIDs())
+	}
+}
+
 func TestGroupCheckboxSelection(t *testing.T) {
 	d := newTestDesk(t)
 	deferredClose(t, d)
