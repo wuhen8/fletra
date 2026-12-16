@@ -110,6 +110,31 @@ func (d *desk) renderModalHost() {
 	}
 }
 
+// requestDialogSync asks the host to pick up a slot that the view build just
+// registered. Signals cannot be written while a component body builds, so the
+// check is posted to the window loop: it runs after the build and requests the
+// frame that shows the dialog, instead of leaving the click with no visible
+// result until some later input happens to produce one.
+func (d *desk) requestDialogSync() {
+	if d.dialogSyncPosted {
+		return
+	}
+	if c := ui.Current(); c != nil {
+		d.dialogSyncPosted = true
+		c.Post(func() {
+			d.dialogSyncPosted = false
+			if d.shuttingDown.Load() {
+				return
+			}
+			d.syncDialogSlots()
+		})
+		return
+	}
+	if d.rootEl.Valid() {
+		d.rootEl.Repaint()
+	}
+}
+
 // syncDialogSlots asks the host to declare the dialogs whose slot is new
 // since the last frame. A dialog that opens is declared on the frame after
 // the view build that registered it; its own version moves, not the whole

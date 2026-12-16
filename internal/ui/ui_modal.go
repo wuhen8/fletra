@@ -75,6 +75,7 @@ func (d *desk) modalCard(o modalOptions, body func(), footer func()) {
 		slot = &modalSlot{open: bindBool(o.Open), seq: d.modalSeq}
 		d.modalSeq++
 		d.modalSlots[o.Open] = slot
+		d.requestDialogSync()
 	}
 	slot.opts, slot.body, slot.footer = o, body, footer
 	d.modalSignals[o.Open] = modalBinding{open: slot.open, onClose: o.OnClose}
@@ -227,6 +228,7 @@ func (d *desk) alertCard(o alertOptions) bool {
 		slot = &alertSlot{open: bindBool(o.Open), seq: d.modalSeq}
 		d.modalSeq++
 		d.alertSlots[o.Open] = slot
+		d.requestDialogSync()
 	}
 	slot.opts = o
 	d.modalSignals[o.Open] = modalBinding{open: slot.open, onClose: o.OnCancel}

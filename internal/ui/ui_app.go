@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -212,6 +213,7 @@ type desk struct {
 	modalVers        map[*bool]*ui.Signal[int]
 	alertSlots       map[*bool]*alertSlot
 	modalSeq         int
+	dialogSyncPosted bool
 	navVer           *ui.Signal[int]
 	pageVer          *ui.Signal[int]
 	sidePanelVer     *ui.Signal[int]
@@ -1256,6 +1258,18 @@ func (d *desk) rootView() {
 	d.view()
 }
 
+// pressHoldsView reports whether a pointer press can start a click or drag
+// that a view rebuild would cut short. Secondary presses and macOS's
+// Ctrl+click open a native menu without a press target in the view; their
+// release comes to the menu instead of the window, so deferring rebuilds for
+// them leaves every later update waiting for another click.
+func pressHoldsView(ev ui.InputEvent) bool {
+	if ev.Button != 0 {
+		return false
+	}
+	return runtime.GOOS != "darwin" || ev.Mods&ui.Ctrl == 0
+}
+
 // afterInput rebuilds the view once the input is handled, so a handler that
 // changed the app's state is reflected by the next frame. Nothing is built
 // again while a button is down: the element a press started on takes its
@@ -1278,14 +1292,17 @@ func (d *desk) afterInput(ev ui.InputEvent) {
 		d.scheduleView()
 		return
 	case ui.InputPointerDown:
-		d.pointerHeld = true
+		if pressHoldsView(ev) {
+			d.pointerHeld = true
+		}
 		return
 	case ui.InputPointerUp:
 		d.pointerHeld = false
-		if ev.Button == 1 {
+		if ev.Button == 1 && !ev.Canceled {
 			// A right press opens a native context menu anchored to the
 			// element under it. Rebuilding the view on the release would
-			// remove that element and dismiss the menu at once.
+			// remove that element and dismiss the menu at once. A cancel has
+			// no menu left to keep, so it falls through and flushes work.
 			return
 		}
 		// Let the element that owns a drag see the release first: rebuilding
