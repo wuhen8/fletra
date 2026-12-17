@@ -1279,12 +1279,6 @@ func (d *desk) drawFileEditor() {
 				}
 			}
 			header.Children(func() {
-				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					ui.Row().Style(s.Width(24), s.Height(24), s.Radius(6), s.Background(s.Palette.Accent.Alpha(0.13)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						ui.Icon(iconEdit).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent))
-					})
-					ui.Text(L("编辑器")).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
-				})
 				strip := d.scrollPane("ui_files.go:1").Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Grow(1), s.Height(34))
 				strip.Draw(func(_ *ui.Painter, r ui.Rect) { w.TabStrip = r })
 				strip.Children(func() {

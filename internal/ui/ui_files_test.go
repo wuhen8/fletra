@@ -233,7 +233,7 @@ func TestEditorWindowDragsFromTitleBar(t *testing.T) {
 		t.Fatal("editor title bar was not measured")
 	}
 	start := w.Pos
-	x, y := w.Header.X+55, w.Header.Y+w.Header.H/2
+	x, y := w.Header.X+4, w.Header.Y+w.Header.H/2
 	tt.Press(ui.Point{X: x, Y: y}, 0)
 	frameT(d, tt)
 	tt.MoveTo(ui.Point{X: x + 70, Y: y + 45})
@@ -375,6 +375,17 @@ func TestEditorOpensWithKeyboardFocusAndTypesNewlines(t *testing.T) {
 	tt.Frame()
 	if got := buf.String(); got != "abc\nnext!hello" {
 		t.Fatalf("typing lost focus after a view rebuild: %q", got)
+	}
+}
+
+func TestEditorWindowTitleCarriesEditorIdentity(t *testing.T) {
+	w := &editorWindow{Tabs: []*remoteEditor{{Entry: FileEntry{Name: "config.yaml"}}}, Active: 0}
+	if got, want := editorNativeTitle(w), L("Fletra编辑器")+" - config.yaml"; got != want {
+		t.Fatalf("window title = %q, want %q", got, want)
+	}
+	empty := &editorWindow{}
+	if got, want := editorNativeTitle(empty), L("Fletra编辑器"); got != want {
+		t.Fatalf("fallback window title = %q, want %q", got, want)
 	}
 }
 

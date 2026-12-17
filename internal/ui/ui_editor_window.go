@@ -107,12 +107,13 @@ func (d *desk) closeEditorNativeWindow() {
 }
 
 func editorNativeTitle(w *editorWindow) string {
+	prefix := L("Fletra编辑器")
 	if w != nil && w.Active >= 0 && w.Active < len(w.Tabs) {
 		if name := w.Tabs[w.Active].Entry.Name; name != "" {
-			return "Fletra — " + name
+			return prefix + " - " + name
 		}
 	}
-	return "Fletra — " + L("编辑器")
+	return prefix
 }
 
 func (d *desk) syncEditorWindowTitle() {
