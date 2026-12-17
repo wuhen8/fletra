@@ -981,13 +981,13 @@ func TestDownloadCapturesSFTPConnection(t *testing.T) {
 	}
 }
 
-// TestSFTPPathInputFocusSelectsAll: a location bar starts with its whole
-// path selected, so typing a new path replaces it instead of splicing text
-// into the middle of the old one.
-func TestSFTPPathInputFocusSelectsAll(t *testing.T) {
+// TestSFTPPathInputAllowsNormalEditing: the remote path is a regular text
+// field. Clicking it must not select the whole path, while drag/text
+// selection and mid-path edits must survive the post-input rebuild.
+func TestSFTPPathInputAllowsNormalEditing(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	h := saveHost(t, d.app, HostInput{Name: "path-focus", Address: "127.0.0.1", Port: 22})
+	h := saveHost(t, d.app, HostInput{Name: "path-edit", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
 	d.screen = screenHost
 	d.current = h.ID
@@ -995,6 +995,7 @@ func TestSFTPPathInputFocusSelectsAll(t *testing.T) {
 	d.filesHost = h.ID
 	d.filesSession = h.ID
 	d.filesLoaded = true
+	d.filesLoading = true
 	d.filesDir = "/srv/app"
 	d.filesPath = "/srv/app"
 	d.files = []FileEntry{{Name: "app.log", Path: "/srv/app/app.log"}}
@@ -1004,14 +1005,29 @@ func TestSFTPPathInputFocusSelectsAll(t *testing.T) {
 	if err := tt.Click("远程目录"); err != nil {
 		t.Fatal(err)
 	}
-	// The click handler selects the path after the event, as a location bar
-	// does; the next frame is where a user starts typing.
 	frameT(d, tt)
-	for _, ch := range strings.Split("/srv/next", "") {
-		tt.Type(ch)
-		frameT(d, tt)
+	ref := d.lastTextField
+	if ref == nil {
+		t.Fatal("clicking the remote path did not register text focus")
 	}
-	if d.filesPath != "/srv/next" {
-		t.Fatalf("typing into the focused path gave %q, want /srv/next", d.filesPath)
+	if start, end := ref.sel(); start == 0 && end >= len(d.filesPath) {
+		t.Fatalf("clicking the remote path selected the whole path: [%d,%d)", start, end)
+	}
+
+	ref.set(1, 4) // select "srv"
+	tt.Type("opt")
+	frameT(d, tt)
+	if d.filesPath != "/opt/app" {
+		t.Fatalf("replacing a selected path fragment gave %q, want /opt/app", d.filesPath)
+	}
+
+	if d.lastTextField == nil {
+		t.Fatal("path field lost focus after editing a fragment")
+	}
+	d.lastTextField.set(len(d.filesPath), len(d.filesPath))
+	tt.Type("/logs")
+	frameT(d, tt)
+	if d.filesPath != "/opt/app/logs" {
+		t.Fatalf("appending to the path gave %q, want /opt/app/logs", d.filesPath)
 	}
 }

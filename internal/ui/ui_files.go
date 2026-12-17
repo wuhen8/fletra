@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"path"
 	"path/filepath"
 	"strings"
@@ -178,43 +177,8 @@ func (d *desk) filesTab(h HostSummary) {
 			iconButton(iconHome, L("主目录")).OnClick(func() {
 				d.loadFiles(h.ID, d.filesHome)
 			})
-			var input *ui.TextInputElement
-			ui.Column().Style(s.Grow(1)).Children(func() {
-				input = d.textField(&d.filesPath)
-				// Typing over a path should replace it, as a location bar does.
-				// A click marks the whole path to be selected; the release
-				// rebuilds the view and each rebuild restores the caret at the
-				// end, so the selection is applied on the focus events that
-				// follow, until the text itself changes. Selecting on every
-				// focus after typing would make each character replace the
-				// ones typed before it.
-				d.textFieldFocusHook(&d.filesPath, func(focused bool) {
-					if !focused {
-						return
-					}
-					if d.pointerHeld {
-						// A real click. The release rebuilds the view (often
-						// more than once), and each rebuild restores the caret
-						// at the end, so select on the rebuild focuses until the
-						// text itself changes. Selecting on every focus after
-						// typing would make each character replace the last.
-						d.filesPathSelect = true
-						d.filesPathBase = d.filesPath
-						return
-					}
-					if !d.filesPathSelect {
-						return
-					}
-					if d.filesPath != d.filesPathBase {
-						// The user typed: the whole-path selection has served
-						// its purpose and must not come back for the next key.
-						d.filesPathSelect = false
-						return
-					}
-					input.SetTextSelection(0, math.MaxInt)
-				})
-				input.Placeholder("/var/www").Style(s.Height(34), s.Font("monospace"), s.Width(s.Fill)).Label(L("远程目录"))
-			})
+			input := d.textField(&d.filesPath)
+			input.Placeholder("/var/www").Style(s.Height(34), s.Font("monospace"), s.Width(s.Fill)).Label(L("远程目录"))
 			input.OnSubmit(func() {
 				target := strings.TrimSpace(d.filesPath)
 				if target == "" {

@@ -23,42 +23,29 @@ type deskCaret struct {
 
 // textField is ui.TextInput over p, registered so its caret survives a
 // structural rebuild.
-func (d *desk) textField(p *string, focusHooks ...func(bool)) *ui.TextInputElement {
+func (d *desk) textField(p *string) *ui.TextInputElement {
 	el := ui.TextInput(bindStr(p))
 	d.bindTextField(p, el.Element, el.TextSelection, func(start, end int) {
 		el.SetTextSelection(start, end)
-	}, focusHooks...)
+	})
 	return el
 }
 
 // textAreaField is ui.TextArea over p, with the same caret care.
-func (d *desk) textAreaField(p *string, focusHooks ...func(bool)) *ui.TextAreaElement {
+func (d *desk) textAreaField(p *string) *ui.TextAreaElement {
 	el := ui.TextArea(bindStr(p))
 	d.bindTextField(p, el.Element, el.TextSelection, func(start, end int) {
 		el.SetTextSelection(start, end)
-	}, focusHooks...)
+	})
 	return el
 }
 
-// textFieldFocusHook adds a focus callback to a field made by textField,
-// after the keeper's own: a field cannot carry two OnFocus handlers, as
-// the second replaces the first.
-func (d *desk) textFieldFocusHook(p *string, fn func(bool)) {
-	if d.textFocusHooks == nil {
-		d.textFocusHooks = make(map[*string][]func(bool))
-	}
-	d.textFocusHooks[p] = append(d.textFocusHooks[p], fn)
-}
-
-func (d *desk) bindTextField(p *string, el ui.Element, sel func() (int, int), set func(start, end int), focusHooks ...func(bool)) {
+func (d *desk) bindTextField(p *string, el ui.Element, sel func() (int, int), set func(start, end int)) {
 	if d.textFields == nil {
 		d.textFields = make(map[*string]*deskTextField)
 	}
 	ref := &deskTextField{ptr: p, sel: sel, set: set}
 	d.textFields[p] = ref
-	for _, fn := range focusHooks {
-		d.textFieldFocusHook(p, fn)
-	}
 	el.OnFocus(func(on bool) {
 		if on {
 			d.lastTextField = ref
@@ -69,9 +56,6 @@ func (d *desk) bindTextField(p *string, el ui.Element, sel func() (int, int), se
 		// field's callback can run before the old field's, so clearing on
 		// every blur would say no field is focused while one is.
 		d.textFocus = d.lastTextField != nil
-		for _, fn := range d.textFocusHooks[p] {
-			fn(on)
-		}
 	})
 	// The app may have changed the text since the caret was saved; only
 	// put it back into the same text it was of.

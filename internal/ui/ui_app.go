@@ -291,9 +291,6 @@ type desk struct {
 	lastTextField      *deskTextField
 	caretPending       *deskCaret
 	textFields         map[*string]*deskTextField
-	textFocusHooks     map[*string][]func(bool)
-	filesPathSelect    bool
-	filesPathBase      string
 	dirty              bool
 	scrollStates       map[string]*ui.ScrollState
 	tipHold            bool
