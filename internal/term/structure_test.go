@@ -53,3 +53,44 @@ func TestAltScreenAfterGrowthHasLineIDs(t *testing.T) {
 		e.WriteString("\x1b[?1049l")
 	}
 }
+
+func TestScrollbackSetMaxPreservesHistory(t *testing.T) {
+	sb := newScrollback(3)
+	for _, text := range []string{"one", "two", "three", "four", "five"} {
+		sb.push([]Cell{{Content: text, Width: 1}}, false, 20)
+	}
+	sb.setMax(5)
+	if sb.len() != 3 || sb.droppedLines() != 2 {
+		t.Fatalf("after grow: len=%d dropped=%d", sb.len(), sb.droppedLines())
+	}
+	if got := sb.line(0)[0].Content; got != "three" {
+		t.Fatalf("oldest after grow = %q", got)
+	}
+	for _, text := range []string{"six", "seven"} {
+		sb.push([]Cell{{Content: text, Width: 1}}, false, 20)
+	}
+	sb.setMax(2)
+	if sb.len() != 2 || sb.droppedLines() != 5 {
+		t.Fatalf("after shrink: len=%d dropped=%d", sb.len(), sb.droppedLines())
+	}
+	if got := sb.line(0)[0].Content; got != "six" {
+		t.Fatalf("oldest after shrink = %q", got)
+	}
+	if got := sb.line(1)[0].Content; got != "seven" {
+		t.Fatalf("newest after shrink = %q", got)
+	}
+}
+
+func TestScrollbackHonorsConfiguredLineCountAtDesktopWidth(t *testing.T) {
+	sb := newScrollback(defaultScrollback)
+	for i := 0; i < defaultScrollback+1; i++ {
+		line := []Cell{{Content: "x", Width: 1}}
+		sb.push(line, false, historyBudgetCols)
+	}
+	if sb.len() != defaultScrollback {
+		t.Fatalf("len = %d, want %d (budget %d, used %d)", sb.len(), defaultScrollback, sb.budget(), sb.bytesUsed())
+	}
+	if sb.droppedLines() != 1 {
+		t.Fatalf("dropped = %d, want 1", sb.droppedLines())
+	}
+}

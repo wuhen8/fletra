@@ -11,16 +11,17 @@ const (
 	maxHistoryBytes   = 1 << 30
 	historyCellBytes  = int(unsafe.Sizeof(Cell{}))
 	historyLineBytes  = 112
+	historyBudgetCols = 128
 )
 
-// defaultHistoryBytes returns the byte budget for a line limit. It keeps a
-// wide desktop terminal from turning the line count into unbounded memory,
-// while still allowing the full count the user asked for at ordinary widths.
+// defaultHistoryBytes returns the byte budget for a line limit. It keeps the
+// full configured count available up to 128 columns and caps extreme widths so
+// dense output cannot grow memory without bound.
 func defaultHistoryBytes(maxLines int) int {
 	if maxLines <= 0 {
 		return minHistoryBytes
 	}
-	budget := maxLines * (10 << 10)
+	budget := maxLines * (historyLineBytes + historyBudgetCols*historyCellBytes + historyBudgetCols)
 	if budget < minHistoryBytes {
 		budget = minHistoryBytes
 	}
@@ -217,24 +218,19 @@ func (s *Scrollback) setMax(max int) {
 	if s == nil || max <= 0 || max == s.maxLines {
 		return
 	}
-	old := s
-	dropped := old.dropped
-	s.maxLines = max
-	s.maxBytes = defaultHistoryBytes(max)
-	s.lines = make([][]Cell, max)
-	s.wrapped = make([]bool, max)
-	s.widths = make([]int, max)
-	s.ids = make([]uint64, max)
-	s.head, s.count, s.bytes = 0, 0, 0
+	old := *s
+	fresh := newScrollback(max)
+	fresh.owner = old.owner
+	fresh.dropped = old.dropped
 	start := 0
 	if old.count > max {
 		start = old.count - max
-		dropped += uint64(start)
+		fresh.dropped += uint64(start)
 	}
 	for i := start; i < old.count; i++ {
-		s.pushID(old.line(i), old.wrappedAt(i), old.widthAt(i), old.idAt(i))
+		fresh.pushID(old.line(i), old.wrappedAt(i), old.widthAt(i), old.idAt(i))
 	}
-	s.dropped = dropped
+	*s = *fresh
 }
 
 func (s *Scrollback) setMixedIDs(lines [][]Cell, wrapped []bool, widths []int, ids []uint64) {
