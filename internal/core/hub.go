@@ -100,6 +100,21 @@ type Connection struct {
 	dialRaw    net.Conn
 }
 
+type hostKeyAutoTrustKey struct{}
+
+// WithAutoTrustHostKey marks a context whose SSH handshakes accept and save
+// an unseen host key without asking. Orchestration tasks use it so a batch
+// run does not stop on a confirmation modal for every new host. A changed
+// key for an already pinned host is still rejected.
+func WithAutoTrustHostKey(ctx context.Context) context.Context {
+	return context.WithValue(ctx, hostKeyAutoTrustKey{}, true)
+}
+
+func autoTrustHostKey(ctx context.Context) bool {
+	on, _ := ctx.Value(hostKeyAutoTrustKey{}).(bool)
+	return on
+}
+
 func NewHub(store *Store) *Hub {
 	return &Hub{
 		store:     store,
@@ -415,7 +430,7 @@ func (h *Hub) hostKeyCallback(ctx context.Context, host HostConfig) ssh.HostKeyC
 		fingerprint := ssh.FingerprintSHA256(key)
 		known := h.store.KnownHost(addr)
 		if known == "" {
-			if host.AutoTrustHostKey {
+			if host.AutoTrustHostKey || autoTrustHostKey(ctx) {
 				return h.store.RememberKnownHost(addr, fingerprint)
 			}
 			prompt := h.getHostKeyPrompt()

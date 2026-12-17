@@ -176,6 +176,10 @@ func groupDisplayName(name string) string { return core.GroupDisplayName(name) }
 
 func cloneTask(t TaskConfig) TaskConfig { return core.CloneTask(t) }
 
+func withAutoTrustHostKey(ctx context.Context) context.Context {
+	return core.WithAutoTrustHostKey(ctx)
+}
+
 func newTaskID() string { return core.NewTaskID() }
 
 func writeFileAtomic(path string, data []byte, mode os.FileMode) error {

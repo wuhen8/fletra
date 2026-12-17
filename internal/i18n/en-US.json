@@ -900,6 +900,7 @@
   "已请求停止命令": "Stop requested",
   "已运行": "Ran",
   "已连接": "Connected",
+  "已排除": "Excluded",
   "已选中分组「%s」，可直接运行": "Selected group “%s”; ready to run",
   "已选择": "Selected",
   "已选择 %d / %d 台；同名或同地址同用户主机默认跳过。": "Selected %d / %d host(s); hosts with the same name or address/user are skipped by default.",

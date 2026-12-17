@@ -379,8 +379,11 @@ func (d *desk) taskTargetsCard() {
 			ui.Text(L("单独选择")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 			if d.selection.Len() > 0 && !d.taskRunning {
 				ui.Button(L("带入左侧选择")).OnClick(func() {
-					d.taskDraft.HostIDs = append(d.taskDraft.HostIDs, d.selectedIDs()...)
-					d.taskDraft.HostIDs = uniqueNonEmptyIDs(d.taskDraft.HostIDs)
+					ids := uniqueNonEmptyIDs(d.selectedIDs())
+					d.taskDraft.HostIDs = uniqueNonEmptyIDs(append(d.taskDraft.HostIDs, ids...))
+					for _, id := range ids {
+						d.taskDraft.ExcludeHostIDs = removeID(d.taskDraft.ExcludeHostIDs, id)
+					}
 				})
 			}
 		})
@@ -400,26 +403,21 @@ func (d *desk) taskTargetsCard() {
 							continue
 						}
 						covered := taskHostCovered(d.taskDraft, h)
-						picked := taskHostPicked(d.taskDraft, h.ID)
-						if covered {
-							ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-								ui.Checkbox(ui.NewSignal(true), "").Label(L("分组已包含 ") + h.Name).Disabled(true)
-								ui.Text(h.Name).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
-								ui.Badge(L("组内")).Style(s.Background(s.Palette.Accent.Alpha(0.08)), s.TextColor(s.Palette.Accent))
-							})
-							continue
-						}
+						excluded := taskHostExcluded(d.taskDraft, h.ID)
 						ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-							checkValue(picked, "", func(on bool) {
-								if on {
-									d.taskDraft.HostIDs = append(d.taskDraft.HostIDs, h.ID)
-									d.taskDraft.HostIDs = uniqueNonEmptyIDs(d.taskDraft.HostIDs)
-								} else {
-									d.taskDraft.HostIDs = removeID(d.taskDraft.HostIDs, h.ID)
-								}
+							checkValue(taskHostSelected(d.taskDraft, h), "", func(on bool) {
+								d.setTaskHostSelected(h, covered, on)
 							}).Label(L("单独选择 ") + h.Name).Disabled(d.taskRunning)
 							ui.Text(h.Name).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
-							ui.Text(hostAddr(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+							if covered {
+								if excluded {
+									ui.Badge(L("已排除")).Style(s.Background(s.Palette.TextMuted.Alpha(0.1)), s.TextColor(s.Palette.TextMuted))
+								} else {
+									ui.Badge(L("组内")).Style(s.Background(s.Palette.Accent.Alpha(0.08)), s.TextColor(s.Palette.Accent))
+								}
+							} else {
+								ui.Text(hostAddr(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+							}
 						})
 					}
 				})
@@ -430,6 +428,7 @@ func (d *desk) taskTargetsCard() {
 				d.taskDraft.Groups = nil
 				d.taskDraft.IncludeUngrouped = false
 				d.taskDraft.HostIDs = nil
+				d.taskDraft.ExcludeHostIDs = nil
 			})
 			ui.Row().Style(s.Grow(1))
 			if len(targets) > 0 {
@@ -462,6 +461,9 @@ func taskGroupChecked(t TaskConfig, group string) bool {
 }
 
 func (d *desk) setTaskGroup(group string, on bool) {
+	for _, h := range d.hostsInGroup(group) {
+		d.taskDraft.ExcludeHostIDs = removeID(d.taskDraft.ExcludeHostIDs, h.ID)
+	}
 	if strings.TrimSpace(group) == "" {
 		d.taskDraft.IncludeUngrouped = on
 		return
@@ -499,6 +501,38 @@ func taskHostPicked(t TaskConfig, id string) bool {
 		}
 	}
 	return false
+}
+
+func taskHostExcluded(t TaskConfig, id string) bool {
+	for _, v := range t.ExcludeHostIDs {
+		if v == id {
+			return true
+		}
+	}
+	return false
+}
+
+func taskHostSelected(t TaskConfig, h HostSummary) bool {
+	if taskHostExcluded(t, h.ID) {
+		return false
+	}
+	return taskHostPicked(t, h.ID) || taskHostCovered(t, h)
+}
+
+func (d *desk) setTaskHostSelected(h HostSummary, covered, on bool) {
+	if on {
+		d.taskDraft.ExcludeHostIDs = removeID(d.taskDraft.ExcludeHostIDs, h.ID)
+		if !covered {
+			d.taskDraft.HostIDs = uniqueNonEmptyIDs(append(d.taskDraft.HostIDs, h.ID))
+		}
+		return
+	}
+	d.taskDraft.HostIDs = removeID(d.taskDraft.HostIDs, h.ID)
+	if covered {
+		d.taskDraft.ExcludeHostIDs = uniqueNonEmptyIDs(append(d.taskDraft.ExcludeHostIDs, h.ID))
+	} else {
+		d.taskDraft.ExcludeHostIDs = removeID(d.taskDraft.ExcludeHostIDs, h.ID)
+	}
 }
 
 func removeID(ids []string, id string) []string {

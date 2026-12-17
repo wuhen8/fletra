@@ -194,6 +194,7 @@ type TaskConfig struct {
 	Groups           []string `json:"groups,omitempty"`
 	IncludeUngrouped bool     `json:"includeUngrouped,omitempty"`
 	HostIDs          []string `json:"hostIds,omitempty"`
+	ExcludeHostIDs   []string `json:"excludeHostIds,omitempty"`
 	Concurrency      int      `json:"concurrency,omitempty"`
 	// TimeoutMinutes caps the whole run; 0 means no limit (stop manually).
 	TimeoutMinutes int       `json:"timeoutMinutes,omitempty"`

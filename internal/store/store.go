@@ -719,6 +719,7 @@ func (s *Store) DeleteTask(id string) error {
 func CloneTask(t model.TaskConfig) model.TaskConfig {
 	t.Groups = append([]string(nil), t.Groups...)
 	t.HostIDs = append([]string(nil), t.HostIDs...)
+	t.ExcludeHostIDs = append([]string(nil), t.ExcludeHostIDs...)
 	return t
 }
 

@@ -43,12 +43,62 @@ func TestTaskTargetCheckboxesToggle(t *testing.T) {
 		t.Fatalf("target summary did not refresh: %v", tt.Texts())
 	}
 
+	// A host covered by a selected group must still be individually removable.
+	if err := clickT(d, tt, "单独选择 web-1"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	if !containsString(d.taskDraft.Groups, "web") || len(d.taskDraft.Groups) != 1 {
+		t.Fatalf("excluding a host changed groups: %v", d.taskDraft.Groups)
+	}
+	if !containsString(d.taskDraft.ExcludeHostIDs, web1.ID) {
+		t.Fatalf("host exclusion missing: %+v", d.taskDraft)
+	}
+	if got := d.taskTargetCount(d.taskDraft); got != 1 {
+		t.Fatalf("targets after excluding web-1 = %d, want 1", got)
+	}
+	if !tt.HasText("当前 1 台") || !tt.HasText("已排除") {
+		t.Fatalf("exclusion UI did not refresh: %v", tt.Texts())
+	}
+	if len(d.taskDraft.HostIDs) != 0 {
+		t.Fatalf("covered host should not be appended to HostIDs: %v", d.taskDraft.HostIDs)
+	}
+
+	if err := clickT(d, tt, "单独选择 web-1"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	if containsString(d.taskDraft.ExcludeHostIDs, web1.ID) {
+		t.Fatalf("host exclusion did not clear: %v", d.taskDraft.ExcludeHostIDs)
+	}
+	if got := d.taskTargetCount(d.taskDraft); got != 2 {
+		t.Fatalf("targets after re-including web-1 = %d, want 2", got)
+	}
+
+	if err := clickT(d, tt, "单独选择 web-1"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	if !d.saveTaskDraft(true) {
+		t.Fatal("saving task with host exclusion failed")
+	}
+	saved, ok := d.taskByID(d.taskDraft.ID)
+	if !ok || len(saved.ExcludeHostIDs) != 1 || saved.ExcludeHostIDs[0] != web1.ID {
+		t.Fatalf("saved exclusions = %+v", saved.ExcludeHostIDs)
+	}
+	if got := len(d.taskTargets(saved)); got != 1 {
+		t.Fatalf("saved task targets = %d, want 1", got)
+	}
+
 	if err := clickT(d, tt, "选择分组 web"); err != nil {
 		t.Fatal(err)
 	}
 	frameT(d, tt)
 	if containsString(d.taskDraft.Groups, "web") {
 		t.Fatalf("group checkbox did not clear web: %v", d.taskDraft.Groups)
+	}
+	if len(d.taskDraft.ExcludeHostIDs) != 0 {
+		t.Fatalf("unchecking group did not clear its exclusions: %v", d.taskDraft.ExcludeHostIDs)
 	}
 
 	if err := clickT(d, tt, "单独选择 db-1"); err != nil {

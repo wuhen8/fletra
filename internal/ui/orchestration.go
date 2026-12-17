@@ -57,11 +57,17 @@ func (d *desk) flowByID(id string) (OrchestrationConfig, bool) {
 
 func (d *desk) taskTargets(t TaskConfig) []HostSummary {
 	want := map[string]bool{}
+	excluded := map[string]bool{}
+	for _, id := range t.ExcludeHostIDs {
+		excluded[id] = true
+	}
 	for _, id := range t.HostIDs {
-		want[id] = true
+		if !excluded[id] {
+			want[id] = true
+		}
 	}
 	for _, h := range d.hosts {
-		if !hostproto.IsSSH(h.Protocol) {
+		if !hostproto.IsSSH(h.Protocol) || excluded[h.ID] {
 			continue
 		}
 		if want[h.ID] {
@@ -414,7 +420,7 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 		s.StartedAt = start
 	})
 
-	target, cleanup, err := d.app.ExecClientOnce(ctx, h.ID, as)
+	target, cleanup, err := d.app.ExecClientOnce(withAutoTrustHostKey(ctx), h.ID, as)
 	if err != nil {
 		return fail(err)
 	}

@@ -172,8 +172,7 @@ func (d *desk) saveTaskDraft(quiet bool) bool {
 	t.Description = strings.TrimSpace(t.Description)
 	t.FlowID = strings.TrimSpace(t.FlowID)
 	t.Concurrency = taskConcurrency(t.Concurrency)
-	t.Groups = uniqueStrings(t.Groups)
-	t.HostIDs = uniqueNonEmptyIDs(t.HostIDs)
+	d.normalizeTaskDraftTargets()
 	if t.Name == "" {
 		d.toastErr(L("请先给任务起一个名称"))
 		return false
@@ -210,6 +209,47 @@ func (d *desk) saveTaskDraft(quiet bool) bool {
 		d.toast(L("任务已保存，可以重复运行"))
 	}
 	return true
+}
+
+// normalizeTaskDraftTargets keeps the explicit host list and the group
+// exclusions mutually exclusive, and drops exclusions for hosts no longer
+// covered by a selected group.
+func (d *desk) normalizeTaskDraftTargets() {
+	t := &d.taskDraft
+	t.Groups = uniqueStrings(t.Groups)
+	t.HostIDs = uniqueNonEmptyIDs(t.HostIDs)
+	t.ExcludeHostIDs = uniqueNonEmptyIDs(t.ExcludeHostIDs)
+	if len(t.ExcludeHostIDs) == 0 {
+		t.ExcludeHostIDs = nil
+		return
+	}
+	covered := map[string]bool{}
+	for _, h := range d.hosts {
+		if taskHostCovered(*t, h) {
+			covered[h.ID] = true
+		}
+	}
+	excluded := map[string]bool{}
+	kept := make([]string, 0, len(t.ExcludeHostIDs))
+	for _, id := range t.ExcludeHostIDs {
+		if covered[id] && !excluded[id] {
+			excluded[id] = true
+			kept = append(kept, id)
+		}
+	}
+	if len(kept) == 0 {
+		kept = nil
+	}
+	t.ExcludeHostIDs = kept
+	if len(excluded) > 0 {
+		picked := make([]string, 0, len(t.HostIDs))
+		for _, id := range t.HostIDs {
+			if !excluded[id] {
+				picked = append(picked, id)
+			}
+		}
+		t.HostIDs = picked
+	}
 }
 
 func (d *desk) deleteTask(id string) {
