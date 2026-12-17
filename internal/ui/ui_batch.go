@@ -58,7 +58,7 @@ func (d *desk) batchView() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			seg := ui.Segmented(bindInt(&d.batchTab), L("批量登录"), L("批量执行"), L("批量上传")).Label(L("批量操作"))
 			seg.Disabled(d.batchRunning)
-			seg.OnChange(func() { d.invalidate() })
+			seg.OnChange(onBoundChange(func() { d.invalidate() }))
 			d.batchGroupPicker(180)
 			ui.Row().Style(style.Grow(1))
 			ui.Textf(L("%d 台主机"), len(d.batchOrder)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))

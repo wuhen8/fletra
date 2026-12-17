@@ -310,7 +310,7 @@ func (d *desk) termSearchBar(ts *termState) {
 		ui.Icon(iconSearch).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
 		input := d.textField(&ts.search.query)
 		input.Placeholder(L("在终端中搜索…")).Style(style.Height(28), style.Grow(1), style.Font("monospace"), style.FontSize(11)).Label(L("终端搜索"))
-		input.OnChange(func() {
+		input.OnChange(onBoundChange(func() {
 			ts.rebuildSearch()
 			if d.win != nil {
 				d.bumpSearch()
@@ -318,7 +318,7 @@ func (d *desk) termSearchBar(ts *termState) {
 				return
 			}
 			d.invalidate()
-		})
+		}))
 		input.OnTextKey(func(k ui.TextKey) bool {
 			switch k.Key {
 			case ui.KeyEnter:

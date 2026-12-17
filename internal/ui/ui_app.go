@@ -1880,9 +1880,9 @@ func (d *desk) hostSidebar() {
 				d.leftCollapsed = true
 			})
 		})
-		d.textField(&d.search).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机")).OnChange(func() {
+		d.textField(&d.search).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机")).OnChange(onBoundChange(func() {
 			d.invalidateNav()
-		})
+		}))
 
 		groups := d.hostGroups()
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {

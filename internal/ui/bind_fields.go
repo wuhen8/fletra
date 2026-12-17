@@ -37,3 +37,14 @@ func checkValue(initial bool, label string, apply func(bool)) ui.Element {
 	s := ui.NewSignal(initial)
 	return ui.Checkbox(s, label).OnChange(func() { apply(s.Get()) })
 }
+
+// onBoundChange wraps an OnChange handler that reads a field bound with the
+// helpers above. OnChange runs inside the input handler, before the reactive
+// batch flushes the Watch that writes the field, so reading the field there
+// would see its previous value. Flushing first makes the field current.
+func onBoundChange(fn func()) func() {
+	return func() {
+		ui.Flush()
+		fn()
+	}
+}

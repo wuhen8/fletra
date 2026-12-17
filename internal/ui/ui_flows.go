@@ -56,9 +56,9 @@ func (d *desk) flowSidebar() {
 				d.leftCollapsed = true
 			})
 		})
-		d.textField(&d.flowSearch).Placeholder(L("搜索编排名称、说明")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索编排")).OnChange(func() {
+		d.textField(&d.flowSearch).Placeholder(L("搜索编排名称、说明")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索编排")).OnChange(onBoundChange(func() {
 			d.invalidateNav()
-		})
+		}))
 
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(L("资源包")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
@@ -174,7 +174,7 @@ func (d *desk) flowSettingsCard() {
 			ui.Field(L("名称"), func() {
 				d.textField(&d.flowDraft.Name).Placeholder(L("例如：巡检 Web 节点")).Style(s.Height(34)).Label(L("编排名称")).
 					// The page header shows the draft name.
-					OnChange(func() { d.invalidate() })
+					OnChange(onBoundChange(func() { d.invalidate() }))
 			}).Style(s.Grow(1))
 			ui.Field(L("脚本类型"), func() {
 				d.selectValue("flow.script_type", flowScriptLabel(d.flowDraft.ScriptType), []string{"Shell", "Python"}, func(v string) {

@@ -42,9 +42,9 @@ func (d *desk) taskSidebar() {
 				d.leftCollapsed = true
 			})
 		})
-		d.textField(&d.taskSearch).Placeholder(L("搜索任务、编排包、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索任务")).OnChange(func() {
+		d.textField(&d.taskSearch).Placeholder(L("搜索任务、编排包、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索任务")).OnChange(onBoundChange(func() {
 			d.invalidateNav()
-		})
+		}))
 
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(L("已保存")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
@@ -223,7 +223,7 @@ func (d *desk) taskSettingsCard() {
 		ui.Field(L("名称"), func() {
 			d.textField(&d.taskDraft.Name).Placeholder(L("例如：生产 Web 发布")).Style(s.Height(34)).Label(L("任务名称")).Disabled(d.taskRunning).
 				// The page header shows the draft name.
-				OnChange(func() { d.invalidate() })
+				OnChange(onBoundChange(func() { d.invalidate() }))
 		}).Style(s.Grow(1))
 		ui.Field(L("说明（可选）"), func() {
 			d.textAreaField(&d.taskDraft.Description).Placeholder(L("写清这个任务覆盖哪些主机、什么时候运行")).Style(s.Height(52)).Label(L("任务说明")).Disabled(d.taskRunning)
@@ -360,10 +360,10 @@ func (d *desk) taskTargetsCard() {
 			ui.Text(L("还没有分组，可直接选择下方单机。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 		}
 		groupRow := func(name, group string) {
-			on := taskGroupChecked(d.taskDraft, group)
 			ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-				cb := ui.Checkbox(bindBool(&on), "").Label(L("选择分组 ") + groupDisplayName(group)).Disabled(d.taskRunning)
-				cb.OnChange(func() { d.setTaskGroup(group, on) })
+				checkValue(taskGroupChecked(d.taskDraft, group), "", func(on bool) {
+					d.setTaskGroup(group, on)
+				}).Label(L("选择分组 ") + groupDisplayName(group)).Disabled(d.taskRunning)
 				ui.Text(groupDisplayName(group)).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
 				ui.Textf(L("%d 台"), len(d.hostsInGroup(group))).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			})
@@ -392,9 +392,8 @@ func (d *desk) taskTargetsCard() {
 					for _, h := range d.hosts {
 						h := h
 						if !hostproto.IsSSH(h.Protocol) {
-							off := false
 							ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-								ui.Checkbox(bindBool(&off), "").Label(h.Name).Disabled(true)
+								ui.Checkbox(ui.NewSignal(false), "").Label(h.Name).Disabled(true)
 								ui.Text(h.Name).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
 								ui.Badge(ternary(hostproto.IsFTP(h.Protocol), L("仅文件"), ternary(hostproto.IsAgent(h.Protocol), L("Agent"), L("仅终端")))).Style(s.Background(s.Palette.TextMuted.Alpha(0.08)), s.TextColor(s.Palette.TextMuted))
 							})
@@ -402,25 +401,23 @@ func (d *desk) taskTargetsCard() {
 						}
 						covered := taskHostCovered(d.taskDraft, h)
 						picked := taskHostPicked(d.taskDraft, h.ID)
-						on := picked || covered
 						if covered {
 							ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-								ui.Checkbox(bindBool(&on), "").Label(L("分组已包含 ") + h.Name).Disabled(true)
+								ui.Checkbox(ui.NewSignal(true), "").Label(L("分组已包含 ") + h.Name).Disabled(true)
 								ui.Text(h.Name).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
 								ui.Badge(L("组内")).Style(s.Background(s.Palette.Accent.Alpha(0.08)), s.TextColor(s.Palette.Accent))
 							})
 							continue
 						}
 						ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-							cb := ui.Checkbox(bindBool(&on), "").Label(L("单独选择 ") + h.Name).Disabled(d.taskRunning)
-							cb.OnChange(func() {
+							checkValue(picked, "", func(on bool) {
 								if on {
 									d.taskDraft.HostIDs = append(d.taskDraft.HostIDs, h.ID)
 									d.taskDraft.HostIDs = uniqueNonEmptyIDs(d.taskDraft.HostIDs)
 								} else {
 									d.taskDraft.HostIDs = removeID(d.taskDraft.HostIDs, h.ID)
 								}
-							})
+							}).Label(L("单独选择 ") + h.Name).Disabled(d.taskRunning)
 							ui.Text(h.Name).Style(s.FontSize(10), s.Grow(1), s.SingleLine(true))
 							ui.Text(hostAddr(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 						})

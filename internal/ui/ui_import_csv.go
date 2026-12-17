@@ -219,12 +219,12 @@ func (d *desk) csvImportView() {
 
 func (d *desk) csvHostRow(idx int, h hostimport.ImportedHost) {
 	exists := d.csvHostExists(h)
-	on := d.csvSel[idx]
 	row := ui.Row().Style(s.Padding(9, 10), s.Gap(10), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
 		Background), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Border)).Children(func() {
-		cb := ui.Checkbox(bindBool(&on), "").Label(L("导入 ") + h.Name).Disabled(h.Err != "" || exists)
-		cb.OnChange(func() { d.csvSel[idx] = on })
+		checkValue(d.csvSel[idx], "", func(on bool) {
+			d.csvSel[idx] = on
+		}).Label(L("导入 ") + h.Name).Disabled(h.Err != "" || exists)
 		ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				ui.Text(h.Name).Style(s.FontSize(12), s.FontWeight(s.Bold))

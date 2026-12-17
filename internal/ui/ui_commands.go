@@ -84,7 +84,7 @@ func (d *desk) commandsModalView() {
 		area.Placeholder(L("例如：ssh root@10.0.0.1"))
 		area.TextRanges(d.commandRanges)
 		area.Style(s.Height(186), s.Font("monospace")).Label(L("命令内容"))
-		area.OnChange(func() {
+		area.OnChange(onBoundChange(func() {
 			ranges, status, color, invalid := d.commandEditorState(t)
 			d.commandRanges.Set(ranges)
 			d.commandStatus.Set(status)
@@ -93,7 +93,7 @@ func (d *desk) commandsModalView() {
 				d.commandBadState = invalid
 				d.invalidateModalBody()
 			}
-		})
+		}))
 		d.commandEditor = area
 
 		if invalid {
@@ -161,9 +161,9 @@ func (d *desk) blockSecretPickerView() {
 		Title:    L("插入加密变量"),
 		Subtitle: L("单独一行作为输入发送；写在命令行内作为参数替换"),
 	}, func() {
-		d.textField(&d.blockSecretQuery).Placeholder(L("搜索加密变量")).Style(s.Height(32)).Label(L("搜索加密变量")).OnChange(func() {
+		d.textField(&d.blockSecretQuery).Placeholder(L("搜索加密变量")).Style(s.Height(32)).Label(L("搜索加密变量")).OnChange(onBoundChange(func() {
 			d.bumpSecretList()
-		})
+		}))
 		ui.Dynamic(func() {
 			d.blockSecretListVer.Get()
 			d.blockSecretListPane()
