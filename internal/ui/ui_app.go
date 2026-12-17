@@ -310,6 +310,7 @@ type desk struct {
 	commandStatusColor *ui.Signal[s.Color]
 	commandBadState    bool
 	blockInsert        *ui.Signal[bool]
+	selectOpens        map[string]*ui.Signal[bool]
 	blockSecretPicker  bool
 	blockSecretQuery   string
 	blockSecretListVer *ui.Signal[int]
@@ -2562,6 +2563,7 @@ func (d *desk) mainHeader() {
 }
 
 func (d *desk) goOverview() {
+	d.closeSelectPopups()
 	d.rememberLastTerminal()
 	d.section = "hosts"
 	d.screen = screenOverview

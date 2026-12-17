@@ -177,11 +177,10 @@ func (d *desk) flowSettingsCard() {
 					OnChange(func() { d.invalidate() })
 			}).Style(s.Grow(1))
 			ui.Field(L("脚本类型"), func() {
-				label := ui.NewSignal(flowScriptLabel(d.flowDraft.ScriptType))
-				ui.Select(label, []string{"Shell", "Python"}).Label(L("脚本类型")).Style(s.Width(126)).OnChange(func() {
+				d.selectValue("flow.script_type", flowScriptLabel(d.flowDraft.ScriptType), []string{"Shell", "Python"}, func(v string) {
 					oldKind := normalizeFlowScriptType(d.flowDraft.ScriptType)
 					oldDefault := d.flowDraft.Script == defaultFlowScript(oldKind)
-					if label.Get() == "Python" {
+					if v == "Python" {
 						d.flowDraft.ScriptType = FlowPython
 					} else {
 						d.flowDraft.ScriptType = FlowShell
@@ -190,14 +189,13 @@ func (d *desk) flowSettingsCard() {
 						d.flowDraft.Script = defaultFlowScript(d.flowDraft.ScriptType)
 					}
 					d.invalidate()
-				})
+				}).Label(L("脚本类型")).Style(s.Width(126))
 			}).Style(s.Width(126))
 			ui.Field(L("执行身份"), func() {
-				label := ui.NewSignal(flowRunAsLabel(d.flowDraft.RunAs))
-				ui.Select(label, []string{L("普通用户"), L("root 执行")}).Label(L("执行身份")).Style(s.Width(136)).OnChange(func() {
-					d.flowDraft.RunAs = flowRunAsFromLabel(label.Get())
+				d.selectValue("flow.run_as", flowRunAsLabel(d.flowDraft.RunAs), []string{L("普通用户"), L("root 执行")}, func(v string) {
+					d.flowDraft.RunAs = flowRunAsFromLabel(v)
 					d.invalidate()
-				})
+				}).Label(L("执行身份")).Style(s.Width(136))
 			}).Style(s.Width(136))
 		})
 		ui.Field(L("说明（可选）"), func() {

@@ -94,3 +94,41 @@ func TestScrollbackHonorsConfiguredLineCountAtDesktopWidth(t *testing.T) {
 		t.Fatalf("dropped = %d, want 1", sb.droppedLines())
 	}
 }
+
+func TestScrollbackKeepsLinesScrolledOutOfAnchoredRegion(t *testing.T) {
+	e := NewEmulator(20, 10)
+	for i := 0; i < 12; i++ {
+		e.WriteString("pre\r\n")
+	}
+	before := e.ScrollbackLen()
+	e.WriteString("\x1b7\x1b[0;9r")
+	e.WriteString("\x1b[10;1Hprogress")
+	e.WriteString("\x1b[9;1H")
+	for i := 0; i < 50; i++ {
+		e.WriteString("apt " + string(rune('a'+i%26)) + "\r\n")
+	}
+	e.WriteString("\x1b8\x1b[r")
+	after := e.ScrollbackLen()
+	if after-before < 49 {
+		t.Fatalf("scrollback grew by %d, want at least 49", after-before)
+	}
+	if got := screenText(e)[9]; got != "progress" {
+		t.Fatalf("bottom progress row = %q, want progress", got)
+	}
+	found := false
+	for i := 0; i < after; i++ {
+		var b []byte
+		for _, c := range e.Scrollback().line(i) {
+			if c.Width > 0 && c.Content != "" {
+				b = append(b, c.Content...)
+			}
+		}
+		if string(b) == "apt a" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("apt output missing from scrollback (len=%d)", after)
+	}
+}

@@ -74,7 +74,7 @@ func (d *desk) settingsAgentPanel() {
 				if !known {
 					opts = append([]string{timeout}, opts...)
 				}
-				selectValue(timeout, opts, func(v string) {
+				d.selectValue("settings.agent.timeout", timeout, opts, func(v string) {
 					timeout = v
 					n, _ := strconv.Atoi(timeout)
 					d.settings.MQTTCommandTimeoutSec = n

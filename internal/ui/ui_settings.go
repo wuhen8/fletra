@@ -17,6 +17,7 @@ func (d *desk) ensureSettingsTab() {
 }
 
 func (d *desk) openSettings() {
+	d.closeSelectPopups()
 	d.ensureSettingsTab()
 	d.screen = screenSettings
 	d.trimTerminalFrameCaches()

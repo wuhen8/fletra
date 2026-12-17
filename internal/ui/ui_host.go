@@ -582,7 +582,7 @@ func (d *desk) hostModalView() {
 							if !found {
 								opts = append(opts, opt)
 							}
-							selectValue(opt, opts, func(v string) {
+							d.selectValue("host.group", opt, opts, func(v string) {
 								opt = v
 								if opt == ungrouped {
 									d.hostForm.Group = ""
@@ -598,7 +598,7 @@ func (d *desk) hostModalView() {
 				})
 				protocolOpt := hostproto.Label(d.hostForm.Protocol)
 				ui.Field(L("协议"), func() {
-					selectValue(protocolOpt, []string{"SSH", "Telnet", L("串口"), "FTP"}, func(v string) {
+					d.selectValue("host.protocol", protocolOpt, []string{"SSH", "Telnet", L("串口"), "FTP"}, func(v string) {
 						protocolOpt = v
 						old := d.hostForm.Protocol
 						switch protocolOpt {
@@ -650,7 +650,7 @@ func (d *desk) hostModalView() {
 							cur = len(ids) - 1
 						}
 						choice := opts[cur]
-						selectValue(choice, opts, func(v string) {
+						d.selectValue("host.credential", choice, opts, func(v string) {
 							choice = v
 							for i, name := range opts {
 								if name == choice {
@@ -693,7 +693,7 @@ func (d *desk) hostModalView() {
 						}).Description(L("用户名就是执行身份：root 直接以 root 执行，不需要 root 密码；普通用户由编排选择 root 执行时用下面的密码 su 提权。"))
 						authOpt := authModeLabel(d.hostForm.AuthMode)
 						ui.Field(L("认证方式"), func() {
-							selectValue(authOpt, []string{L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}, func(v string) {
+							d.selectValue("host.auth", authOpt, []string{L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}, func(v string) {
 								authOpt = v
 								d.hostForm.AuthMode = authModeFromLabel(authOpt)
 								d.invalidate()
@@ -761,7 +761,7 @@ func (d *desk) hostModalView() {
 					}
 					proxyChoice := proxyOpts[proxyCur]
 					ui.Field(L("代理服务器"), func() {
-						selectValue(proxyChoice, proxyOpts, func(v string) {
+						d.selectValue("host.proxy_type", proxyChoice, proxyOpts, func(v string) {
 							proxyChoice = v
 							for i, name := range proxyOpts {
 								if name == v {
@@ -835,7 +835,7 @@ func (d *desk) hostModalView() {
 							cur = len(ids) - 1
 						}
 						choice := opts[cur]
-						selectValue(choice, opts, func(v string) {
+						d.selectValue("host.login_block", choice, opts, func(v string) {
 							choice = v
 							for i, name := range opts {
 								if name == choice {
@@ -925,7 +925,7 @@ func (d *desk) hostModalView() {
 							if !found {
 								opts = append([]string{opt}, opts...)
 							}
-							selectValue(opt, opts, func(v string) {
+							d.selectValue("host.serial_port", opt, opts, func(v string) {
 								opt = v
 								d.hostForm.SerialPort = opt
 							}).Label(L("检测到的串口"))
@@ -933,26 +933,26 @@ func (d *desk) hostModalView() {
 					}
 					ui.Row().Style(s.Gap(10)).Children(func() {
 						ui.Field(L("波特率"), func() {
-							ui.Select(bindStr(&d.hostForm.SerialBaud), []string{"1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200", "230400"}).Label(L("波特率"))
+							d.selectValue("host.serial_baud", d.hostForm.SerialBaud, []string{"1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200", "230400"}, func(v string) { d.hostForm.SerialBaud = v }).Label(L("波特率"))
 						}).Style(s.Grow(1))
 						ui.Field(L("数据位"), func() {
-							ui.Select(bindStr(&d.hostForm.SerialDataBits), []string{"5", "6", "7", "8"}).Label(L("数据位"))
+							d.selectValue("host.serial_databits", d.hostForm.SerialDataBits, []string{"5", "6", "7", "8"}, func(v string) { d.hostForm.SerialDataBits = v }).Label(L("数据位"))
 						}).Style(s.Grow(1))
 						ui.Field(L("停止位"), func() {
-							ui.Select(bindStr(&d.hostForm.SerialStopBits), []string{"1", "2"}).Label(L("停止位"))
+							d.selectValue("host.serial_stopbits", d.hostForm.SerialStopBits, []string{"1", "2"}, func(v string) { d.hostForm.SerialStopBits = v }).Label(L("停止位"))
 						}).Style(s.Grow(1))
 					})
 					ui.Row().Style(s.Gap(10)).Children(func() {
 						parityOpt := hostproto.SerialParityLabel(d.hostForm.SerialParity)
 						ui.Field(L("校验位"), func() {
-							selectValue(parityOpt, []string{L("无校验"), L("奇校验"), L("偶校验")}, func(v string) {
+							d.selectValue("host.serial_parity", parityOpt, []string{L("无校验"), L("奇校验"), L("偶校验")}, func(v string) {
 								parityOpt = v
 								d.hostForm.SerialParity = hostproto.SerialParityValue(parityOpt)
 							}).Label(L("校验位"))
 						}).Style(s.Grow(1))
 						flowOpt := hostproto.SerialFlowLabel(d.hostForm.SerialFlow)
 						ui.Field(L("流控"), func() {
-							selectValue(flowOpt, []string{L("无流控"), L("硬件 RTS/CTS"), L("软件 XON/XOFF")}, func(v string) {
+							d.selectValue("host.serial_flow", flowOpt, []string{L("无流控"), L("硬件 RTS/CTS"), L("软件 XON/XOFF")}, func(v string) {
 								flowOpt = v
 								d.hostForm.SerialFlow = hostproto.SerialFlowValue(flowOpt)
 							}).Label(L("流控"))

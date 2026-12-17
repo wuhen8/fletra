@@ -151,7 +151,7 @@ func (d *desk) agentHostModalView() {
 				if !containsSSHGroup(opts, group) {
 					opts = append(opts, group)
 				}
-				selectValue(group, opts, func(v string) {
+				d.selectValue("agent.group", group, opts, func(v string) {
 					group = v
 					if group == L("未分组") {
 						d.hostForm.Group = ""

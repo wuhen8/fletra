@@ -440,7 +440,7 @@ func (s *Screen) scrollUp(n int) {
 		n = s.scrollBottom - s.scrollTop
 	}
 	for i := 0; i < n; i++ {
-		if s.sb != nil && !s.alt && s.scrollTop == 0 && s.scrollBottom == s.h {
+		if s.sb != nil && !s.alt && s.scrollTop == 0 {
 			s.sb.pushID(s.lines[0], s.wrapped[0], s.w, s.ids[0])
 		}
 		copy(s.lines[s.scrollTop:s.scrollBottom-1], s.lines[s.scrollTop+1:s.scrollBottom])
@@ -573,7 +573,7 @@ func (s *Screen) deleteLines(n int) {
 	top := s.cur.Y
 	bottom := s.scrollBottom
 	n = min(n, bottom-top)
-	pushedToHistory := s.sb != nil && !s.alt && top == 0 && bottom == s.h
+	pushedToHistory := s.sb != nil && !s.alt && top == 0
 	if pushedToHistory {
 		for i := 0; i < n; i++ {
 			s.sb.pushID(s.lines[i], s.wrapped[i], s.w, s.ids[i])

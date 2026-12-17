@@ -88,6 +88,7 @@ func (d *desk) closeModal(p *bool) {
 	if p == nil {
 		return
 	}
+	d.closeSelectPopups()
 	*p = false
 	if b, ok := d.modalSignals[p]; ok {
 		b.open.Set(false)

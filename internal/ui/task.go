@@ -117,6 +117,7 @@ func (d *desk) newTaskForGroup(group string) {
 }
 
 func (d *desk) openTask(id string) {
+	d.closeSelectPopups()
 	if d.taskRunning && id != d.currentTask {
 		d.toastErr(L("任务正在运行，请先停止或等待完成"))
 		return
@@ -141,6 +142,7 @@ func (d *desk) openTask(id string) {
 }
 
 func (d *desk) openTasks() {
+	d.closeSelectPopups()
 	d.leftCollapsed = false
 	d.section = "tasks"
 	if d.taskRunning {

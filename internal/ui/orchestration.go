@@ -91,6 +91,7 @@ func (d *desk) taskTargetCount(t TaskConfig) int {
 }
 
 func (d *desk) newFlow() {
+	d.closeSelectPopups()
 	d.section = "flows"
 	d.screen = screenFlow
 	d.currentFlow = ""
@@ -107,6 +108,7 @@ func (d *desk) newFlow() {
 }
 
 func (d *desk) openFlow(id string) {
+	d.closeSelectPopups()
 	o, ok := d.flowByID(id)
 	if !ok {
 		return
@@ -128,6 +130,7 @@ func (d *desk) openFlow(id string) {
 }
 
 func (d *desk) openFlows() {
+	d.closeSelectPopups()
 	defer d.bumpView()
 	d.leftCollapsed = false
 	d.section = "flows"

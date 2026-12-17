@@ -155,7 +155,7 @@ func (d *desk) credentialModalView() {
 
 		authOpt := authModeLabel(f.AuthMode)
 		ui.Field(L("认证方式"), func() {
-			selectValue(authOpt, []string{L("仅密码"), L("仅密钥")}, func(v string) {
+			d.selectValue("credential.auth", authOpt, []string{L("仅密码"), L("仅密钥")}, func(v string) {
 				authOpt = v
 				f.AuthMode = authModeFromLabel(authOpt)
 				d.invalidate()

@@ -188,7 +188,7 @@ func (d *desk) settingsLanguagePanel() {
 			for _, item := range supportedLanguages {
 				opts = append(opts, item.Label)
 			}
-			selectValue(label, opts, func(v string) {
+			d.selectValue("settings.language", label, opts, func(v string) {
 				label = v
 				d.settings.Language = languageCode(label)
 			}).Label(L("界面语言"))
@@ -215,7 +215,7 @@ func (d *desk) settingsTerminalPanel() {
 			for _, n := range terminalFontSizes {
 				opts = append(opts, itoa(n))
 			}
-			selectValue(label, opts, func(v string) {
+			d.selectValue("settings.terminal.font_size", label, opts, func(v string) {
 				label = v
 				d.settings.TerminalFontSize = terminalFontSizeValue(label)
 			}).Label(L("字号"))
@@ -226,7 +226,7 @@ func (d *desk) settingsTerminalPanel() {
 			for _, n := range terminalLineHeights {
 				opts = append(opts, terminalLineHeightLabel(n))
 			}
-			selectValue(label, opts, func(v string) {
+			d.selectValue("settings.terminal.line_height", label, opts, func(v string) {
 				label = v
 				d.settings.TerminalLineHeight = terminalLineHeightValue(label)
 			}).Label(L("行高"))
@@ -237,7 +237,7 @@ func (d *desk) settingsTerminalPanel() {
 			for _, n := range terminalPaddings {
 				opts = append(opts, itoa(n))
 			}
-			selectValue(label, opts, func(v string) {
+			d.selectValue("settings.terminal.padding", label, opts, func(v string) {
 				label = v
 				d.settings.TerminalPadding = terminalPaddingValue(label)
 			}).Label(L("内边距"))
@@ -245,7 +245,7 @@ func (d *desk) settingsTerminalPanel() {
 		ui.Field(L("配色"), func() {
 			label := terminalThemeLabel(d.settings.TerminalTheme)
 			opts := []string{L("深色"), L("浅色"), "Solarized Dark", "Dracula"}
-			selectValue(label, opts, func(v string) {
+			d.selectValue("settings.terminal.theme", label, opts, func(v string) {
 				label = v
 				d.settings.TerminalTheme = terminalThemeValue(label)
 			}).Label(L("配色"))
@@ -253,7 +253,7 @@ func (d *desk) settingsTerminalPanel() {
 		ui.Field(L("光标"), func() {
 			label := terminalCursorLabel(d.settings.TerminalCursorStyle)
 			opts := []string{L("方块"), L("竖线"), L("下划线")}
-			selectValue(label, opts, func(v string) {
+			d.selectValue("settings.terminal.cursor", label, opts, func(v string) {
 				label = v
 				d.settings.TerminalCursorStyle = terminalCursorValue(label)
 			}).Label(L("光标"))
@@ -266,7 +266,7 @@ func (d *desk) settingsTerminalPanel() {
 			for _, n := range terminalScrollbacks {
 				opts = append(opts, terminalScrollbackLabel(n))
 			}
-			selectValue(label, opts, func(v string) {
+			d.selectValue("settings.terminal.scrollback", label, opts, func(v string) {
 				label = v
 				d.settings.TerminalScrollback = terminalScrollbackValue(label)
 			}).Label(L("回滚缓冲"))
@@ -278,7 +278,7 @@ func (d *desk) settingsTerminalPanel() {
 		ui.Field(L("默认终端视图"), func() {
 			viewLabel := terminalViewLabel(d.settings.TerminalView)
 			opts := []string{L("标签视图"), L("平铺视图")}
-			selectValue(viewLabel, opts, func(v string) {
+			d.selectValue("settings.terminal.view", viewLabel, opts, func(v string) {
 				viewLabel = v
 				if viewLabel == L("平铺视图") {
 					d.settings.TerminalView = "tiles"
@@ -289,7 +289,7 @@ func (d *desk) settingsTerminalPanel() {
 		}).Description(L("标签视图一次显示一个主机；平铺视图把所有已打开主机平铺在一个窗口里。"))
 		ui.Field(L("本地终端 Shell"), func() {
 			label := localShellLabel(d.settings.LocalShell)
-			selectValue(label, localShellOptions(), func(v string) {
+			d.selectValue("settings.terminal.local_shell", label, localShellOptions(), func(v string) {
 				label = v
 				d.settings.LocalShell = localShellValue(label)
 			}).Label(L("本地终端 Shell"))
@@ -304,7 +304,7 @@ func (d *desk) settingsTerminalPanel() {
 				rightClick = L("直接粘贴")
 			}
 			opts := []string{L("显示终端菜单"), L("直接粘贴")}
-			selectValue(rightClick, opts, func(v string) {
+			d.selectValue("settings.terminal.right_click", rightClick, opts, func(v string) {
 				rightClick = v
 				d.settings.RightClickPaste = rightClick == L("直接粘贴")
 			}).Label(L("终端右键行为"))
@@ -362,7 +362,7 @@ func (d *desk) settingsSSHPanel() {
 			if !containsSSHGroup(opts, label) {
 				opts = append(opts, label)
 			}
-			selectValue(label, opts, func(v string) {
+			d.selectValue("settings.ssh.group", label, opts, func(v string) {
 				label = v
 				d.settings.SSHConfigGroup = label
 			}).Label(L("SSH 同步目标分组"))

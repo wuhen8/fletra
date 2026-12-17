@@ -15,6 +15,7 @@ import (
 )
 
 func (d *desk) openBatch(tab int) {
+	d.closeSelectPopups()
 	d.screen = screenBatch
 	d.ensureBatchTab()
 	if d.batchRunning {
@@ -145,7 +146,7 @@ func (d *desk) batchGroupPicker(width float32) {
 	if choice == "" || !containsOption(opts, choice) {
 		choice = opts[0]
 	}
-	selectValue(choice, opts, func(v string) {
+	d.selectValue("batch.group_picker", choice, opts, func(v string) {
 		choice = v
 		if choice == opts[0] {
 			return
@@ -197,7 +198,7 @@ func (d *desk) batchLoginForm() {
 		ui.Row().Style(style.Gap(12), style.Align(style.End)).Children(func() {
 			opt := authModeChoiceLabel(d.batchAuthMode)
 			ui.Field(L("本次认证方式"), func() {
-				selectValue(opt, []string{L("按主机配置"), L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}, func(v string) {
+				d.selectValue("batch.auth_mode", opt, []string{L("按主机配置"), L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}, func(v string) {
 					opt = v
 					d.batchAuthMode = authModeChoice(opt)
 				}).Label(L("本次认证方式"))
@@ -264,7 +265,7 @@ func (d *desk) batchExecForm() {
 			if d.batchExecAs == ExecAsRoot {
 				mode = L("root 执行")
 			}
-			selectValue(mode, []string{L("普通用户执行"), L("root 执行")}, func(v string) {
+			d.selectValue("batch.exec_as", mode, []string{L("普通用户执行"), L("root 执行")}, func(v string) {
 				mode = v
 				if mode == L("root 执行") {
 					d.batchExecAs = ExecAsRoot
@@ -284,7 +285,7 @@ func (d *desk) batchExecForm() {
 				if opt == "" {
 					opt = placeholder
 				}
-				selectValue(opt, append([]string{placeholder}, groups...), func(v string) {
+				d.selectValue("batch.exec_group", opt, append([]string{placeholder}, groups...), func(v string) {
 					opt = v
 					if opt == placeholder {
 						d.groupPick = ""

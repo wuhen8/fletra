@@ -231,7 +231,7 @@ func (d *desk) taskSettingsCard() {
 		ui.Row().Style(s.Gap(10), s.Align(s.End)).Children(func() {
 			ui.Field(L("并发数"), func() {
 				n := fmt.Sprintf("%d", taskConcurrency(d.taskDraft.Concurrency))
-				sel := selectValue(n, []string{"8", "16", "32", "64", "128"}, func(v string) {
+				sel := d.selectValue("task.concurrency", n, []string{"8", "16", "32", "64", "128"}, func(v string) {
 					n = v
 					if iv, err := strconv.Atoi(n); err == nil {
 						d.taskDraft.Concurrency = taskConcurrency(iv)
@@ -248,7 +248,7 @@ func (d *desk) taskSettingsCard() {
 			if d.taskDraft.TimeoutMinutes > 0 {
 				minutes = fmt.Sprintf("%d", d.taskDraft.TimeoutMinutes)
 			}
-			sel := selectValue(minutes, taskTimeoutChoices, func(v string) {
+			sel := d.selectValue("task.timeout", minutes, taskTimeoutChoices, func(v string) {
 				minutes = v
 				if iv, err := strconv.Atoi(minutes); err == nil {
 					d.taskDraft.TimeoutMinutes = iv
@@ -305,7 +305,7 @@ func (d *desk) taskFlowCard() {
 				}
 			}
 		}
-		sel := selectValue(label, labels, func(v string) {
+		sel := d.selectValue("task.flow", label, labels, func(v string) {
 			label = v
 			d.taskDraft.FlowID = ids[label]
 			d.invalidate()
