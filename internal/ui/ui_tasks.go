@@ -43,7 +43,7 @@ func (d *desk) taskSidebar() {
 			})
 		})
 		d.textField(&d.taskSearch).Placeholder(L("搜索任务、编排包、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索任务")).OnChange(onBoundChange(func() {
-			d.invalidateNav()
+			d.bumpNavList()
 		}))
 
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
@@ -54,22 +54,27 @@ func (d *desk) taskSidebar() {
 			})
 		})
 
-		saved := d.filteredTasks()
-		if len(saved) == 0 {
-			ui.Column().Style(s.Padding(24, 28), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Row().Style(s.Width(40), s.Height(40), s.Radius(20), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					ui.Icon(iconPlay).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent))
-				})
-				ui.Text(L("还没有任务")).Style(s.FontSize(13), s.FontWeight(s.Bold))
-				ui.Text(ternary(strings.TrimSpace(d.taskSearch) != "", L("没有匹配的任务"), L("选择一个编排包，再选择要执行的主机"))).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
+		ui.Dynamic(func() {
+			d.buildRegion(func() {
+				d.navListVer.Get()
+				saved := d.filteredTasks()
+				if len(saved) == 0 {
+					ui.Column().Style(s.Padding(24, 28), s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.Row().Style(s.Width(40), s.Height(40), s.Radius(20), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+							ui.Icon(iconPlay).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent))
+						})
+						ui.Text(L("还没有任务")).Style(s.FontSize(13), s.FontWeight(s.Bold))
+						ui.Text(ternary(strings.TrimSpace(d.taskSearch) != "", L("没有匹配的任务"), L("选择一个编排包，再选择要执行的主机"))).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
+					})
+				} else {
+					d.taskList.Key = func(i int) any { return saved[i].ID }
+					d.taskList.Label = func(i int) string { return saved[i].Name }
+					listView(d, "tasks", &d.taskList, len(saved), func(i int) {
+						d.taskSidebarRow(saved[i])
+					}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
+				}
 			})
-		} else {
-			d.taskList.Key = func(i int) any { return saved[i].ID }
-			d.taskList.Label = func(i int) string { return saved[i].Name }
-			listView(d, "tasks", &d.taskList, len(saved), func(i int) {
-				d.taskSidebarRow(saved[i])
-			}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
-		}
+		})
 
 		divider()
 		ui.Column().Style(s.Padding(12), s.Gap(7)).Children(func() {
@@ -223,7 +228,7 @@ func (d *desk) taskSettingsCard() {
 		ui.Field(L("名称"), func() {
 			d.textField(&d.taskDraft.Name).Placeholder(L("例如：生产 Web 发布")).Style(s.Height(34)).Label(L("任务名称")).Disabled(d.taskRunning).
 				// The page header shows the draft name.
-				OnChange(onBoundChange(func() { d.invalidate() }))
+				OnChange(onBoundChange(func() { d.bumpHeader() }))
 		}).Style(s.Grow(1))
 		ui.Field(L("说明（可选）"), func() {
 			d.textAreaField(&d.taskDraft.Description).Placeholder(L("写清这个任务覆盖哪些主机、什么时候运行")).Style(s.Height(52)).Label(L("任务说明")).Disabled(d.taskRunning)

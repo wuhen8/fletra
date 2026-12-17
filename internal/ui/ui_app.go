@@ -216,6 +216,8 @@ type desk struct {
 	modalSeq         int
 	dialogSyncPosted bool
 	navVer           *ui.Signal[int]
+	navListVer       *ui.Signal[int]
+	headerVer        *ui.Signal[int]
 	pageVer          *ui.Signal[int]
 	sidePanelVer     *ui.Signal[int]
 	taskRunVer       *ui.Signal[int]
@@ -309,6 +311,7 @@ type desk struct {
 	commandStatus      *ui.Signal[string]
 	commandStatusColor *ui.Signal[s.Color]
 	commandBadState    bool
+	commandBadSig      *ui.Signal[bool]
 	blockInsert        *ui.Signal[bool]
 	selectOpens        map[string]*ui.Signal[bool]
 	blockSecretPicker  bool
@@ -398,10 +401,11 @@ type desk struct {
 	hostKeyCurrent *hostKeyPromptRequest
 	hostKeyQueue   []*hostKeyPromptRequest
 	authPassword   string
-	authShow       bool
 	authRemember   bool
 	authErr        string
-	authBusy       bool
+	authShowSig    *ui.Signal[bool]
+	authReadySig   *ui.Signal[bool]
+	authBusySig    *ui.Signal[bool]
 
 	batchTab       int
 	batchKind      string
@@ -897,18 +901,6 @@ func (d *desk) invalidate() {
 	d.refreshAuxWindows()
 }
 
-// invalidateNav refreshes only the sidebar: host filtering changes the
-// groups and host rows, not the page or the window shell.
-func (d *desk) invalidateNav() {
-	if d.shuttingDown.Load() {
-		return
-	}
-	if d.win != nil && !d.win.IsDestroyed() {
-		d.bumpNavKeepingCaret()
-	}
-	d.refreshAuxWindows()
-}
-
 // bumpNavKeepingCaret refreshes the sidebar without dropping the caret of a
 // focused search field. Background transfer and batch updates use it too.
 func (d *desk) bumpNavKeepingCaret() {
@@ -922,6 +914,27 @@ func (d *desk) bumpNavKeepingCaret() {
 	}
 	d.bumpPending = false
 	d.navVer.Set(d.navVer.Get() + 1)
+}
+
+// bumpNavList refreshes the sidebar's filtered list while leaving the search
+// field itself in place. Rebuilding the whole sidebar on each keystroke
+// replaced the focused input and dropped characters typed quickly.
+func (d *desk) bumpNavList() {
+	d.ensureViewSignals()
+	if d.shuttingDown.Load() {
+		return
+	}
+	d.navListVer.Set(d.navListVer.Get() + 1)
+}
+
+// bumpHeader refreshes only the page header (for example the live draft name
+// while typing). The page below keeps its focused input alive.
+func (d *desk) bumpHeader() {
+	d.ensureViewSignals()
+	if d.shuttingDown.Load() {
+		return
+	}
+	d.headerVer.Set(d.headerVer.Get() + 1)
 }
 
 // invalidatePage refreshes the page below the header without rebuilding the
@@ -1473,6 +1486,12 @@ func (d *desk) ensureViewSignals() {
 	if d.navVer == nil {
 		d.navVer = ui.NewSignal(0)
 	}
+	if d.navListVer == nil {
+		d.navListVer = ui.NewSignal(0)
+	}
+	if d.headerVer == nil {
+		d.headerVer = ui.NewSignal(0)
+	}
 	if d.pageVer == nil {
 		d.pageVer = ui.NewSignal(0)
 	}
@@ -1490,6 +1509,15 @@ func (d *desk) ensureViewSignals() {
 	}
 	if d.modalBodyVer == nil {
 		d.modalBodyVer = ui.NewSignal(0)
+	}
+	if d.authShowSig == nil {
+		d.authShowSig = ui.NewSignal(false)
+	}
+	if d.authReadySig == nil {
+		d.authReadySig = ui.NewSignal(false)
+	}
+	if d.authBusySig == nil {
+		d.authBusySig = ui.NewSignal(false)
 	}
 	if d.hostDragVer == nil {
 		d.hostDragVer = ui.NewSignal(0)
@@ -1881,7 +1909,7 @@ func (d *desk) hostSidebar() {
 			})
 		})
 		d.textField(&d.search).Placeholder(L("搜索名称、地址、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索主机")).OnChange(onBoundChange(func() {
-			d.invalidateNav()
+			d.bumpNavList()
 		}))
 
 		groups := d.hostGroups()
@@ -1890,39 +1918,44 @@ func (d *desk) hostSidebar() {
 			ui.Textf(L("%d 台 · %d 组"), len(d.hosts), len(groups)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		})
 
-		rows := d.sideRows()
-		d.sidebarList.Key = func(i int) any {
-			if i < 0 || i >= len(rows) {
-				return ""
-			}
-			return rows[i].key
-		}
-		d.sidebarList.Label = func(i int) string {
-			if i < 0 || i >= len(rows) {
-				return ""
-			}
-			return rows[i].label
-		}
-		list := listView(d, "sidebar", &d.sidebarList, len(rows), func(i int) {
-			d.sideRowView(rows[i])
-		}).Style(s.Grow(1), s.Padding(0, 5, 0, 0))
-		// Right-clicking the empty part of the list is a top-level action:
-		// create a group, or create an ungrouped connection.
-		list.ContextMenu(func(m *ui.Menu) {
-			m.Item(L("新建分组")).Icon(groupMenuNew).OnClick(func() {
-				d.promptNewGroup(nil)
-			})
-			m.Item(L("新建连接")).Icon(groupMenuNewHost).OnClick(func() {
-				d.openNewHostInGroup("")
+		ui.Dynamic(func() {
+			d.buildRegion(func() {
+				d.navListVer.Get()
+				rows := d.sideRows()
+				d.sidebarList.Key = func(i int) any {
+					if i < 0 || i >= len(rows) {
+						return ""
+					}
+					return rows[i].key
+				}
+				d.sidebarList.Label = func(i int) string {
+					if i < 0 || i >= len(rows) {
+						return ""
+					}
+					return rows[i].label
+				}
+				list := listView(d, "sidebar", &d.sidebarList, len(rows), func(i int) {
+					d.sideRowView(rows[i])
+				}).Style(s.Grow(1), s.Padding(0, 5, 0, 0))
+				// Right-clicking the empty part of the list is a top-level action:
+				// create a group, or create an ungrouped connection.
+				list.ContextMenu(func(m *ui.Menu) {
+					m.Item(L("新建分组")).Icon(groupMenuNew).OnClick(func() {
+						d.promptNewGroup(nil)
+					})
+					m.Item(L("新建连接")).Icon(groupMenuNewHost).OnClick(func() {
+						d.openNewHostInGroup("")
+					})
+				})
+				if n := len(d.hosts); n > 0 {
+					hint := L("单击选中 · 双击连接")
+					if d.multiSelecting {
+						hint = L("勾选复选框增减 · 右键连接或删除")
+					}
+					ui.Text(hint).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.MaxLines(2), s.Padding(12, 0, 12, 3))
+				}
 			})
 		})
-		if n := len(d.hosts); n > 0 {
-			hint := L("单击选中 · 双击连接")
-			if d.multiSelecting {
-				hint = L("勾选复选框增减 · 右键连接或删除")
-			}
-			ui.Text(hint).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.MaxLines(2), s.Padding(12, 0, 12, 3))
-		}
 
 		divider()
 		ui.Column().Style(s.Padding(10), s.Gap(6)).Children(func() {
@@ -2334,6 +2367,7 @@ func (d *desk) main() {
 		ui.Dynamic(func() {
 			d.buildRegion(func() {
 				d.ver.Get()
+				d.headerVer.Get()
 				d.mainTop()
 			})
 		})

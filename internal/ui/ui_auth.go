@@ -26,12 +26,14 @@ func isAuthError(msg string) bool {
 }
 
 func (d *desk) openAuthPrompt(hostID, reason string) {
+	d.ensureViewSignals()
 	d.authHostID = hostID
 	d.authPassword = ""
-	d.authShow = false
+	d.authShowSig.Set(false)
+	d.authReadySig.Set(false)
+	d.authBusySig.Set(false)
 	d.authRemember = false
 	d.authErr = reason
-	d.authBusy = false
 	d.authModal = true
 	d.invalidate()
 }
@@ -54,15 +56,17 @@ func (d *desk) authModalView() {
 		ui.Field(L("密码"), func() {
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				pw := d.textField(&d.authPassword)
-				// The Connect button follows the typed password.
-				pw.OnChange(onBoundChange(func() { d.invalidateModalBody() }))
+				// Enable the Connect button without rebuilding the dialog
+				// body: replacing the focused field on every keystroke drops
+				// characters when typing quickly.
+				pw.OnChange(onBoundChange(func() {
+					d.authReadySig.Set(d.authPassword != "")
+				}))
 				pw.Placeholder(L("输入 SSH 密码"))
 				pw.Style(s.Height(34), s.Grow(1)).Label(L("密码"))
 				pw.AutoFocus()
-				if !d.authShow {
-					pw.Password(true)
-				}
-				ui.Checkbox(bindBool(&d.authShow), L("显示"))
+				pw.Password(func() bool { return !d.authShowSig.Get() })
+				ui.Checkbox(d.authShowSig, L("显示"))
 			})
 		})
 		ui.Checkbox(bindBool(&d.authRemember), L("保存到这台主机（AES-GCM 加密）"))
@@ -72,11 +76,16 @@ func (d *desk) authModalView() {
 	}, func() {
 		modalSpacer()
 		modalCancelButton(d, func() {
-			d.authBusy = false
+			d.authBusySig.Set(false)
 			d.closeModal(&d.authModal)
 		})
-		btn := ui.PrimaryButton(ternary(d.authBusy, L("连接中…"), L("连接")))
-		btn.Disabled(d.authBusy || d.authPassword == "")
+		btn := ui.PrimaryButton(func() string {
+			if d.authBusySig.Get() {
+				return L("连接中…")
+			}
+			return L("连接")
+		})
+		btn.Disabled(func() bool { return d.authBusySig.Get() || !d.authReadySig.Get() })
 		btn.OnClick(func() {
 			d.submitAuthPassword()
 		})
@@ -84,11 +93,11 @@ func (d *desk) authModalView() {
 }
 
 func (d *desk) submitAuthPassword() {
-	if d.authBusy || d.authPassword == "" {
+	if d.authBusySig.Get() || d.authPassword == "" {
 		return
 	}
 	hostID, password, remember := d.authHostID, d.authPassword, d.authRemember
-	d.authBusy = true
+	d.authBusySig.Set(true)
 	d.authErr = ""
 	go func() {
 		defer d.recoverBackground("ui_auth")
@@ -101,7 +110,7 @@ func (d *desk) submitAuthPassword() {
 				msg = L("连接失败")
 			}
 			d.update(func() {
-				d.authBusy = false
+				d.authBusySig.Set(false)
 				d.authErr = msg
 				if ts := d.termFor(hostID); ts != nil {
 					ts.connecting.Store(false)
@@ -119,7 +128,8 @@ func (d *desk) submitAuthPassword() {
 		}
 		d.update(func() {
 			d.closeModal(&d.authModal)
-			d.authBusy = false
+			d.authBusySig.Set(false)
+			d.authReadySig.Set(false)
 			d.authPassword = ""
 			if ts := d.termFor(hostID); ts != nil {
 				ts.err = ""

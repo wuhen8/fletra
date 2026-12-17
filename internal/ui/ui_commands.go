@@ -64,6 +64,8 @@ func (d *desk) commandsModalView() {
 	d.commandStatus = ui.NewSignal(status)
 	d.commandStatusColor = ui.NewSignal(statusColor)
 	d.commandBadState = invalid
+	badSig := ui.NewSignal(invalid)
+	d.commandBadSig = badSig
 	d.modalCard(modalOptions{
 		Open:     &d.commandsModal,
 		Width:    720,
@@ -83,7 +85,16 @@ func (d *desk) commandsModalView() {
 		area := d.textAreaField(&d.commandForm.Command)
 		area.Placeholder(L("例如：ssh root@10.0.0.1"))
 		area.TextRanges(d.commandRanges)
-		area.Style(s.Height(186), s.Font("monospace")).Label(L("命令内容"))
+		area.Label(L("命令内容"))
+		// The error border follows the validity signal instead of rebuilding
+		// the modal body, so typing across the invalid/valid boundary does
+		// not replace the focused editor.
+		area.Style(s.Height(186), s.Font("monospace"), s.Dynamic(func() s.Attr {
+			if badSig.Get() {
+				return s.Of(s.BorderWidth(1), s.BorderColor(s.Palette.Danger))
+			}
+			return s.Attr{}
+		}))
 		area.OnChange(onBoundChange(func() {
 			ranges, status, color, invalid := d.commandEditorState(t)
 			d.commandRanges.Set(ranges)
@@ -91,14 +102,10 @@ func (d *desk) commandsModalView() {
 			d.commandStatusColor.Set(color)
 			if invalid != d.commandBadState {
 				d.commandBadState = invalid
-				d.invalidateModalBody()
+				badSig.Set(invalid)
 			}
 		}))
 		d.commandEditor = area
-
-		if invalid {
-			area.Style(s.BorderWidth(1), s.BorderColor(s.Palette.Danger))
-		}
 		if d.commandResetCaret {
 			area.SetTextSelection(d.commandSelStart, d.commandSelEnd)
 			d.commandResetCaret = false
@@ -311,6 +318,9 @@ func (d *desk) insertBlockToken(token string, isolate, avoidActionLine bool) {
 	d.commandSelStart, d.commandSelEnd = caret, caret
 	d.commandResetCaret = true
 	d.commandBadState = false
+	if d.commandBadSig != nil {
+		d.commandBadSig.Set(false)
+	}
 	d.closeBlockInsert()
 }
 

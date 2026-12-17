@@ -57,7 +57,7 @@ func (d *desk) flowSidebar() {
 			})
 		})
 		d.textField(&d.flowSearch).Placeholder(L("搜索编排名称、说明")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索编排")).OnChange(onBoundChange(func() {
-			d.invalidateNav()
+			d.bumpNavList()
 		}))
 
 		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
@@ -71,22 +71,27 @@ func (d *desk) flowSidebar() {
 			})
 		})
 
-		saved := d.filteredFlows()
-		if len(saved) == 0 {
-			ui.Column().Style(s.Padding(24, 28), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Row().Style(s.Width(40), s.Height(40), s.Radius(20), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					ui.Icon(iconLayers).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent))
-				})
-				ui.Text(L("还没有编排包")).Style(s.FontSize(13), s.FontWeight(s.Bold))
-				ui.Text(ternary(strings.TrimSpace(d.flowSearch) != "", L("没有匹配的编排包"), L("把脚本、输入文件和结果路径保存成可复用资源包"))).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
+		ui.Dynamic(func() {
+			d.buildRegion(func() {
+				d.navListVer.Get()
+				saved := d.filteredFlows()
+				if len(saved) == 0 {
+					ui.Column().Style(s.Padding(24, 28), s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.Row().Style(s.Width(40), s.Height(40), s.Radius(20), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+							ui.Icon(iconLayers).Style(s.Width(20), s.Height(20), s.TextColor(s.Palette.Accent))
+						})
+						ui.Text(L("还没有编排包")).Style(s.FontSize(13), s.FontWeight(s.Bold))
+						ui.Text(ternary(strings.TrimSpace(d.flowSearch) != "", L("没有匹配的编排包"), L("把脚本、输入文件和结果路径保存成可复用资源包"))).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
+					})
+				} else {
+					d.flowList.Key = func(i int) any { return saved[i].ID }
+					d.flowList.Label = func(i int) string { return saved[i].Name }
+					listView(d, "flows", &d.flowList, len(saved), func(i int) {
+						d.flowSidebarRow(saved[i])
+					}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
+				}
 			})
-		} else {
-			d.flowList.Key = func(i int) any { return saved[i].ID }
-			d.flowList.Label = func(i int) string { return saved[i].Name }
-			listView(d, "flows", &d.flowList, len(saved), func(i int) {
-				d.flowSidebarRow(saved[i])
-			}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
-		}
+		})
 
 		divider()
 		ui.Column().Style(s.Padding(12), s.Gap(7)).Children(func() {
@@ -174,7 +179,7 @@ func (d *desk) flowSettingsCard() {
 			ui.Field(L("名称"), func() {
 				d.textField(&d.flowDraft.Name).Placeholder(L("例如：巡检 Web 节点")).Style(s.Height(34)).Label(L("编排名称")).
 					// The page header shows the draft name.
-					OnChange(onBoundChange(func() { d.invalidate() }))
+					OnChange(onBoundChange(func() { d.bumpHeader() }))
 			}).Style(s.Grow(1))
 			ui.Field(L("脚本类型"), func() {
 				d.selectValue("flow.script_type", flowScriptLabel(d.flowDraft.ScriptType), []string{"Shell", "Python"}, func(v string) {
