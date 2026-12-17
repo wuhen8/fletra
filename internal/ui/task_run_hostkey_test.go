@@ -56,7 +56,42 @@ func TestTaskRunAutoTrustsUnknownHostKey(t *testing.T) {
 	if bs == nil || bs.Status != "done" || bs.ExitCode != 0 {
 		t.Fatalf("task host state = %+v", bs)
 	}
-	if known := d.app.Store.KnownHost(addr); known == "" {
+	actual := d.app.Store.KnownHost(addr)
+	if actual == "" {
 		t.Fatal("task run did not save the auto-confirmed fingerprint")
+	}
+
+	// A task run also replaces a stale pinned fingerprint without asking.
+	if err := d.app.Store.RememberKnownHost(addr, "SHA256:stale-fingerprint"); err != nil {
+		t.Fatal(err)
+	}
+	d.startTaskRun()
+	done = d.taskDoneCh
+	if done == nil {
+		t.Fatal("task completion channel missing on rerun")
+	}
+	select {
+	case <-done:
+	case <-time.After(30 * time.Second):
+		t.Fatal("task rerun did not finish")
+	}
+	if n := prompts.Load(); n != 0 {
+		t.Fatalf("task rerun opened %d host key prompt(s), want 0", n)
+	}
+	bs = d.taskHosts[host.ID]
+	if bs == nil || bs.Status != "done" || bs.ExitCode != 0 {
+		t.Fatalf("task rerun host state = %+v", bs)
+	}
+	if updated := d.app.Store.KnownHost(addr); updated != actual {
+		t.Fatalf("task rerun fingerprint = %q, want updated %q", updated, actual)
+	}
+
+	// Normal interactive connections must keep rejecting a changed key.
+	if err := d.app.Store.RememberKnownHost(addr, "SHA256:stale-fingerprint"); err != nil {
+		t.Fatal(err)
+	}
+	res := NewSessions(d.app).Connect(context.Background(), host.ID)
+	if res.Ok || !res.HostKeyChanged {
+		t.Fatalf("normal connection should still reject a changed key, got %+v", res)
 	}
 }

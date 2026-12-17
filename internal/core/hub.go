@@ -103,9 +103,9 @@ type Connection struct {
 type hostKeyAutoTrustKey struct{}
 
 // WithAutoTrustHostKey marks a context whose SSH handshakes accept and save
-// an unseen host key without asking. Orchestration tasks use it so a batch
-// run does not stop on a confirmation modal for every new host. A changed
-// key for an already pinned host is still rejected.
+// the server's host key without asking, including replacing a previously
+// pinned key. Orchestration tasks use it so a batch run does not stop on a
+// confirmation modal or a stale fingerprint after a host is rebuilt.
 func WithAutoTrustHostKey(ctx context.Context) context.Context {
 	return context.WithValue(ctx, hostKeyAutoTrustKey{}, true)
 }
@@ -429,8 +429,14 @@ func (h *Hub) hostKeyCallback(ctx context.Context, host HostConfig) ssh.HostKeyC
 	return func(_ string, _ net.Addr, key ssh.PublicKey) error {
 		fingerprint := ssh.FingerprintSHA256(key)
 		known := h.store.KnownHost(addr)
+		if autoTrustHostKey(ctx) {
+			if known == fingerprint {
+				return nil
+			}
+			return h.store.RememberKnownHost(addr, fingerprint)
+		}
 		if known == "" {
-			if host.AutoTrustHostKey || autoTrustHostKey(ctx) {
+			if host.AutoTrustHostKey {
 				return h.store.RememberKnownHost(addr, fingerprint)
 			}
 			prompt := h.getHostKeyPrompt()
