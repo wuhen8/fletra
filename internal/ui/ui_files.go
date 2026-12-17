@@ -786,6 +786,7 @@ func (d *desk) openFileEditor(h HostSummary, e FileEntry) {
 			w.FocusPending = true
 			d.showEditorNativeWindow()
 			d.syncEditorWindowTitle()
+			d.invalidateEditor()
 			return
 		}
 	}
@@ -797,6 +798,7 @@ func (d *desk) openFileEditor(h HostSummary, e FileEntry) {
 	d.showEditorNativeWindow()
 	d.syncEditorWindowTitle()
 	d.loadEditorDocument(ed)
+	d.invalidateEditor()
 }
 
 func (d *desk) ensureEditorWindow() *editorWindow {
@@ -851,6 +853,9 @@ func (d *desk) removeEditorTab(ed *remoteEditor) {
 		w.Active = 0
 		w.Open = false
 		d.closeEditorNativeWindow()
+		if w.Win == nil {
+			d.invalidateEditor()
+		}
 		return
 	}
 	if w.Active > i {
@@ -861,14 +866,20 @@ func (d *desk) removeEditorTab(ed *remoteEditor) {
 	if w.Active >= len(w.Tabs) {
 		w.Active = len(w.Tabs) - 1
 	}
+	w.FocusPending = true
 	d.syncEditorWindowTitle()
+	d.invalidateEditor()
 }
 
 func (d *desk) loadEditorDocument(ed *remoteEditor) {
 	hostID, entry := ed.HostID, ed.Entry
+	if w := d.editor; w != nil && ed == d.activeEditor() && ed.State != nil && ed.State.Focused() {
+		w.FocusPending = true
+	}
 	ed.Loading = true
 	ed.Err = ""
 	ed.State = nil
+	d.invalidateEditor()
 	go func() {
 		defer d.recoverBackground("sftp.list")
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -881,6 +892,7 @@ func (d *desk) loadEditorDocument(ed *remoteEditor) {
 			ed.Loading = false
 			if err != nil {
 				ed.Err = err.Error()
+				d.invalidateEditor()
 				return
 			}
 			buf := editor.NewBuffer(doc.Text)
@@ -893,6 +905,7 @@ func (d *desk) loadEditorDocument(ed *remoteEditor) {
 				Label:      entry.Name,
 				WrapGuides: []int{80, 100},
 			}
+			d.invalidateEditor()
 		})
 	}()
 }
@@ -915,6 +928,7 @@ func (d *desk) saveFileEditorRevision(ed *remoteEditor, expectedRevision string)
 	version := ed.State.Buffer.Version()
 	ed.Saving = true
 	ed.Err = ""
+	d.invalidateEditor()
 	go func() {
 		defer d.recoverBackground("sftp.list")
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -929,6 +943,7 @@ func (d *desk) saveFileEditorRevision(ed *remoteEditor, expectedRevision string)
 				d.confirm = confirmState{
 					Open:         true,
 					Danger:       true,
+					FromEditor:   true,
 					Title:        L("远端文件已被修改"),
 					Message:      L("文件在打开后已被其他程序修改。取消后可点编辑器的重新加载，放弃当前编辑；仍然覆盖会写回当前内容。"),
 					ConfirmLabel: L("仍然覆盖"),
@@ -936,12 +951,12 @@ func (d *desk) saveFileEditorRevision(ed *remoteEditor, expectedRevision string)
 						d.saveFileEditorRevision(ed, "")
 					},
 				}
-				d.invalidate()
-
+				d.invalidateEditor()
 				return
 			}
 			if err != nil {
 				ed.Err = err.Error()
+				d.invalidateEditor()
 				return
 			}
 			ed.Revision = newRevision
@@ -949,6 +964,7 @@ func (d *desk) saveFileEditorRevision(ed *remoteEditor, expectedRevision string)
 				ed.State.Buffer.MarkSaved()
 			}
 			d.toast(L("已保存 ") + ed.Entry.Name)
+			d.invalidateEditor()
 		})
 	}()
 }
@@ -961,6 +977,7 @@ func (d *desk) reloadFileEditor(ed *remoteEditor) {
 		d.confirm = confirmState{
 			Danger:       true,
 			Open:         true,
+			FromEditor:   true,
 			Title:        L("重新加载并放弃修改？"),
 			Message:      L("远端文件会重新读取，当前未保存的编辑内容会丢失。"),
 			ConfirmLabel: L("重新加载"),
@@ -968,8 +985,7 @@ func (d *desk) reloadFileEditor(ed *remoteEditor) {
 				d.loadEditorDocument(ed)
 			},
 		}
-		d.invalidate()
-
+		d.invalidateEditor()
 		return
 	}
 	d.loadEditorDocument(ed)
@@ -983,6 +999,7 @@ func (d *desk) closeFileEditor(ed *remoteEditor) {
 		d.confirm = confirmState{
 			Danger:       true,
 			Open:         true,
+			FromEditor:   true,
 			Title:        L("放弃未保存的修改？"),
 			Message:      L("关闭这个编辑器标签会丢失当前未保存的内容。"),
 			ConfirmLabel: L("放弃修改"),
@@ -990,8 +1007,7 @@ func (d *desk) closeFileEditor(ed *remoteEditor) {
 				d.removeEditorTab(ed)
 			},
 		}
-		d.invalidate()
-
+		d.invalidateEditor()
 		return
 	}
 	d.removeEditorTab(ed)
@@ -1012,6 +1028,7 @@ func (d *desk) closeEditorWindow() {
 		d.confirm = confirmState{
 			Danger:       true,
 			Open:         true,
+			FromEditor:   true,
 			Title:        L("放弃未保存的修改？"),
 			Message:      fmt.Sprintf(L("有 %d 个文件未保存，关闭编辑器窗口会丢失这些修改。"), modified),
 			ConfirmLabel: L("放弃修改"),
@@ -1022,15 +1039,16 @@ func (d *desk) closeEditorWindow() {
 				d.closeEditorNativeWindow()
 			},
 		}
-		d.invalidate()
-
-		d.invalidate()
+		d.invalidateEditor()
 		return
 	}
 	w.Tabs = nil
 	w.Active = 0
 	w.Open = false
 	d.closeEditorNativeWindow()
+	if w.Win == nil {
+		d.invalidateEditor()
+	}
 }
 
 func editorWindowSize(viewW, viewH float32) (float32, float32) {
@@ -1113,8 +1131,13 @@ func (d *desk) editorTabChip(ed *remoteEditor, active bool, onActivate, onClose 
 			nameAttrs = append(nameAttrs, s.FontWeight(s.Bold))
 		}
 		ui.Text(ed.Entry.Name).Style(nameAttrs...)
-		if ed.State != nil && ed.State.Buffer.Modified() {
-			ui.Box().Style(s.Width(5), s.Height(5), s.Radius(2.5), s.Background(s.Palette.Warning))
+		if st := ed.State; st != nil {
+			ui.Dynamic(func() {
+				st.Version()
+				if st.Buffer.Modified() {
+					ui.Box().Style(s.Width(5), s.Height(5), s.Radius(2.5), s.Background(s.Palette.Warning))
+				}
+			})
 		}
 		closeBtn := ui.Button("").Label(L("关闭编辑器标签")).Style(s.Width(16), s.Height(16), s.Padding(0), s.Radius(4),
 			s.Background(s.Palette.Background.Alpha(0)), s.BorderWidth(0), s.BorderColor(s.Palette.Border.Alpha(0)),
@@ -1148,8 +1171,10 @@ func (d *desk) editorNativeView() {
 	if w := d.editor; w != nil {
 		applyModernTheme(d.settings.Theme, &w.ThemeKey)
 	}
+	d.directDialogs = true
 	d.drawFileEditor()
 	d.confirmView()
+	d.directDialogs = false
 }
 
 func (d *desk) drawFileEditor() {
@@ -1198,7 +1223,6 @@ func (d *desk) drawFileEditor() {
 		}
 		window := ui.Column().Style(windowAttrs...)
 		window.Children(func() {
-			var closeTab *remoteEditor
 			headerAttrs := []s.Attr{s.Height(42), s.Padding(0, 8), s.Gap(8), s.Align(s.Center),
 				s.Background(s.Palette.Background), s.BorderColor(s.Palette.Border), s.BorderWidth(0, 0, 1, 0)}
 			if native {
@@ -1271,10 +1295,11 @@ func (d *desk) drawFileEditor() {
 						chip := d.editorTabChip(ed, i == w.Active, func() {
 							w.Active = i
 							w.Open = true
+							w.FocusPending = true
 							d.syncEditorWindowTitle()
-							d.invalidate()
+							d.invalidateEditor()
 						}, func() {
-							closeTab = ed
+							d.closeFileEditor(ed)
 						})
 						chip.Draw(func(_ *ui.Painter, r ui.Rect) {
 							w.ChipRects = append(w.ChipRects, r)
@@ -1288,26 +1313,29 @@ func (d *desk) drawFileEditor() {
 				})
 			})
 			// A press anywhere on the title bar that is not a tab chip or the
-			// close button drags the window. The layer sits above the header's
-			// children, which would otherwise take the press themselves.
-			drag := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(winW), s.Height(42))
-			drag.HitTest(func(x, y float32, _ ui.Rect) bool {
-				ax, ay := x, y
-				if w.Header.W > 0 && (ay < w.Header.Y || ay > w.Header.Y+w.Header.H) {
-					return false
-				}
-				if rectHas(w.CloseButton, ax, ay) {
-					return false
-				}
-				for _, chip := range w.ChipRects {
-					if rectHas(chip, ax, ay) {
+			// close button drags the in-app fallback window. The native window
+			// moves with the system title bar, and the layer must not observe
+			// its pointer input as if it were the main window's.
+			if !native {
+				drag := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(winW), s.Height(42))
+				drag.HitTest(func(x, y float32, _ ui.Rect) bool {
+					ax, ay := x, y
+					if w.Header.W > 0 && (ay < w.Header.Y || ay > w.Header.Y+w.Header.H) {
 						return false
 					}
-				}
-				return true
-			})
-			drag.OnPointer(dragWindow)
-			drag.ObserveInput(d.afterInput)
+					if rectHas(w.CloseButton, ax, ay) {
+						return false
+					}
+					for _, chip := range w.ChipRects {
+						if rectHas(chip, ax, ay) {
+							return false
+						}
+					}
+					return true
+				})
+				drag.OnPointer(dragWindow)
+				drag.ObserveInput(d.afterInput)
+			}
 			ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Padding(10, 12, 8, 12), s.Gap(8)).Children(func() {
 				if active == nil {
 					return
@@ -1319,9 +1347,13 @@ func (d *desk) drawFileEditor() {
 						if lang := active.State.Buffer.Language(); lang != nil {
 							pill(lang.Name, s.Palette.Accent)
 						}
-						if active.State.Buffer.Modified() {
-							pill(L("未保存"), s.Palette.Warning)
-						}
+						st := active.State
+						ui.Dynamic(func() {
+							st.Version()
+							if st.Buffer.Modified() {
+								pill(L("未保存"), s.Palette.Warning)
+							}
+						})
 					}
 					if active.Saving {
 						ui.Text(L("保存中…")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
@@ -1340,7 +1372,12 @@ func (d *desk) drawFileEditor() {
 						ui.Text(L("正在读取远端文件…")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 					})
 				} else if active.State != nil {
-					editor.View(active.State).Style(s.Grow(1), s.Width(s.Fill))
+					refocus := w.FocusPending || active.State.Focused()
+					edView := editor.View(active.State).Style(s.Grow(1), s.Width(s.Fill))
+					if refocus {
+						edView.AutoFocus()
+						w.FocusPending = false
+					}
 				} else if active.Err == "" {
 					ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 						ui.Text(L("文件尚未打开")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
@@ -1357,15 +1394,8 @@ func (d *desk) drawFileEditor() {
 					})
 				})
 			})
-			if closeTab != nil {
-				d.closeFileEditor(closeTab)
-			}
 			window.OnShortcut(ui.Cmd, ui.KeyS, func() { d.saveFileEditor(active) })
 			window.OnShortcut(ui.Cmd, ui.KeyR, func() { d.reloadFileEditor(active) })
-			if w.FocusPending {
-				window.Focus()
-				w.FocusPending = false
-			}
 		})
 	})
 }
@@ -1573,6 +1603,18 @@ func (d *desk) runPrompt() {
 	}
 }
 
+// focusEditorAfterDialog returns keyboard focus to the active editor after a
+// dialog opened from the editor window closes. The modal button held focus,
+// and a view rebuild with FocusPending puts it back on the editor element.
+func (d *desk) focusEditorAfterDialog() {
+	w := d.editor
+	if w == nil || !w.Open || len(w.Tabs) == 0 || d.activeEditor() == nil {
+		return
+	}
+	w.FocusPending = true
+	d.invalidateEditor()
+}
+
 func (d *desk) confirmView() {
 	if !d.confirm.Open {
 		return
@@ -1596,20 +1638,30 @@ func (d *desk) confirmView() {
 		CancelLabel:  L("取消"),
 		ConfirmLabel: label,
 		OnCancel: func() {
+			fromEditor := d.confirm.FromEditor
 			d.confirm.Action = nil
 			d.confirm.CheckboxFunc = nil
+			d.confirm.FromEditor = false
+			if fromEditor {
+				d.focusEditorAfterDialog()
+			}
 			d.scheduleView()
 		},
 		OnConfirm: func() {
 			checkbox, checked := d.confirm.CheckboxFunc, d.confirm.Checkbox
 			action := d.confirm.Action
+			fromEditor := d.confirm.FromEditor
 			d.confirm.Action = nil
 			d.confirm.CheckboxFunc = nil
+			d.confirm.FromEditor = false
 			if checkbox != nil {
 				checkbox(checked)
 			}
 			if action != nil {
 				action()
+			}
+			if fromEditor {
+				d.focusEditorAfterDialog()
 			}
 			d.scheduleView()
 		},

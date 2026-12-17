@@ -94,9 +94,7 @@ func (d *desk) createDetachedTabWindow(tab workTab, x, y float32) *detachedTabWi
 		dw.Win = nil
 	})
 	win.OnFocus(func() {
-		if ts := d.detachedTermState(tab.ID); ts != nil {
-			ts.wantFocus = true
-		}
+		d.focusDetachedTerminal(tab.ID)
 		d.invalidateTerminalView("detached.focus")
 	})
 	win.OnShow(func() { d.invalidateTerminalView("detached.show") })
@@ -199,16 +197,28 @@ func (d *desk) activateMainNeighbor(tabID string) {
 	d.goOverview()
 }
 
-func (d *desk) detachedTermState(tabID string) *termState {
+// focusDetachedTerminal gives a detached window's terminal the keyboard focus
+// after its window becomes key. The window's view is not rebuilt on focus, so
+// the existing canvas takes the focus directly (wantFocus covers a canvas that
+// is not built yet on the first frame).
+func (d *desk) focusDetachedTerminal(tabID string) {
 	i := d.tabIndex(tabID)
 	if i < 0 {
-		return nil
+		return
 	}
 	tab := d.tabs[i]
-	if tab.Kind != "host" {
-		return nil
+	switch tab.Kind {
+	case "host":
+		if ts := d.terms[tabSession(tab)]; ts != nil {
+			ts.wantFocus = true
+			ts.handle.Focus()
+		}
+	case "local":
+		if ls := d.locals[tab.HostID]; ls != nil && ls.Term != nil {
+			ls.Term.wantFocus = true
+			ls.Term.handle.Focus()
+		}
 	}
-	return d.terms[tabSession(tab)]
 }
 
 func (d *desk) detachedForHost(hostID string) *detachedTabWindow {

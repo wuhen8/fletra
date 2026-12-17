@@ -132,6 +132,7 @@ type confirmState struct {
 	Checkbox      bool
 	CheckboxFunc  func(bool)
 	Action        func()
+	FromEditor    bool
 }
 
 // quitPromptState is the in-app confirmation shown before quitting or closing
@@ -832,9 +833,10 @@ func (d *desk) refreshDetachedWindows() {
 	}
 }
 
-// refreshAuxWindows asks the editor and detached terminal windows to build
-// again after shared state changed. Each auxiliary window has its own version
-// signal, bumped on that window's main thread so MyGo rebuilds its view.
+// refreshAuxWindows rebuilds detached terminal windows after state they draw
+// changed. The editor window owns its own version signal: rebuilding its
+// MyGo editor on every main-window or terminal update remounted the editor
+// beneath the keyboard and dropped focus while the user typed.
 func (d *desk) refreshAuxWindows() {
 	if d.shuttingDown.Load() {
 		return
@@ -850,13 +852,35 @@ func (d *desk) refreshAuxWindows() {
 			ver.Set(ver.Get() + 1)
 		})
 	}
-	if w := d.editor; w != nil {
-		bump(w.Win, w.Ver, "window.editor.refresh")
-	}
 	for _, dw := range d.detachedTabs {
 		if dw != nil {
 			bump(dw.Win, dw.Ver, "window.detached.refresh")
 		}
+	}
+}
+
+// invalidateEditor refreshes the editor's own window after its model changed
+// (a tab opened, a file loaded or saved, a confirmation opened). It deliberately
+// does not run for unrelated main-window state: that rebuilt the native editor
+// while typing. The in-app fallback paints inside the main window instead.
+func (d *desk) invalidateEditor() {
+	if d == nil || d.shuttingDown.Load() {
+		return
+	}
+	w := d.editor
+	if w == nil {
+		return
+	}
+	if w.Win != nil && !w.Win.IsDestroyed() && w.Ver != nil {
+		win, ver := w.Win, w.Ver
+		defer d.recoverCrash("window.editor.refresh")
+		win.Update(func() {
+			ver.Set(ver.Get() + 1)
+		})
+		return
+	}
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.bumpView()
 	}
 }
 
@@ -973,9 +997,37 @@ func (d *desk) invalidateTerminalView(where string) {
 	if d.shuttingDown.Load() {
 		return
 	}
-	d.invalidateTerminalFrames()
-	d.invalidate()
+	d.repaintTerminalSurfaces()
 	d.scheduleTerminalRepaintBurst()
+}
+
+// repaintTerminalSurfaces drops every terminal's cached row bitmaps and asks
+// each existing window to draw. Auxiliary windows are invalidated, not rebuilt:
+// a focus or activation event must never remount the editor or detached
+// terminal beneath the keyboard.
+func (d *desk) repaintTerminalSurfaces() {
+	if d == nil || d.shuttingDown.Load() {
+		return
+	}
+	d.invalidateTerminalFrames()
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.bumpView()
+	}
+	if w := d.editor; w != nil && w.Win != nil && !w.Win.IsDestroyed() {
+		func() {
+			defer d.recoverCrash("window.editor.repaint")
+			w.Win.Invalidate()
+		}()
+	}
+	for _, dw := range d.detachedTabs {
+		if dw == nil || dw.Win == nil || dw.Win.IsDestroyed() {
+			continue
+		}
+		func() {
+			defer d.recoverCrash("window.detached.repaint")
+			dw.Win.Invalidate()
+		}()
+	}
 }
 
 // scheduleTerminalRepaintBurst queues two post-activation repaints. The delay
@@ -984,13 +1036,12 @@ func (d *desk) invalidateTerminalView(where string) {
 func (d *desk) scheduleTerminalRepaintBurst() {
 	for _, delay := range []time.Duration{120 * time.Millisecond, 480 * time.Millisecond} {
 		time.AfterFunc(delay, func() {
-			d.update(func() {
+			d.runOnUI(func() {
 				if d == nil || d.shuttingDown.Load() {
 					return
 				}
-				d.invalidateTerminalFrames()
-				d.invalidate()
-			})
+				d.repaintTerminalSurfaces()
+			}, false)
 		})
 	}
 }

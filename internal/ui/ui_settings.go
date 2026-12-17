@@ -210,6 +210,7 @@ func (d *desk) saveSettings(quiet bool) bool {
 	d.settings = v
 	SetLanguage(v.Language)
 	d.applyThemeSource()
+	d.invalidateEditor()
 	d.termViewMode = normalizeTerminalView(v.TerminalView)
 	d.applyTerminalScrollback()
 	if oldTermView != d.termViewMode && d.termViewMode != "tiles" && d.screen == screenTerms {

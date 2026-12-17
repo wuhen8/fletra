@@ -103,7 +103,7 @@ func (d *desk) renderModalHost() {
 					return
 				}
 				if slot, ok := d.alertSlots[p]; ok && slot.open.Get() {
-					d.alertCardFrame(slot.opts, slot.open)
+					d.alertCardFrame(slot.opts, slot.open, false)
 				}
 			})
 		})

@@ -214,7 +214,7 @@ func (d *desk) alertCard(o alertOptions) bool {
 		return false
 	}
 	if d.directDialogs {
-		d.alertCardFrame(o, bindBool(o.Open))
+		d.alertCardFrame(o, bindBool(o.Open), true)
 		return false
 	}
 	if d.modalSignals == nil {
@@ -236,7 +236,26 @@ func (d *desk) alertCard(o alertOptions) bool {
 }
 
 // alertCardFrame draws the alert variant in the layer the host declared.
-func (d *desk) alertCardFrame(o alertOptions, open *ui.Signal[bool]) {
+func (d *desk) alertCardFrame(o alertOptions, open *ui.Signal[bool], direct bool) {
+	resolved := false
+	if direct {
+		// In a window without the main dialog host, Escape or a backdrop
+		// press only clears this local signal. Mirror it into the caller's
+		// flag and run the cancel path so stale actions do not survive.
+		ui.Watch(func() bool { return open.Get() }, func(v, _ bool) {
+			if v {
+				return
+			}
+			*o.Open = false
+			if resolved {
+				return
+			}
+			resolved = true
+			if o.OnCancel != nil {
+				o.OnCancel()
+			}
+		})
+	}
 	w := o.Width
 	if w <= 0 {
 		w = 480
@@ -294,6 +313,7 @@ func (d *desk) alertCardFrame(o alertOptions, open *ui.Signal[bool]) {
 					}
 					cancel.Style(s.Hover(s.Background(s.Palette.SurfaceHover.Alpha(0.62))))
 					cancel.OnClick(func() {
+						resolved = true
 						*o.Open = false
 						open.Set(false)
 						if o.OnCancel != nil {
@@ -308,6 +328,7 @@ func (d *desk) alertCardFrame(o alertOptions, open *ui.Signal[bool]) {
 					}
 					confirm.Style(s.Hover(s.Background(accent.Alpha(0.09))))
 					confirm.OnClick(func() {
+						resolved = true
 						*o.Open = false
 						open.Set(false)
 						if o.OnConfirm != nil {

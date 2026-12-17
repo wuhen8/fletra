@@ -344,6 +344,148 @@ func TestEditorWindowCloseButtonClosesWithoutDrag(t *testing.T) {
 	}
 }
 
+func TestEditorOpensWithKeyboardFocusAndTypesNewlines(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	buf := editor.NewBuffer("hello")
+	ed := &remoteEditor{Entry: FileEntry{Name: "typing.txt", Path: "/typing.txt"}, State: &editor.State{Buffer: buf, Label: "typing.txt"}}
+	showEditorWindowForTest(d, ed)
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	if !ed.State.Focused() {
+		t.Fatal("editor did not take keyboard focus when its window opened")
+	}
+	tt.Type("abc")
+	tt.Frame()
+	if got := buf.String(); got != "abchello" {
+		t.Fatalf("typed text did not reach the editor: %q", got)
+	}
+	if !tt.HasText("未保存") {
+		t.Fatal("unsaved indicator did not update live after typing")
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	tt.Type("next")
+	tt.Frame()
+	if got := buf.String(); got != "abc\nnexthello" {
+		t.Fatalf("Enter or following typing was lost: %q", got)
+	}
+	frameT(d, tt)
+	tt.Type("!")
+	tt.Frame()
+	if got := buf.String(); got != "abc\nnext!hello" {
+		t.Fatalf("typing lost focus after a view rebuild: %q", got)
+	}
+}
+
+func TestEditorTabCloseButtonClickClosesOnlyThatTab(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	a := &remoteEditor{Entry: FileEntry{Name: "a.txt", Path: "/a.txt"}, State: &editor.State{Buffer: editor.NewBuffer("a\n"), Label: "a.txt"}}
+	b := &remoteEditor{Entry: FileEntry{Name: "b.txt", Path: "/b.txt"}, State: &editor.State{Buffer: editor.NewBuffer("b\n"), Label: "b.txt"}}
+	w := showEditorWindowForTest(d, a, b)
+	w.Active = 1
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	if len(w.ChipRects) != 2 {
+		t.Fatalf("tab chips were not measured: %+v", w.ChipRects)
+	}
+	chip := w.ChipRects[0]
+	tt.ClickAt(ui.Point{X: chip.X + chip.W - 14, Y: chip.Y + chip.H/2})
+	frameT(d, tt)
+	if len(w.Tabs) != 1 || w.Tabs[0] != b || w.Active != 0 || !w.Open {
+		t.Fatalf("clicking a tab's close button did not close that tab: tabs=%d active=%d open=%v", len(w.Tabs), w.Active, w.Open)
+	}
+}
+
+func TestEditorNativeConfirmRendersInsideEditorWindow(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	buf := editor.NewBuffer("x\n")
+	buf.Set("changed\n")
+	ed := &remoteEditor{Entry: FileEntry{Name: "x.txt", Path: "/x.txt"}, State: &editor.State{Buffer: buf, Label: "x.txt"}}
+	w := showEditorWindowForTest(d, ed)
+	d.closeEditorWindow()
+	if !d.confirm.Open {
+		t.Fatal("closing a modified editor did not request confirmation")
+	}
+	tt := ui.NewTester(d.editorNativeView, 900, 600)
+	tt.Frame()
+	if !tt.HasText("放弃未保存的修改？") {
+		t.Fatalf("confirmation was registered for the main window instead of drawn in the editor window: %v", tt.Texts())
+	}
+	if err := tt.Click("放弃修改"); err != nil {
+		t.Fatalf("confirmation button was not clickable in the editor window: %v", err)
+	}
+	tt.Frame()
+	if w.Open || len(w.Tabs) != 0 || d.confirm.Open {
+		t.Fatalf("confirming the close left the editor open: open=%v tabs=%d confirm=%v", w.Open, len(w.Tabs), d.confirm.Open)
+	}
+}
+
+func TestEditorCancelCloseDialogRestoresKeyboardFocus(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	buf := editor.NewBuffer("hello")
+	ed := &remoteEditor{Entry: FileEntry{Name: "x.txt", Path: "/x.txt"}, State: &editor.State{Buffer: buf, Label: "x.txt"}}
+	showEditorWindowForTest(d, ed)
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	tt.Type("A")
+	tt.Frame()
+	d.closeEditorWindow()
+	frameT(d, tt)
+	if err := tt.Click("取消"); err != nil {
+		t.Fatalf("cancel button not clickable: %v", err)
+	}
+	frameT(d, tt)
+	if d.confirm.Open {
+		t.Fatal("cancel left the confirmation open")
+	}
+	tt.Type("B")
+	tt.Frame()
+	if got := buf.String(); got != "ABhello" {
+		t.Fatalf("typing after cancelling did not reach the editor: %q", got)
+	}
+}
+
+func TestEditorDirectConfirmEscapeCancelsAndRestoresFocus(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	buf := editor.NewBuffer("x\n")
+	buf.Set("changed\n")
+	ed := &remoteEditor{Entry: FileEntry{Name: "x.txt", Path: "/x.txt"}, State: &editor.State{Buffer: buf, Label: "x.txt"}}
+	w := showEditorWindowForTest(d, ed)
+	ver := ui.NewSignal(0)
+	w.Ver = ver
+	view := func() { auxView(ver, d.editorNativeView) }
+	d.closeEditorWindow()
+	if !d.confirm.Open {
+		t.Fatal("closing a modified editor did not request confirmation")
+	}
+	tt := ui.NewTester(view, 900, 600)
+	tt.Frame()
+	if !tt.HasText("放弃未保存的修改？") {
+		t.Fatalf("direct confirmation did not render: %v", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+	if d.confirm.Open || d.confirm.Action != nil || !w.Open || len(w.Tabs) != 1 {
+		t.Fatalf("Escape left the confirmation active: open=%v action=%v editorOpen=%v tabs=%d", d.confirm.Open, d.confirm.Action != nil, w.Open, len(w.Tabs))
+	}
+	// The native window bumps its version signal on the focus restore
+	// invalidate; mirror that here before the tester frames again.
+	ver.Set(ver.Get() + 1)
+	tt.Frame()
+	if !ed.State.Focused() {
+		t.Fatal("Escape did not restore keyboard focus to the editor")
+	}
+	tt.Type("Z")
+	tt.Frame()
+	if got := buf.String(); got != "Zchanged\n" {
+		t.Fatalf("typing after Escape did not reach the editor: %q", got)
+	}
+}
+
 func TestEditorCloseActiveLastTabSelectsRemaining(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()

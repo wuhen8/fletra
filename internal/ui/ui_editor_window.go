@@ -85,11 +85,11 @@ func (d *desk) showEditorNativeWindow() {
 		}
 	})
 	win.OnFocus(func() {
-		if ed := d.activeEditor(); ed != nil {
-			w.FocusPending = true
-		}
 		// The editor window can be the key window when the app returns from
 		// the background; the main window's focus callback does not run then.
+		// Only repaint terminal surfaces here: setting FocusPending or
+		// rebuilding the auxiliary view would remount the editor underneath
+		// the keyboard and swallow the first click or keystroke.
 		d.invalidateTerminalView("editor.focus")
 	})
 	win.Show()
