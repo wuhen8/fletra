@@ -78,7 +78,7 @@ func (d *desk) createDetachedTabWindow(tab workTab, x, y float32) *detachedTabWi
 	dw.Win = win
 	d.detachedTabs[tab.ID] = dw
 	win.OnClose(func(e *mygo.CloseEvent) {
-		if dw.Closing || d.shuttingDown.Load() {
+		if dw.Closing || e.Quitting || d.shuttingDown.Load() {
 			return
 		}
 		// Closing a detached window must not destroy a live shell by

@@ -37,7 +37,7 @@ const (
 	leftSidebarWidth   float32 = 248
 	rightRailWidth     float32 = 36
 	defaultRightPanelW float32 = 340
-	minRightPanelWidth float32 = 260
+	minRightPanelWidth float32 = 300
 	maxRightPanelWidth float32 = 520
 	terminalMinWidth   float32 = 280
 )
@@ -202,36 +202,36 @@ type desk struct {
 	currentSession string
 	search         string
 
-	section          string
-	sidePanel        string
-	sidePanelTab     string
-	sidePanelByTab   map[string]string
-	sidePanelWidth   float32
-	ver              *ui.Signal[int]
-	themeKey         string
-	modalSignals     map[*bool]modalBinding
-	modalSlots       map[*bool]*modalSlot
-	modalVers        map[*bool]*ui.Signal[int]
-	alertSlots       map[*bool]*alertSlot
-	modalSeq         int
-	dialogSyncPosted bool
-	navVer           *ui.Signal[int]
-	navListVer       *ui.Signal[int]
-	headerVer        *ui.Signal[int]
-	pageVer          *ui.Signal[int]
-	sidePanelVer     *ui.Signal[int]
-	taskRunVer       *ui.Signal[int]
-	batchRunVer      *ui.Signal[int]
-	searchVer        *ui.Signal[int]
-	modalBodyVer     *ui.Signal[int]
-	taskRunTimer     *time.Timer
-	batchRunTimer    *time.Timer
-	directDialogs    bool
-	minWindowW       int
-	minWindowH       int
-	windowGrowQueued bool
-	hostStats        map[string]*hostStatsState
-	sidebarList      listState
+	section            string
+	sidePanel          string
+	sidePanelTab       string
+	sidePanelByTab     map[string]string
+	sidePanelWidth     float32
+	ver                *ui.Signal[int]
+	themeKey           string
+	modalSignals       map[*bool]modalBinding
+	modalSlots         map[*bool]*modalSlot
+	modalVers          map[*bool]*ui.Signal[int]
+	alertSlots         map[*bool]*alertSlot
+	modalSeq           int
+	dialogSyncPosted   bool
+	navVer             *ui.Signal[int]
+	navListVer         *ui.Signal[int]
+	headerVer          *ui.Signal[int]
+	pageVer            *ui.Signal[int]
+	sidePanelVer       *ui.Signal[int]
+	taskRunVer         *ui.Signal[int]
+	batchRunVer        *ui.Signal[int]
+	searchVer          *ui.Signal[int]
+	modalBodyVer       *ui.Signal[int]
+	taskRunTimer       *time.Timer
+	batchRunTimer      *time.Timer
+	directDialogs      bool
+	minWindowW         int
+	minWindowH         int
+	windowLimitsQueued bool
+	hostStats          map[string]*hostStatsState
+	sidebarList        listState
 
 	flows            []OrchestrationConfig
 	currentFlow      string
@@ -1308,40 +1308,28 @@ func (d *desk) syncWindowMinimum() {
 		d.minWindowW, d.minWindowH = w, h
 		return
 	}
-	if w != d.minWindowW || h != d.minWindowH {
-		d.minWindowW, d.minWindowH = w, h
-		d.win.SetMinimumSize(w, h)
-	}
-	cw, ch := d.win.Size()
-	if cw <= 0 || ch <= 0 || (cw >= w && ch >= h) {
+	if w == d.minWindowW && h == d.minWindowH {
 		return
 	}
-	// Resizing a native window from inside the frame callback is re-entrant:
-	// Windows dispatches WM_SIZE immediately, which can rebuild the same view
-	// while its element tree is still being created. Collapsing the SFTP
-	// drawer lowers the minimum and used to hit this path. Grow after the
-	// current frame instead, and coalesce repeated requests.
-	if d.windowGrowQueued {
+	// MyGo grows an open window to a raised minimum itself, but calling it
+	// from inside the frame callback is re-entrant on Windows: WM_SIZE can
+	// rebuild the view while its element tree is still being created.
+	// Apply the new floor after the current frame and coalesce bursts.
+	if d.windowLimitsQueued {
 		return
 	}
-	d.windowGrowQueued = true
-	d.update(func() {
-		d.windowGrowQueued = false
-		if d.win == nil {
+	d.windowLimitsQueued = true
+	d.win.Update(func() {
+		d.windowLimitsQueued = false
+		if d.win == nil || d.win.IsDestroyed() {
 			return
 		}
 		nw, nh := d.windowMinimum()
-		cw, ch := d.win.Size()
-		if cw <= 0 || ch <= 0 || (cw >= nw && ch >= nh) {
+		if nw == d.minWindowW && nh == d.minWindowH {
 			return
 		}
-		if cw < nw {
-			cw = nw
-		}
-		if ch < nh {
-			ch = nh
-		}
-		d.win.SetSize(cw, ch)
+		d.minWindowW, d.minWindowH = nw, nh
+		d.win.SetMinimumSize(nw, nh)
 	})
 }
 
@@ -1457,6 +1445,9 @@ func (d *desk) bumpView() {
 	// visibility signal up until the next build. Close it here, outside the
 	// component body, where writing a signal is allowed.
 	d.syncModalSignals()
+	// A navigation or drawer change can raise or lower the minimum window
+	// size. Sync after every rebuild, not only when the window first opens.
+	d.syncWindowMinimum()
 	// Every build makes the text fields anew, each with its caret at the
 	// end. Remember the focused field's caret and selection first, so the
 	// build can put them back and typing in the middle keeps working.

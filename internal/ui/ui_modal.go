@@ -302,15 +302,15 @@ func (d *desk) alertCardFrame(o alertOptions, open *ui.Signal[bool], direct bool
 				})
 				divider()
 				ui.Row().Style(s.Width(s.Fill), s.Height(52)).Children(func() {
-					// The footer buttons each fill half the card, so the
-					// default focus ring reads as a stray border around one
-					// half of the split footer. Keep the keyboard focus and
-					// its Enter/Space handling, but not the ring.
+					// The footer buttons each fill half the card, so focus
+					// drawn on open reads as a stray border around one half
+					// of the split footer. AutoFocus with NoRing keeps the
+					// keyboard focus and Enter/Space handling without the
+					// ring; Tab still shows where the keyboard focus moved.
 					cancel := ui.Button(cancelLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(s.Palette.
-						TextMuted), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 0, 24)).
-						FocusRing(false)
+						TextMuted), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 0, 24))
 					if o.FocusCancel {
-						cancel.AutoFocus()
+						cancel.AutoFocus(ui.FocusOptions{NoRing: true})
 					}
 					cancel.Style(s.Hover(s.Background(s.Palette.SurfaceHover.Alpha(0.62))))
 					cancel.OnClick(func() {
@@ -322,10 +322,9 @@ func (d *desk) alertCardFrame(o alertOptions, open *ui.Signal[bool], direct bool
 						}
 					})
 					ui.Box().Style(s.Width(1), s.Height(52), s.Background(s.Palette.Border.Alpha(0.9)))
-					confirm := ui.Button(o.ConfirmLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(accent), s.FontWeight(s.Bold), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 24, 0)).
-						FocusRing(false)
+					confirm := ui.Button(o.ConfirmLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(accent), s.FontWeight(s.Bold), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 24, 0))
 					if !o.FocusCancel {
-						confirm.AutoFocus()
+						confirm.AutoFocus(ui.FocusOptions{NoRing: true})
 					}
 					confirm.Style(s.Hover(s.Background(accent.Alpha(0.09))))
 					confirm.OnClick(func() {

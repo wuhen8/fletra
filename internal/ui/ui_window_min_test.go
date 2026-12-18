@@ -15,11 +15,11 @@ func TestWindowMinimumFollowsChrome(t *testing.T) {
 		t.Fatalf("left sidebar minimum = %dx%d, want 608x300", w, h)
 	}
 	d.sidePanel = sidePanelFiles
-	if w, h := d.windowMinimum(); w != 868 || h != 440 {
-		t.Fatalf("docked drawer minimum = %dx%d, want 868x440", w, h)
+	if w, h := d.windowMinimum(); w != 908 || h != 440 {
+		t.Fatalf("docked drawer minimum = %dx%d, want 908x440", w, h)
 	}
 	d.leftCollapsed = true
-	if w, h := d.windowMinimum(); w != 620 || h != 440 {
+	if w, h := d.windowMinimum(); w != 660 || h != 440 {
 		t.Fatalf("docked drawer with collapsed left minimum = %dx%d, want 620x440", w, h)
 	}
 	d.sidePanel = ""

@@ -104,7 +104,7 @@ func Run() {
 			}
 		})
 		win.OnClose(func(e *mygo.CloseEvent) {
-			if allowQuit.Load() || deskApp == nil {
+			if e.Quitting || allowQuit.Load() || deskApp == nil {
 				return
 			}
 			if deskApp.closePrompting.Load() {

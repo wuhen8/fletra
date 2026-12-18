@@ -116,7 +116,8 @@ func (d *desk) keepTerminalKeyboardFocus() {
 	if ts == nil || ts.shellWriter() == nil || ts.handle.Focused() {
 		return
 	}
-	if cur := ui.Current(); cur != nil && cur.FocusTakesText() {
+	if cur := ui.Current(); cur != nil &&
+		(cur.FocusTakesText() || cur.FocusSelectsText() || cur.FocusInOverlay()) {
 		return
 	}
 	ts.handle.Focus()
