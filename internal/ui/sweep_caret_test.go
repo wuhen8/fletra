@@ -7,9 +7,9 @@ import (
 )
 
 // A keystroke in the middle of a field must stay where the user put it after
-// the rebuild that follows each key. bindStr makes a new signal on every
-// build; if the text editor reloads from it, the caret lands at the end and
-// the next character is appended there instead of after the one just typed.
+// the rebuild that follows each key. The view remakes the field after every
+// key; this only holds when the binding keeps one signal and MyGo carries the
+// caret across the remake instead of placing it at the end.
 func TestSidebarSearchKeepsCaretInTheMiddle(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()

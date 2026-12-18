@@ -1006,25 +1006,26 @@ func TestSFTPPathInputAllowsNormalEditing(t *testing.T) {
 		t.Fatal(err)
 	}
 	frameT(d, tt)
-	ref := d.lastTextField
-	if ref == nil {
-		t.Fatal("clicking the remote path did not register text focus")
+	if !tt.Focused("远程目录") {
+		t.Fatal("clicking the remote path did not focus it")
 	}
-	if start, end := ref.sel(); start == 0 && end >= len(d.filesPath) {
-		t.Fatalf("clicking the remote path selected the whole path: [%d,%d)", start, end)
+	tt.Key(0, ui.KeyHome)
+	tt.Key(0, ui.KeyRight) // after the leading slash
+	for range 3 {          // select "srv"
+		tt.Key(ui.Shift, ui.KeyRight)
 	}
-
-	ref.set(1, 4) // select "srv"
+	frameT(d, tt)
+	if !tt.Focused("远程目录") {
+		t.Fatal("path field lost focus after rebuilding")
+	}
 	tt.Type("opt")
 	frameT(d, tt)
 	if d.filesPath != "/opt/app" {
 		t.Fatalf("replacing a selected path fragment gave %q, want /opt/app", d.filesPath)
 	}
 
-	if d.lastTextField == nil {
-		t.Fatal("path field lost focus after editing a fragment")
-	}
-	d.lastTextField.set(len(d.filesPath), len(d.filesPath))
+	tt.Key(0, ui.KeyEnd)
+	frameT(d, tt)
 	tt.Type("/logs")
 	frameT(d, tt)
 	if d.filesPath != "/opt/app/logs" {

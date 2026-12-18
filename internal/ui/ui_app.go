@@ -287,10 +287,8 @@ type desk struct {
 	dockDragStartH     float32
 	rootEl             ui.Element
 	pointerHeld        bool
-	textFocus          bool
-	lastTextField      *deskTextField
-	caretPending       *deskCaret
-	textFields         map[*string]*deskTextField
+	textSignals        map[*string]*textBinding
+	focusAfterLayout   bool
 	dirty              bool
 	scrollStates       map[string]*ui.ScrollState
 	tipHold            bool
@@ -902,9 +900,7 @@ func (d *desk) invalidate() {
 // focused search field. Background transfer and batch updates use it too.
 func (d *desk) bumpNavKeepingCaret() {
 	d.ensureViewSignals()
-	if d.win != nil && !d.win.IsDestroyed() {
-		d.captureTextCaret()
-	}
+	d.syncTextSignals()
 	if d.pointerHeld {
 		d.bumpPending = true
 		return
@@ -921,6 +917,7 @@ func (d *desk) bumpNavList() {
 	if d.shuttingDown.Load() {
 		return
 	}
+	d.syncTextSignals()
 	d.navListVer.Set(d.navListVer.Get() + 1)
 }
 
@@ -931,6 +928,7 @@ func (d *desk) bumpHeader() {
 	if d.shuttingDown.Load() {
 		return
 	}
+	d.syncTextSignals()
 	d.headerVer.Set(d.headerVer.Get() + 1)
 }
 
@@ -942,7 +940,6 @@ func (d *desk) invalidatePage() {
 		return
 	}
 	if d.win != nil && !d.win.IsDestroyed() {
-		d.captureTextCaret()
 		d.bumpPage()
 	}
 	d.refreshAuxWindows()
@@ -950,6 +947,7 @@ func (d *desk) invalidatePage() {
 
 func (d *desk) bumpPage() {
 	d.ensureViewSignals()
+	d.syncTextSignals()
 	if d.pointerHeld {
 		d.bumpPending = true
 		return
@@ -1367,8 +1365,10 @@ func (d *desk) afterInput(ev ui.InputEvent) {
 	if d.terminalOwnsInput(ev) {
 		return
 	}
-	if typingInput(ev) && d.textFocus {
-		return
+	if typingInput(ev) {
+		if c := ui.Current(); c != nil && c.FocusTakesText() {
+			return
+		}
 	}
 	switch ev.Kind {
 	case ui.InputCompose:
@@ -1400,6 +1400,11 @@ func (d *desk) afterInput(ev ui.InputEvent) {
 		// scrollbar also records where a drag left it in the frame after the
 		// release; rebuilding before that frame would scroll back to the
 		// offset the last frame showed.
+		// The click handlers have run by now and the clicked control holds
+		// the focus; a non-text control gives the keyboard back to the
+		// terminal before the rebuild relocates what is focused. A text
+		// field keeps it, and the native rebuild carries its focus and caret.
+		d.keepTerminalKeyboardFocus()
 		if c := ui.Current(); c != nil {
 			c.Post(func() { d.bumpView() })
 		} else {
@@ -1448,11 +1453,8 @@ func (d *desk) bumpView() {
 	// A navigation or drawer change can raise or lower the minimum window
 	// size. Sync after every rebuild, not only when the window first opens.
 	d.syncWindowMinimum()
-	// Every build makes the text fields anew, each with its caret at the
-	// end. Remember the focused field's caret and selection first, so the
-	// build can put them back and typing in the middle keeps working.
-	d.captureTextCaret()
 	d.ensureViewSignals()
+	d.syncTextSignals()
 	if d.pointerHeld {
 		d.bumpPending = true
 		return
@@ -1524,11 +1526,13 @@ func (d *desk) ensureViewSignals() {
 
 func (d *desk) bumpSearch() {
 	d.ensureViewSignals()
+	d.syncTextSignals()
 	d.searchVer.Set(d.searchVer.Get() + 1)
 }
 
 func (d *desk) bumpModalBody() {
 	d.ensureViewSignals()
+	d.syncTextSignals()
 	d.modalBodyVer.Set(d.modalBodyVer.Get() + 1)
 }
 
@@ -1545,6 +1549,7 @@ func (d *desk) invalidateModalBody() {
 
 func (d *desk) bumpSidePanel() {
 	d.ensureViewSignals()
+	d.syncTextSignals()
 	d.sidePanelVer.Set(d.sidePanelVer.Get() + 1)
 }
 
@@ -1578,6 +1583,7 @@ func (d *desk) updateTransferPane(fn func()) {
 }
 
 func (d *desk) bumpBatchRun() {
+	d.syncTextSignals()
 	if d.batchRunVer == nil {
 		d.batchRunVer = ui.NewSignal(0)
 	}
@@ -1625,6 +1631,7 @@ func (d *desk) updateBatchStatus(fn func()) {
 }
 
 func (d *desk) bumpTaskRun() {
+	d.syncTextSignals()
 	if d.taskRunVer == nil {
 		d.taskRunVer = ui.NewSignal(0)
 	}
@@ -1717,7 +1724,11 @@ func (d *desk) viewContent() {
 	root.ObserveInput(func(ev ui.InputEvent) { d.afterInput(ev) })
 	ui.OnFrame(func(ui.Frame) bool {
 		d.showPendingToast()
-		d.keepTerminalKeyboardFocus()
+		if d.focusAfterLayout {
+			d.focusAfterLayout = false
+		} else {
+			d.keepTerminalKeyboardFocus()
+		}
 		d.syncDialogSlots()
 		if d.tipHold {
 			return true

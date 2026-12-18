@@ -109,7 +109,7 @@ func (d *desk) keepTerminalKeyboardFocus() {
 	default:
 		return
 	}
-	if d.modalOpen() || d.textFocus {
+	if d.modalOpen() {
 		return
 	}
 	ts := d.activeTermState()

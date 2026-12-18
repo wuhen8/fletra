@@ -6,13 +6,9 @@ import "github.com/egoist/mygo/ui"
 // struct fields, one window rebuilding as they change. These helpers make a
 // signal over such a field: the widget follows and sets the signal, and the
 // watch writes every change back into the field, so the code that reads the
-// field, the tests included, still sees what the user typed.
-func bindStr(p *string) *ui.Signal[string] {
-	s := ui.NewSignal(*p)
-	ui.Watch(func() string { return s.Get() }, func(v, _ string) { *p = v })
-	return s
-}
-
+// field, the tests included, still sees what the user typed. Text fields use
+// desk.textField instead, which keeps one stable signal per field so MyGo can
+// carry caret, selection and undo history across rebuilds.
 func bindBool(p *bool) *ui.Signal[bool] {
 	s := ui.NewSignal(*p)
 	ui.Watch(func() bool { return s.Get() }, func(v, _ bool) { *p = v })
@@ -39,9 +35,10 @@ func checkValue(initial bool, label string, apply func(bool)) ui.Element {
 }
 
 // onBoundChange wraps an OnChange handler that reads a field bound with the
-// helpers above. OnChange runs inside the input handler, before the reactive
-// batch flushes the Watch that writes the field, so reading the field there
-// would see its previous value. Flushing first makes the field current.
+// helpers above. For bindBool/bindInt/bindF32 inputs the Watch writing the
+// field runs in the reactive batch after the handler, so flushing first makes
+// the field current. A textField already writes its field in its own OnChange
+// handler, registered before the caller's; flushing there is a no-op.
 func onBoundChange(fn func()) func() {
 	return func() {
 		ui.Flush()

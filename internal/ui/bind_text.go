@@ -2,77 +2,75 @@ package ui
 
 import "github.com/egoist/mygo/ui"
 
-// A structural rebuild makes every text field anew, and a field starts with
-// its caret at the end. Typing no longer rebuilds the view, but clicks,
-// dialogs and background changes still do; without help a character typed
-// in the middle of a field would jump the caret to the end after one of
-// those and the next one land there. These helpers register each field with
-// its string, remember the caret and the selection of the focused one before
-// a rebuild, and put them back into the field of the next build.
-type deskTextField struct {
-	ptr *string
-	sel func() (int, int)
-	set func(start, end int)
+// textBinding is the signal and the last text the field and its string
+// agreed on. A field made anew by a rebuild keeps its caret, selection and
+// undo history when it edits the same signal with the same text, so each
+// string keeps one signal for the life of the desk.
+type textBinding struct {
+	sig  *ui.Signal[string]
+	last string
 }
 
-type deskCaret struct {
-	ptr        *string
-	start, end int
-	text       string
-}
-
-// textField is ui.TextInput over p, registered so its caret survives a
-// structural rebuild.
-func (d *desk) textField(p *string) *ui.TextInputElement {
-	el := ui.TextInput(bindStr(p))
-	d.bindTextField(p, el.Element, el.TextSelection, func(start, end int) {
-		el.SetTextSelection(start, end)
-	})
-	return el
-}
-
-// textAreaField is ui.TextArea over p, with the same caret care.
-func (d *desk) textAreaField(p *string) *ui.TextAreaElement {
-	el := ui.TextArea(bindStr(p))
-	d.bindTextField(p, el.Element, el.TextSelection, func(start, end int) {
-		el.SetTextSelection(start, end)
-	})
-	return el
-}
-
-func (d *desk) bindTextField(p *string, el ui.Element, sel func() (int, int), set func(start, end int)) {
-	if d.textFields == nil {
-		d.textFields = make(map[*string]*deskTextField)
+func (d *desk) textBinding(p *string) *textBinding {
+	if d.textSignals == nil {
+		d.textSignals = make(map[*string]*textBinding)
 	}
-	ref := &deskTextField{ptr: p, sel: sel, set: set}
-	d.textFields[p] = ref
-	el.OnFocus(func(on bool) {
-		if on {
-			d.lastTextField = ref
-		} else if d.lastTextField == ref {
-			d.lastTextField = nil
+	if b := d.textSignals[p]; b != nil {
+		return b
+	}
+	b := &textBinding{sig: ui.NewSignal(*p), last: *p}
+	d.textSignals[p] = b
+	return b
+}
+
+// syncTextSignals lines each field's signal and string up before a rebuild.
+// A change of the string with the signal where it was is the app setting it:
+// a fresh signal makes the new field start from the new text with the caret
+// at its end and leaves the old editor untouched, so MyGo declines to carry
+// the old caret and history over. A change of the signal with the string
+// where it was is the input's own, including undo and redo, which do not run
+// OnChange: the string follows the same signal and keeps its history.
+func (d *desk) syncTextSignals() {
+	// The rebuild that follows remakes the focused text field; MyGo moves
+	// the keyboard into its replacement while laying out the next frame.
+	// Until then FocusTakesText reports the exiting old element, so the
+	// terminal focus keeper waits one frame instead of pulling the keyboard
+	// away before the refocus happens.
+	d.focusAfterLayout = true
+	for p, b := range d.textSignals {
+		cur := b.sig.Peek()
+		switch {
+		case *p == b.last && cur != b.last:
+			*p = cur
+			b.last = cur
+		case cur == b.last && *p != b.last, *p != cur:
+			d.textSignals[p] = &textBinding{sig: ui.NewSignal(*p), last: *p}
+		case *p == cur:
+			b.last = cur
 		}
-		// A focus may move straight from one field to the next: the new
-		// field's callback can run before the old field's, so clearing on
-		// every blur would say no field is focused while one is.
-		d.textFocus = d.lastTextField != nil
-	})
-	// The app may have changed the text since the caret was saved; only
-	// put it back into the same text it was of.
-	if c := d.caretPending; c != nil && c.ptr == p && *p == c.text {
-		set(c.start, c.end)
-		d.caretPending = nil
 	}
 }
 
-// captureTextCaret remembers where the focused field's caret and selection
-// are, before the view is built again.
-func (d *desk) captureTextCaret() {
-	ref := d.lastTextField
-	if ref == nil {
-		d.caretPending = nil
-		return
-	}
-	start, end := ref.sel()
-	d.caretPending = &deskCaret{ptr: ref.ptr, start: start, end: end, text: *ref.ptr}
+// textField is ui.TextInput over p.
+func (d *desk) textField(p *string) *ui.TextInputElement {
+	b := d.textBinding(p)
+	el := ui.TextInput(b.sig)
+	el.OnChange(func() {
+		v := b.sig.Peek()
+		*p = v
+		b.last = v
+	})
+	return el
+}
+
+// textAreaField is ui.TextArea over p.
+func (d *desk) textAreaField(p *string) *ui.TextAreaElement {
+	b := d.textBinding(p)
+	el := ui.TextArea(b.sig)
+	el.OnChange(func() {
+		v := b.sig.Peek()
+		*p = v
+		b.last = v
+	})
+	return el
 }

@@ -28,8 +28,8 @@ func TestSFTPPathKeepsFocusAfterClickFrame(t *testing.T) {
 	if err := tt.Click("远程目录"); err != nil {
 		t.Fatal(err)
 	}
-	if !d.textFocus {
-		t.Fatal("clicking the remote path did not register text focus")
+	if !tt.Focused("远程目录") {
+		t.Fatal("clicking the remote path did not focus it")
 	}
 	// The frame after the click ran the terminal focus keeper. It must not
 	// pull the keyboard back before the first keystroke.
