@@ -1,7 +1,7 @@
 {
   "name": "Fletra",
   "identifier": "io.github.wuhen8.fletra",
-  "version": "0.3.40",
+  "version": "0.3.41",
   "out": "build",
   "webview": false,
   "linux": {

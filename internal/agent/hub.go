@@ -938,10 +938,8 @@ func (h *AgentHub) SendCommand(ctx context.Context, agentID, cmd string, timeout
 		removeWaiter()
 		return agentproto.AgentCommandResult{}, ctx.Err()
 	case res := <-ch:
-		if res.Error != "" && res.ExitCode != 0 {
-			// The agent returns the command's own stderr as Error. Keep it in
-			// the result; only transport errors become Go errors.
-		}
+		// The agent reports a command's own stderr as Error; keep it in the
+		// result, only transport errors become Go errors.
 		return res, nil
 	}
 }

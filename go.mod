@@ -1,6 +1,6 @@
 module github.com/wuhen8/fletra
 
-go 1.27.4
+go 1.27.5
 
 tool github.com/egoist/mygo/cmd/mygo
 
@@ -13,8 +13,8 @@ require (
 	github.com/goftp/server v0.0.0-20200708154336-f64f7c2d8a42
 	github.com/jlaffaye/ftp v0.2.4
 	github.com/pkg/sftp v1.13.12
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.62.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.44.0
 )
