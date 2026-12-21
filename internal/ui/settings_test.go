@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestSettingsRequireLogDirectory(t *testing.T) {
@@ -393,4 +395,26 @@ func TestSSHSyncDisabledProxyCommandDoesNotBlockJump(t *testing.T) {
 	if after.ProxyCommand != "nc %h %p" || after.ProxyCommandEnabled || after.ProxyJump != "bastion" {
 		t.Fatalf("unexpected mixed route state: %+v", after)
 	}
+}
+
+func TestSettingsActionsStayVisibleAtAnyWindowHeight(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	d.openSettings()
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	for _, h := range []float32{855, 700, 600, 440, 300} {
+		tt.Resize(1000, h)
+		frameT(d, tt)
+		for _, label := range []string{"恢复默认", "保存设置"} {
+			r, ok := tt.Find(label)
+			if !ok || r.W <= 0 || r.H <= 0 || r.Y < 0 || r.Y+r.H > h {
+				t.Fatalf("height %.0f: %s outside viewport: %+v ok=%v", h, label, r, ok)
+			}
+		}
+	}
+	if err := tt.Click("保存设置"); err != nil {
+		t.Fatalf("click save at minimum height: %v", err)
+	}
+	frameT(d, tt)
 }

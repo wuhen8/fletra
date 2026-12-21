@@ -51,10 +51,10 @@ func (d *desk) settingsView() {
 	if !validSettingsTab(d.settingsTab) {
 		d.settingsTab = "terminal"
 	}
-	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16, 20, 16, 20), s.Gap(16)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0), s.Padding(16, 20, 16, 20), s.Gap(16)).Children(func() {
 		d.settingsNav()
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Grow(1)).Children(func() {
-			d.scrollPane("ui_settings_pages.go:1").Style(s.Grow(1)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0)).Children(func() {
+			d.scrollPane("ui_settings_pages.go:1").Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 				ui.Column().Style(s.Gap(14), s.Padding(0, 0, 8, 0)).Children(func() {
 					title, subtitle := settingsTabMeta(d.settingsTab)
 					ui.Column().Style(s.Gap(3)).Children(func() {
@@ -89,7 +89,7 @@ func (d *desk) settingsView() {
 }
 
 func (d *desk) settingsNav() {
-	ui.Column().Style(s.Width(224), s.Height(s.Fill), s.Padding(10), s.Gap(4), s.Radius(14), s.Background(s.Palette.
+	d.scrollPane("ui_settings_pages.go:2").Style(s.Width(224), s.NoShrink(true), s.Height(s.Fill), s.MinHeight(0), s.Padding(10), s.Gap(4), s.Radius(14), s.Background(s.Palette.
 		Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Border)).Children(func() {
 		ui.Text(L("设置项")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Padding(7, 6, 7, 6))
@@ -119,7 +119,7 @@ func (d *desk) settingsNav() {
 }
 
 func (d *desk) settingsActions() {
-	ui.Row().Style(s.Width(s.Fill), s.Padding(10, 0, 0, 0), s.Gap(8), s.Align(s.Center), s.BorderColor(s.Palette.
+	ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(10, 0, 0, 0), s.Gap(8), s.Align(s.Center), s.BorderColor(s.Palette.
 		Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 		if d.settingsErr != "" {
 			ui.Text(d.settingsErr).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.Grow(1), s.MaxLines(2))
