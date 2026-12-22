@@ -20,18 +20,15 @@ import (
 // stdin/stdout are bridged through an in-memory pipe so SSH sees a normal
 // stream with working deadlines; closing the connection kills the process.
 type proxyCommandConn struct {
-	sshConn    net.Conn
-	procConn   net.Conn
-	stdin      io.WriteCloser
-	stdout     io.ReadCloser
-	stderrPipe io.ReadCloser
-	cmd        *exec.Cmd
-	stderr     *proxyCommandStderr
-	stderrDone chan struct{}
-	done       chan struct{}
-	waitMu     sync.Mutex
-	waitErr    error
-	target     string
+	sshConn  net.Conn
+	procConn net.Conn
+	stdin    io.WriteCloser
+	cmd      *exec.Cmd
+	stderr   *proxyCommandStderr
+	done     chan struct{}
+	waitMu   sync.Mutex
+	waitErr  error
+	target   string
 
 	closeOnce   sync.Once
 	closed      atomic.Bool
@@ -52,54 +49,33 @@ func (h *Hub) dialProxyCommand(ctx context.Context, host HostConfig, loginUser, 
 	if err != nil {
 		return nil, err
 	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		_ = stdin.Close()
-		return nil, err
-	}
-	stderrPipe, err := cmd.StderrPipe()
-	if err != nil {
-		_ = stdin.Close()
-		_ = stdout.Close()
-		return nil, err
-	}
-	stderr := &proxyCommandStderr{}
-	cmd.Env = os.Environ()
-	configureProxyCommand(cmd)
-	if err := cmd.Start(); err != nil {
-		_ = stdin.Close()
-		_ = stdout.Close()
-		_ = stderrPipe.Close()
-		return nil, fmt.Errorf(L("启动代理命令失败：%w"), err)
-	}
 	sshConn, procConn := net.Pipe()
 	if timeout > 0 {
 		_ = sshConn.SetDeadline(time.Now().Add(timeout))
 	}
+	stderr := &proxyCommandStderr{}
+	cmd.Stdout = procConn
+	cmd.Stderr = stderr
+	cmd.Env = os.Environ()
+	configureProxyCommand(cmd)
+	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
+		_ = procConn.Close()
+		_ = sshConn.Close()
+		return nil, fmt.Errorf(L("启动代理命令失败：%w"), err)
+	}
 	c := &proxyCommandConn{
-		sshConn:    sshConn,
-		procConn:   procConn,
-		stdin:      stdin,
-		stdout:     stdout,
-		stderrPipe: stderrPipe,
-		cmd:        cmd,
-		stderr:     stderr,
-		stderrDone: make(chan struct{}),
-		done:       make(chan struct{}),
-		target:     targetAddr,
+		sshConn:  sshConn,
+		procConn: procConn,
+		stdin:    stdin,
+		cmd:      cmd,
+		stderr:   stderr,
+		done:     make(chan struct{}),
+		target:   targetAddr,
 	}
 	go func() {
 		_, _ = io.Copy(stdin, procConn)
 		_ = stdin.Close()
-	}()
-	go func() {
-		_, _ = io.Copy(procConn, stdout)
-		_ = procConn.Close()
-	}()
-	go func() {
-		_, _ = io.Copy(stderr, stderrPipe)
-		_ = stderrPipe.Close()
-		close(c.stderrDone)
 	}()
 	go c.wait()
 	if err := ctx.Err(); err != nil {
@@ -230,10 +206,6 @@ func (c *proxyCommandConn) Write(p []byte) (int, error) {
 }
 
 func (c *proxyCommandConn) commandError() error {
-	select {
-	case <-c.stderrDone:
-	case <-time.After(200 * time.Millisecond):
-	}
 	msg := c.stderr.String()
 	c.waitMu.Lock()
 	waitErr := c.waitErr
@@ -257,8 +229,6 @@ func (c *proxyCommandConn) Close() error {
 		_ = c.sshConn.Close()
 		_ = c.procConn.Close()
 		_ = c.stdin.Close()
-		_ = c.stdout.Close()
-		_ = c.stderrPipe.Close()
 		terminateProxyCommand(c.cmd)
 		select {
 		case <-c.done:

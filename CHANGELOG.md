@@ -2,6 +2,8 @@
 
 按版本倒序排列。
 
+0.3.47 修掉 `ProxyCommand` 退出时 stdout/stderr 管道读取与 `cmd.Wait` 并发导致的偶发 stderr 丢失：此前对 fast-fail 的代理命令有概率只返回「exit status」而缺少 stderr 细节，现在改为让 `os/exec` 直接把 stdout 接到连接管道、stderr 接到有界缓冲区，由 `Wait` 等待全部输出拷贝完成后才发布退出状态。同步把独立的 `agent` 模块 Go 版本对齐到 1.27.5，消除 `govulncheck` 报出的 4 个可达标准库漏洞。`go test ./... -cover`、`go test -race`、`go vet`、`staticcheck`、Agent 测试与 `govulncheck` 全部通过。
+
 0.3.46 处理上一轮审查余下的两项遗留。主机和凭据弹窗的「浏览…」文件选择框返回时，如果用户在此之前已经关闭并重新打开另一个表单，旧选择结果以前会写进新表单；现在文件选择回调在回写字段前校验弹窗仍打开且表单代次未变化，过期回调直接丢弃，并新增旧选择框延迟返回不污染新表单的回归测试。清理 `internal/service` 中已退出生产路径、只被 UI 测试调用的旧测试门面：删除整个旧 `Sessions` 服务，以及旧 `Files`（`List`、`ChooseFiles/Folder`、`Download/DownloadTo/Upload/UploadPaths`、`SaveText/SaveTextRevision`、`DownloadFolder` 与 FTP 下载对话框）、旧 `Batch`（`Connect/Exec/execAll/Upload/uploadAll` 及 `ExecAll/UploadAll`）、旧 `Hosts.Get/ChooseKey/Trust` 与对应的 UI 桥接导出；UI 测试全部迁移到生产使用的 `core.Hub`、`ListAt`、`SaveTextRevisionEncoded`、托管上传/下载接口和 `TrustHost`，并抽取测试辅助函数统一构造参数。`go test ./...`、`go test -race ./internal/...`、`go vet ./...`、`staticcheck ./...`、`govulncheck ./...` 与三平台构建全部通过。
 
 0.3.45 做了一轮全量基础审查，重点修复后台线程越界读写 UI 状态与弹窗在矮窗口被裁切两类根因，并清理一批无引用的兼容包装。并发与线程边界方面：编排任务的主机日志此前在后台协程更新状态后立即读取同一份可被 UI 异步改写的状态对象，真实窗口下可能记录旧状态或空输出，现在日志写入与状态更新放进同一个 UI 回调；认证成功后的打开终端、上传目标前的会话键捕获与入队、主机/凭据异步保存回调全部收口到 UI 线程，主机和凭据表单新增打开代次，后台保存返回时不会污染后来重新打开的弹窗；导入编排包把 ZIP 解析和文件解压移出 UI 线程，任务结果另存、编辑器加载与保存、后台文件创建等路径在启动协程前捕获不可变参数，避免读取切换后的 UI 字段。弹窗布局方面：表单模态框主体统一包进带独立滚动状态的限高滚动区，头部和底部操作栏不再被内部固定高度内容撑出窗口，并移除主机弹窗原有的固定高度内层滚动；在 300/440/600 像素窗口高度下验证主机、CSV 导入、凭据、代码块四类弹窗的「取消」和主操作按钮都完整可见，主体内容可滚动。持久化方面修正分组排序去重实际发生变化时未标记写盘的问题。清理 `core`、`ui`、`service` 中无调用的旧桥接导出与 `ShellQuoteInner` 等死包装，仍被测试使用的旧服务门面保持不动。已通过 `go test ./...`、`go test -race ./internal/...`、`go vet ./...`、`staticcheck ./...`、`govulncheck ./...` 与三平台构建。
