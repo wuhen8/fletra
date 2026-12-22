@@ -694,7 +694,8 @@ func (d *desk) hostModalView() {
 						ui.Row().Style(s.Gap(8)).Children(func() {
 							d.textField(&d.hostForm.KeyPath).Placeholder(L("留空使用默认凭据中的私钥")).Style(s.Height(34), s.Grow(1)).Label(L("私钥文件"))
 							ui.Button(L("浏览…")).OnClick(func() {
-								d.pickKey(&d.hostForm.KeyPath)
+								seq := d.hostFormSeq
+								d.pickKey(&d.hostForm.KeyPath, func() bool { return d.hostModal && d.hostFormSeq == seq })
 							})
 						})
 					})
@@ -702,7 +703,8 @@ func (d *desk) hostModalView() {
 						ui.Row().Style(s.Gap(8)).Children(func() {
 							d.textField(&d.hostForm.CertificatePath).Placeholder(L("留空自动查找 <私钥>-cert.pub")).Style(s.Height(34), s.Grow(1)).Label(L("SSH 证书"))
 							ui.Button(L("浏览…")).OnClick(func() {
-								d.pickCertificate(&d.hostForm.CertificatePath)
+								seq := d.hostFormSeq
+								d.pickCertificate(&d.hostForm.CertificatePath, func() bool { return d.hostModal && d.hostFormSeq == seq })
 							})
 						})
 					}).Description(L("用于 CA 签发的 OpenSSH 证书；留空时自动读取私钥同目录的 -cert.pub。"))
@@ -1338,10 +1340,14 @@ func (d *desk) saveHost() {
 	}()
 }
 
-func (d *desk) pickCertificate(target *string) {
+var mygoDialogOpenFile = func(opts mygo.OpenDialogOptions) ([]string, error) {
+	return mygo.Dialog.Open(opts)
+}
+
+func (d *desk) pickCertificate(target *string, valid func() bool) {
 	go func() {
 		defer d.recoverBackground("ui_host")
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+		paths, err := mygoDialogOpenFile(mygo.OpenDialogOptions{
 			Parent: d.win,
 			Title:  L("选择 SSH 证书"),
 			Filters: []mygo.FileFilter{
@@ -1352,14 +1358,18 @@ func (d *desk) pickCertificate(target *string) {
 		if err != nil || len(paths) == 0 {
 			return
 		}
-		d.update(func() { *target = paths[0] })
+		d.update(func() {
+			if valid == nil || valid() {
+				*target = paths[0]
+			}
+		})
 	}()
 }
 
-func (d *desk) pickKey(target *string) {
+func (d *desk) pickKey(target *string, valid func() bool) {
 	go func() {
 		defer d.recoverBackground("ui_host")
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+		paths, err := mygoDialogOpenFile(mygo.OpenDialogOptions{
 			Parent: d.win,
 			Title:  L("选择私钥文件"),
 			Filters: []mygo.FileFilter{
@@ -1370,7 +1380,11 @@ func (d *desk) pickKey(target *string) {
 		if err != nil || len(paths) == 0 {
 			return
 		}
-		d.update(func() { *target = paths[0] })
+		d.update(func() {
+			if valid == nil || valid() {
+				*target = paths[0]
+			}
+		})
 	}()
 }
 

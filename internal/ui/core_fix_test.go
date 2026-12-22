@@ -113,7 +113,7 @@ func TestUploadFailureKeepsExistingRemoteFile(t *testing.T) {
 	if err := os.WriteFile(local, []byte("new-content"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewFiles(app).UploadPaths(context.Background(), host.ID, ".", []string{local}); err == nil {
+	if _, err := uploadTestPaths(NewFilesAt(app, ""), context.Background(), host.ID, ".", []string{local}); err == nil {
 		t.Fatal("read-only upload unexpectedly succeeded")
 	}
 	data, err := os.ReadFile(target)

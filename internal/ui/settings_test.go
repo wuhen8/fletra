@@ -110,7 +110,7 @@ func TestRemoveGroupMovesHostsToUngrouped(t *testing.T) {
 	if err := d.app.Store.RemoveGroup("生产"); err != nil {
 		t.Fatal(err)
 	}
-	got, err := NewHosts(d.app).Get(host.ID)
+	got, err := testHostSummary(d.app, host.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

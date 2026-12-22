@@ -497,7 +497,7 @@ func TestRSAKeyUsesSHA2(t *testing.T) {
 	host := saveHost(t, app, HostInput{
 		Name: "rsa", Address: "127.0.0.1", Port: srv.port(), AuthMode: AuthKey, KeyPath: keyPath,
 	})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("rsa key connect failed: %s", res.Error)
 	}
@@ -512,7 +512,7 @@ func TestDefaultPasswordLogin(t *testing.T) {
 		PasswordChanged: true,
 	})
 	host := saveHost(t, app, HostInput{Name: "web-1", Address: "127.0.0.1", Port: srv.port()})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("connect failed: %s", res.Error)
 	}
@@ -522,10 +522,10 @@ func TestDefaultPasswordLogin(t *testing.T) {
 	if !strings.Contains(res.ServerVersion, "Go") {
 		t.Logf("server version: %s", res.ServerVersion)
 	}
-	if !NewSessions(app).Status(host.ID).Connected {
+	if !app.Hub.Status(host.ID).Connected {
 		t.Fatal("status should be connected")
 	}
-	if summary, err := NewHosts(app).Get(host.ID); err != nil || summary.HasPassword {
+	if summary, err := testHostSummary(app, host.ID); err != nil || summary.HasPassword {
 		t.Fatalf("host should have no own password: %+v err=%v", summary, err)
 	}
 }
@@ -542,7 +542,7 @@ func TestHostPasswordOverridesDefault(t *testing.T) {
 		Name: "db-1", Address: "127.0.0.1", Port: srv.port(), Username: "tester",
 		Password: "right", PasswordChanged: true,
 	})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("connect failed: %s", res.Error)
 	}
@@ -561,7 +561,7 @@ func TestKeyLoginHostAndDefault(t *testing.T) {
 		Name: "key-host", Address: "127.0.0.1", Port: srv.port(), Username: "tester",
 		AuthMode: AuthKey, KeyPath: keyPath,
 	})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("host key connect failed: %s", res.Error)
 	}
@@ -571,7 +571,7 @@ func TestKeyLoginHostAndDefault(t *testing.T) {
 
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", KeyPath: keyPath})
 	other := saveHost(t, app, HostInput{Name: "default-key", Address: "127.0.0.1", Port: srv.port()})
-	res = NewSessions(app).Connect(context.Background(), other.ID)
+	res = app.Hub.Connect(context.Background(), other.ID)
 	if !res.Ok {
 		t.Fatalf("default key connect failed: %s", res.Error)
 	}
@@ -590,7 +590,7 @@ func TestAutoFallsBackToPassword(t *testing.T) {
 	host := saveHost(t, app, HostInput{
 		Name: "mixed", Address: "127.0.0.1", Port: srv.port(), KeyPath: keyPath,
 	})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("connect failed: %s", res.Error)
 	}
@@ -604,22 +604,22 @@ func TestHostKeyMismatchAndTrust(t *testing.T) {
 	app := newTestApp(t)
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "hk", Address: "127.0.0.1", Port: srv.port()})
-	if res := NewSessions(app).Connect(context.Background(), host.ID); !res.Ok {
+	if res := app.Hub.Connect(context.Background(), host.ID); !res.Ok {
 		t.Fatalf("first connect failed: %s", res.Error)
 	}
 	addr := net.JoinHostPort("127.0.0.1", fmt.Sprint(srv.port()))
 	if err := app.Store.RememberKnownHost(addr, "SHA256:changed"); err != nil {
 		t.Fatal(err)
 	}
-	NewSessions(app).Disconnect(host.ID)
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	app.Hub.Disconnect(host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if res.Ok || !res.HostKeyChanged {
 		t.Fatalf("expected host key mismatch, got %+v", res)
 	}
-	if err := NewHosts(app).Trust(host.ID); err != nil {
+	if err := app.Hub.TrustHost(host.ID); err != nil {
 		t.Fatal(err)
 	}
-	res = NewSessions(app).Connect(context.Background(), host.ID)
+	res = app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("connect after trust failed: %s", res.Error)
 	}
@@ -634,7 +634,7 @@ func TestHostKeyWithoutPromptDoesNotAutoTrust(t *testing.T) {
 	defer app.Close()
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "hk-strict", Address: "127.0.0.1", Port: srv.port()})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if res.Ok {
 		t.Fatal("headless first connection was auto-trusted")
 	}
@@ -653,7 +653,7 @@ func TestAutoTrustHostKeyOnFirstConnect(t *testing.T) {
 		AutoTrustHostKey: true, AutoTrustHostKeyChanged: true,
 	})
 	app.Hub.SetHostKeyPrompt(nil)
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("auto-trust connect failed: %s", res.Error)
 	}
@@ -673,14 +673,14 @@ func TestAutoTrustStillRejectsChangedHostKey(t *testing.T) {
 	})
 	app.Hub.SetHostKeyPrompt(nil)
 	addr := hostAddress(HostConfig{Address: "127.0.0.1", Port: srv.port(), Protocol: ProtocolSSH})
-	if res := NewSessions(app).Connect(context.Background(), host.ID); !res.Ok {
+	if res := app.Hub.Connect(context.Background(), host.ID); !res.Ok {
 		t.Fatalf("first auto-trust connect failed: %s", res.Error)
 	}
 	if err := app.Store.RememberKnownHost(addr, "SHA256:changed"); err != nil {
 		t.Fatal(err)
 	}
-	NewSessions(app).Disconnect(host.ID)
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	app.Hub.Disconnect(host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if res.Ok || !res.HostKeyChanged {
 		t.Fatalf("expected changed key to be rejected, got %+v", res)
 	}
@@ -698,7 +698,7 @@ func TestHostKeyFirstConnectPrompt(t *testing.T) {
 		gotAddress, gotFingerprint, gotType = address, fingerprint, keyType
 		return HostKeyDecisionCancel, nil
 	})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if res.Ok || res.Error == "" {
 		t.Fatalf("cancel should fail the login: %+v", res)
 	}
@@ -712,7 +712,7 @@ func TestHostKeyFirstConnectPrompt(t *testing.T) {
 	app.Hub.SetHostKeyPrompt(func(_ context.Context, _, _, _ string) (HostKeyDecision, error) {
 		return HostKeyDecisionOnce, nil
 	})
-	res = NewSessions(app).Connect(context.Background(), host.ID)
+	res = app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("one-time login failed: %s", res.Error)
 	}
@@ -725,7 +725,7 @@ func TestHostKeyFirstConnectPrompt(t *testing.T) {
 		gotFingerprint = fingerprint
 		return HostKeyDecisionSave, nil
 	})
-	res = NewSessions(app).Connect(context.Background(), host.ID)
+	res = app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("save login failed: %s", res.Error)
 	}
@@ -742,7 +742,7 @@ func TestBatchExec(t *testing.T) {
 	h2 := saveHost(t, app, HostInput{Name: "two", Address: "127.0.0.1", Port: srv.port()})
 	var mu sync.Mutex
 	var events []ExecEvent
-	err := NewBatch(app).ExecAll(context.Background(), []string{h1.ID, h2.ID}, "echo hello; exit 3", func(ev ExecEvent) error {
+	err := NewBatch(app).ExecAllAs(context.Background(), []string{h1.ID, h2.ID}, "echo hello; exit 3", ExecAsUser, func(ev ExecEvent) error {
 		mu.Lock()
 		events = append(events, ev)
 		mu.Unlock()
@@ -785,7 +785,7 @@ func TestSFTPUploadListDownload(t *testing.T) {
 	app := newTestApp(t)
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "files", Address: "127.0.0.1", Port: srv.port()})
-	if res := NewSessions(app).Connect(context.Background(), host.ID); !res.Ok {
+	if res := app.Hub.Connect(context.Background(), host.ID); !res.Ok {
 		t.Fatalf("connect: %s", res.Error)
 	}
 	local := t.TempDir()
@@ -798,8 +798,8 @@ func TestSFTPUploadListDownload(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(local, "folder", "nested", "b.txt"), []byte("beta"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	files := NewFiles(app)
-	report, err := files.UploadPaths(context.Background(), host.ID, "upload", []string{
+	files := NewFilesAt(app, "")
+	report, err := uploadTestPaths(files, context.Background(), host.ID, "upload", []string{
 		filepath.Join(local, "a.txt"),
 		filepath.Join(local, "folder"),
 	})
@@ -815,7 +815,7 @@ func TestSFTPUploadListDownload(t *testing.T) {
 		t.Fatalf("remote b.txt = %q, %v", data, err)
 	}
 
-	dir, err := files.List(context.Background(), host.ID, "upload")
+	dir, err := files.ListAt(context.Background(), host.ID, "upload", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -863,7 +863,7 @@ func TestSFTPEditFallsBackToShell(t *testing.T) {
 	app := newTestApp(t)
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "readonly-sftp", Address: "127.0.0.1", Port: srv.port()})
-	files := NewFiles(app)
+	files := NewFilesAt(app, "")
 
 	editPath := filepath.Join(srv.root, "edit.txt")
 	if err := os.WriteFile(editPath, []byte("before\n"), 0o640); err != nil {
@@ -876,7 +876,7 @@ func TestSFTPEditFallsBackToShell(t *testing.T) {
 	if doc.Text != "before\n" {
 		t.Fatalf("document = %+v", doc)
 	}
-	if err := files.SaveText(context.Background(), host.ID, "edit.txt", "after from shell\n"); err != nil {
+	if err := saveTestText(files, context.Background(), host.ID, "edit.txt", "after from shell\n"); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(editPath)
@@ -894,7 +894,7 @@ func TestSFTPEditPreservesGB18030(t *testing.T) {
 	defer app.Close()
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "gbk-host", Address: "127.0.0.1", Port: srv.port()})
-	files := NewFiles(app)
+	files := NewFilesAt(app, "")
 
 	original := []byte("中文配置\nkey=值\n")
 	encoded, err := simplifiedchinese.GB18030.NewEncoder().Bytes(original)
@@ -930,7 +930,7 @@ func TestSFTPCreateFile(t *testing.T) {
 	defer app.Close()
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "create-host", Address: "127.0.0.1", Port: srv.port()})
-	files := NewFiles(app)
+	files := NewFilesAt(app, "")
 
 	if err := files.CreateFile(context.Background(), host.ID, "created.txt"); err != nil {
 		t.Fatal(err)
@@ -951,7 +951,7 @@ func TestSFTPCreateFileFallsBackToShell(t *testing.T) {
 	defer app.Close()
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "create-readonly", Address: "127.0.0.1", Port: srv.port()})
-	files := NewFiles(app)
+	files := NewFilesAt(app, "")
 
 	if err := files.CreateFile(context.Background(), host.ID, "shell-created.txt"); err != nil {
 		t.Fatal(err)
@@ -967,7 +967,7 @@ func TestSFTPEditAndFolderZip(t *testing.T) {
 	app := newTestApp(t)
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "edit-host", Address: "127.0.0.1", Port: srv.port()})
-	files := NewFiles(app)
+	files := NewFilesAt(app, "")
 
 	editPath := filepath.Join(srv.root, "edit.txt")
 	if err := os.WriteFile(editPath, []byte("line one\nline two\n"), 0o640); err != nil {
@@ -980,7 +980,7 @@ func TestSFTPEditAndFolderZip(t *testing.T) {
 	if doc.Text != "line one\nline two\n" || doc.Path != "edit.txt" {
 		t.Fatalf("document = %+v", doc)
 	}
-	if err := files.SaveText(context.Background(), host.ID, "edit.txt", "changed\n"); err != nil {
+	if err := saveTestText(files, context.Background(), host.ID, "edit.txt", "changed\n"); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(editPath)
@@ -1004,7 +1004,7 @@ func TestSFTPEditAndFolderZip(t *testing.T) {
 		t.Fatal(err)
 	}
 	zipPath := filepath.Join(t.TempDir(), "pack.zip")
-	if err := files.DownloadFolder(context.Background(), host.ID, "pack", zipPath); err != nil {
+	if err := downloadTestFolder(files, context.Background(), host.ID, "pack", zipPath); err != nil {
 		t.Fatal(err)
 	}
 	zr, err := zip.OpenReader(zipPath)
@@ -1033,7 +1033,7 @@ func TestBatchUpload(t *testing.T) {
 	}
 	var mu sync.Mutex
 	dones := map[string]bool{}
-	err := NewBatch(app).UploadAll(context.Background(), []string{h1.ID, h2.ID}, "batchdir", []string{filepath.Join(local, "batch.txt")}, func(ev UploadEvent) error {
+	err := NewBatch(app).UploadAllWithOverwrite(context.Background(), []string{h1.ID, h2.ID}, "batchdir", []string{filepath.Join(local, "batch.txt")}, true, func(ev UploadEvent) error {
 		mu.Lock()
 		defer mu.Unlock()
 		if ev.Kind == "done" {
@@ -1063,33 +1063,33 @@ func TestInteractiveShell(t *testing.T) {
 	app := newTestApp(t)
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "shell", Address: "127.0.0.1", Port: srv.port()})
-	sessions := NewSessions(app)
-	if res := sessions.Connect(context.Background(), host.ID); !res.Ok {
+	if res := app.Hub.Connect(context.Background(), host.ID); !res.Ok {
 		t.Fatal(res.Error)
 	}
-	info, err := sessions.OpenShell(context.Background(), host.ID, 100, 30)
+	info, err := app.Hub.OpenShell(context.Background(), host.ID, 100, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded := base64.StdEncoding.EncodeToString([]byte("echo shell-$((1+1))\n"))
-	if err := sessions.WriteShell(info.ShellID, encoded); err != nil {
+	sh, err := app.Hub.Shell(info.ShellID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sh.Close()
+	if err := sh.Write([]byte("echo shell-$((1+1))\n")); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		backlog, err := sessions.Backlog(info.ShellID)
-		if err == nil {
-			raw, _ := base64.StdEncoding.DecodeString(backlog)
-			if strings.Contains(string(raw), "shell-2") {
-				break
-			}
+		backlog := sh.Backlog()
+		raw, _ := base64.StdEncoding.DecodeString(backlog)
+		if strings.Contains(string(raw), "shell-2") {
+			break
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("shell output not received, backlog=%q", backlog)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	sessions.CloseShell(info.ShellID)
 }
 
 func TestVaultPersistsAcrossRestart(t *testing.T) {
@@ -1102,7 +1102,7 @@ func TestVaultPersistsAcrossRestart(t *testing.T) {
 	app.Hub.SetHostKeyPrompt(autoHostKeyPrompt)
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "persist", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "p", Address: "127.0.0.1", Port: srv.port()})
-	if res := NewSessions(app).Connect(context.Background(), host.ID); !res.Ok {
+	if res := app.Hub.Connect(context.Background(), host.ID); !res.Ok {
 		t.Fatalf("connect: %s", res.Error)
 	}
 	app.Close()
@@ -1119,7 +1119,7 @@ func TestVaultPersistsAcrossRestart(t *testing.T) {
 	if len(hosts) != 1 || hosts[0].ID != host.ID {
 		t.Fatalf("hosts = %+v", hosts)
 	}
-	if res := NewSessions(app2).Connect(context.Background(), host.ID); !res.Ok {
+	if res := app2.Hub.Connect(context.Background(), host.ID); !res.Ok {
 		t.Fatalf("connect after restart: %s", res.Error)
 	}
 }
@@ -1158,7 +1158,7 @@ func TestBatchPasswordOverrideIsOneOff(t *testing.T) {
 	if got[0].Auth != "password" || got[0].AuthSource != "batch" {
 		t.Fatalf("auth = %s/%s, want password/batch", got[0].Auth, got[0].AuthSource)
 	}
-	summary, err := NewHosts(app).Get(host.ID)
+	summary, err := testHostSummary(app, host.ID)
 	if err != nil || summary.HasPassword {
 		t.Fatalf("override must not persist: %+v err=%v", summary, err)
 	}
@@ -1172,7 +1172,7 @@ func TestKeyRejectedErrorNamesMissingPassword(t *testing.T) {
 		Name: "key-only", Address: "127.0.0.1", Port: srv.port(),
 		Username: "tester", AuthMode: AuthKey, KeyPath: keyPath,
 	})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if res.Ok {
 		t.Fatal("login should fail")
 	}
@@ -1186,10 +1186,10 @@ func TestShellResizeUpdatesPTY(t *testing.T) {
 	app := newTestApp(t)
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "resize", Address: "127.0.0.1", Port: srv.port()})
-	if res := NewSessions(app).Connect(context.Background(), host.ID); !res.Ok {
+	if res := app.Hub.Connect(context.Background(), host.ID); !res.Ok {
 		t.Fatal(res.Error)
 	}
-	info, err := NewSessions(app).OpenShell(context.Background(), host.ID, 80, 24)
+	info, err := app.Hub.OpenShell(context.Background(), host.ID, 80, 24)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1227,7 +1227,7 @@ func TestProxyJumpConnect(t *testing.T) {
 	targetHost := saveHost(t, app, HostInput{
 		Name: "target", Address: "127.0.0.1", Port: target.port(), ProxyJump: "jump",
 	})
-	res := NewSessions(app).Connect(context.Background(), targetHost.ID)
+	res := app.Hub.Connect(context.Background(), targetHost.ID)
 	t.Logf("proxy connect ok=%v err=%s", res.Ok, res.Error)
 	if !res.Ok {
 		t.Fatalf("proxy connect failed: %s", res.Error)
@@ -1235,30 +1235,30 @@ func TestProxyJumpConnect(t *testing.T) {
 	if st := app.Hub.Status(targetHost.ID); !st.Connected {
 		t.Fatalf("target not connected")
 	}
-	sessions := NewSessions(app)
-	info, err := sessions.OpenShell(context.Background(), targetHost.ID, 100, 30)
+	info, err := app.Hub.OpenShell(context.Background(), targetHost.ID, 100, 30)
 	if err != nil {
 		t.Fatalf("proxy shell: %v", err)
 	}
-	encoded := base64.StdEncoding.EncodeToString([]byte("echo proxy-$((3+4))\n"))
-	if err := sessions.WriteShell(info.ShellID, encoded); err != nil {
+	sh, err := app.Hub.Shell(info.ShellID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sh.Close()
+	if err := sh.Write([]byte("echo proxy-$((3+4))\n")); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		backlog, err := sessions.Backlog(info.ShellID)
-		if err == nil {
-			raw, _ := base64.StdEncoding.DecodeString(backlog)
-			if strings.Contains(string(raw), "proxy-7") {
-				break
-			}
+		backlog := sh.Backlog()
+		raw, _ := base64.StdEncoding.DecodeString(backlog)
+		if strings.Contains(string(raw), "proxy-7") {
+			break
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("proxy shell output not received: %q", backlog)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	sessions.CloseShell(info.ShellID)
 }
 
 func TestProxyCommandConnect(t *testing.T) {
@@ -1279,37 +1279,36 @@ func TestProxyCommandConnect(t *testing.T) {
 		Name: "proxy-command", Address: "127.0.0.1", Port: target.port(),
 		ProxyCommand: command, ProxyCommandEnabled: true,
 	})
-	sessions := NewSessions(app)
-	res := sessions.Connect(context.Background(), host.ID)
-	if !res.Ok {
+	if res := app.Hub.Connect(context.Background(), host.ID); !res.Ok {
 		t.Fatalf("proxy command connect failed: %s", res.Error)
 	}
 	if st := app.Hub.Status(host.ID); !st.Connected {
 		t.Fatal("proxy command target not connected")
 	}
-	info, err := sessions.OpenShell(context.Background(), host.ID, 100, 30)
+	info, err := app.Hub.OpenShell(context.Background(), host.ID, 100, 30)
 	if err != nil {
 		t.Fatalf("proxy command shell: %v", err)
 	}
-	encoded := base64.StdEncoding.EncodeToString([]byte("echo command-$((2+5))\n"))
-	if err := sessions.WriteShell(info.ShellID, encoded); err != nil {
+	sh, err := app.Hub.Shell(info.ShellID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sh.Close()
+	if err := sh.Write([]byte("echo command-$((2+5))\n")); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		backlog, err := sessions.Backlog(info.ShellID)
-		if err == nil {
-			raw, _ := base64.StdEncoding.DecodeString(backlog)
-			if strings.Contains(string(raw), "command-7") {
-				break
-			}
+		backlog := sh.Backlog()
+		raw, _ := base64.StdEncoding.DecodeString(backlog)
+		if strings.Contains(string(raw), "command-7") {
+			break
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("proxy command shell output not received: %q", backlog)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	sessions.CloseShell(info.ShellID)
 }
 
 func TestProxyJumpHostProxyCommand(t *testing.T) {
@@ -1335,7 +1334,7 @@ func TestProxyJumpHostProxyCommand(t *testing.T) {
 		Name: "behind-jump-cmd", Address: "127.0.0.1", Port: target.port(),
 		ProxyJump: "jump-cmd",
 	})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("target through proxy-command jump failed: %s", res.Error)
 	}
@@ -1350,8 +1349,7 @@ func TestOnDemandPasswordRecovery(t *testing.T) {
 		Name: "needs-password", Address: "127.0.0.1", Port: srv.port(),
 		AuthMode: AuthAuto, KeyPath: keyPath,
 	})
-	sessions := NewSessions(app)
-	if res := sessions.Connect(context.Background(), host.ID); res.Ok {
+	if res := app.Hub.Connect(context.Background(), host.ID); res.Ok {
 		t.Fatal("unauthorized key should fail")
 	} else if !isAuthError(res.Error) {
 		t.Fatalf("error is not recognized as auth failure: %s", res.Error)
@@ -1366,8 +1364,8 @@ func TestOnDemandPasswordRecovery(t *testing.T) {
 	if err := NewHosts(app).SetPassword(host.ID, "right"); err != nil {
 		t.Fatal(err)
 	}
-	sessions.Disconnect(host.ID)
-	res = sessions.Connect(context.Background(), host.ID)
+	app.Hub.Disconnect(host.ID)
+	res = app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("saved password connect failed: %s", res.Error)
 	}
@@ -1387,7 +1385,7 @@ func TestProxyJumpChain(t *testing.T) {
 	host := saveHost(t, app, HostInput{
 		Name: "behind-two", Address: "127.0.0.1", Port: target.port(), ProxyJump: "jump1, jump2",
 	})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("two-hop proxy connect failed: %s", res.Error)
 	}
@@ -1406,7 +1404,7 @@ func TestNoImplicitIdentityDiscovery(t *testing.T) {
 	app := newTestApp(t)
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester"})
 	host := saveHost(t, app, HostInput{Name: "no-implicit-key", Address: "127.0.0.1", Port: srv.port()})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if res.Ok {
 		t.Fatalf("unconfigured host unexpectedly authenticated with ~/.ssh/id_ed25519")
 	}
@@ -1418,7 +1416,7 @@ func TestSaveTextRevisionDetectsRemoteChange(t *testing.T) {
 	defer app.Close()
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "revision-host", Address: "127.0.0.1", Port: srv.port()})
-	files := NewFiles(app)
+	files := NewFilesAt(app, "")
 
 	editPath := filepath.Join(srv.root, "revision.txt")
 	if err := os.WriteFile(editPath, []byte("original\n"), 0o640); err != nil {
@@ -1434,7 +1432,7 @@ func TestSaveTextRevisionDetectsRemoteChange(t *testing.T) {
 	if err := os.WriteFile(editPath, []byte("outside edit\n"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := files.SaveTextRevision(context.Background(), host.ID, "revision.txt", "editor edit\n", doc.Revision); !errors.Is(err, errRemoteChanged) {
+	if _, err := saveTestTextRevision(files, context.Background(), host.ID, "revision.txt", "editor edit\n", doc.Revision); !errors.Is(err, errRemoteChanged) {
 		t.Fatalf("save error = %v, want remote-changed", err)
 	}
 	data, err := os.ReadFile(editPath)
@@ -1446,7 +1444,7 @@ func TestSaveTextRevisionDetectsRemoteChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	revision, err := files.SaveTextRevision(context.Background(), host.ID, "revision.txt", "editor edit\n", current.Revision)
+	revision, err := saveTestTextRevision(files, context.Background(), host.ID, "revision.txt", "editor edit\n", current.Revision)
 	if err != nil || revision == "" {
 		t.Fatalf("save with current revision = %q, %v", revision, err)
 	}
@@ -1477,8 +1475,37 @@ func TestHostKeyPromptOutlivesDialTimeout(t *testing.T) {
 			return HostKeyDecisionCancel, ctx.Err()
 		}
 	})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("a slow host-key confirmation consumed the connect timeout: %s", res.Error)
 	}
+}
+
+func testHostSummary(app *App, id string) (HostSummary, error) {
+	hc, err := app.Store.Host(id)
+	if err != nil {
+		return HostSummary{}, err
+	}
+	return app.Summary(hc), nil
+}
+
+func saveTestText(files *Files, ctx context.Context, hostID, remotePath, text string) error {
+	_, err := files.SaveTextRevisionEncoded(ctx, hostID, remotePath, text, "utf-8", "")
+	return err
+}
+
+func saveTestTextRevision(files *Files, ctx context.Context, hostID, remotePath, text, expected string) (string, error) {
+	return files.SaveTextRevisionEncoded(ctx, hostID, remotePath, text, "utf-8", expected)
+}
+
+func uploadTestPaths(files *Files, ctx context.Context, hostID, remoteDir string, localPaths []string) (UploadReport, error) {
+	return files.UploadPathsManaged(ctx, hostID, remoteDir, localPaths, 1, newTransferState(), transferCallbacks{})
+}
+
+func downloadTestFile(files *Files, ctx context.Context, hostID, remotePath, localPath string) error {
+	return files.DownloadFileManaged(ctx, hostID, remotePath, localPath, 1, newTransferState(), transferCallbacks{})
+}
+
+func downloadTestFolder(files *Files, ctx context.Context, hostID, remotePath, localZip string) error {
+	return files.DownloadFolderManaged(ctx, hostID, remotePath, localZip, transferCallbacks{})
 }

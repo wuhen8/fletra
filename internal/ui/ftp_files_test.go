@@ -110,11 +110,11 @@ func TestFTPFileServiceBrowseEditTransferAndDelete(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	h := saveTestFTPHost(t, d, hostAddrValue, port)
-	files := NewFiles(d.app)
+	files := NewFilesAt(d.app, "")
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	dir, err := files.List(ctx, h.ID, "")
+	dir, err := files.ListAt(ctx, h.ID, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestFTPFileServiceBrowseEditTransferAndDelete(t *testing.T) {
 	if err != nil || doc.Text != "hello ftp\n" {
 		t.Fatalf("ReadText = %+v, %v", doc, err)
 	}
-	if err := files.SaveText(ctx, h.ID, "hello.txt", "updated\n"); err != nil {
+	if err := saveTestText(files, ctx, h.ID, "hello.txt", "updated\n"); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(filepath.Join(root, "hello.txt")); string(data) != "updated\n" {
@@ -171,7 +171,7 @@ func TestFTPFileServiceBrowseEditTransferAndDelete(t *testing.T) {
 	if err := os.WriteFile(uploadLocal, []byte("uploaded\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	report, err := files.UploadPaths(ctx, h.ID, "docs", []string{uploadLocal})
+	report, err := uploadTestPaths(files, ctx, h.ID, "docs", []string{uploadLocal})
 	if err != nil || len(report.Uploaded) != 1 {
 		t.Fatalf("UploadPaths = %+v, %v", report, err)
 	}
@@ -180,7 +180,7 @@ func TestFTPFileServiceBrowseEditTransferAndDelete(t *testing.T) {
 	}
 
 	downloadLocal := filepath.Join(t.TempDir(), "downloaded.txt")
-	if err := files.DownloadTo(ctx, h.ID, "docs/upload.txt", downloadLocal); err != nil {
+	if err := downloadTestFile(files, ctx, h.ID, "docs/upload.txt", downloadLocal); err != nil {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(downloadLocal); string(data) != "uploaded\n" {
@@ -188,7 +188,7 @@ func TestFTPFileServiceBrowseEditTransferAndDelete(t *testing.T) {
 	}
 
 	zipPath := filepath.Join(t.TempDir(), "docs.zip")
-	if err := files.DownloadFolder(ctx, h.ID, "docs", zipPath); err != nil {
+	if err := downloadTestFolder(files, ctx, h.ID, "docs", zipPath); err != nil {
 		t.Fatal(err)
 	}
 	zr, err := zip.OpenReader(zipPath)
@@ -257,7 +257,7 @@ func TestFTPWriteRevisionDetectsRemoteChange(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	h := saveTestFTPHost(t, d, host, port)
-	files := NewFiles(d.app)
+	files := NewFilesAt(d.app, "")
 	ctx := context.Background()
 	if err := os.WriteFile(filepath.Join(root, "race.txt"), []byte("original\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -269,7 +269,7 @@ func TestFTPWriteRevisionDetectsRemoteChange(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "race.txt"), []byte("outside\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := files.SaveTextRevision(ctx, h.ID, "race.txt", "mine\n", doc.Revision); !errors.Is(err, errRemoteChanged) {
+	if _, err := saveTestTextRevision(files, ctx, h.ID, "race.txt", "mine\n", doc.Revision); !errors.Is(err, errRemoteChanged) {
 		t.Fatalf("FTP save error = %v, want remote-changed", err)
 	}
 }

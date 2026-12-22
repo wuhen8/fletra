@@ -1,14 +1,12 @@
 package service
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/netip"
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
@@ -25,15 +23,6 @@ func (h *Hosts) List() []HostSummary {
 		out = append(out, h.app.Summary(hc))
 	}
 	return out
-}
-
-// Get returns one host.
-func (h *Hosts) Get(id string) (HostSummary, error) {
-	hc, err := h.app.Store.Host(id)
-	if err != nil {
-		return HostSummary{}, err
-	}
-	return h.app.Summary(hc), nil
 }
 
 // Save creates or updates a host and returns it. A password or passphrase is
@@ -427,28 +416,6 @@ func (h *Hosts) Remove(id string) error {
 	}
 	h.app.Hub.Disconnect(id)
 	return h.app.Store.DeleteHost(id)
-}
-
-// ChooseKey shows the system's open dialog for a private key.
-func (h *Hosts) ChooseKey(ctx context.Context) (string, error) {
-	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Parent: mygo.CallerWindow(ctx),
-		Title:  L("选择私钥文件"),
-		Filters: []mygo.FileFilter{
-			{Name: L("私钥"), Extensions: []string{"pem", "key", "ppk", "*"}},
-		},
-		ShowHiddenFiles: true,
-	})
-	if err != nil || len(paths) == 0 {
-		return "", err
-	}
-	return paths[0], nil
-}
-
-// Trust forgets a host's pinned key, so the next login accepts the key the
-// server presents.
-func (h *Hosts) Trust(id string) error {
-	return h.app.Hub.TrustHost(id)
 }
 
 // summary builds the safe view of a host.

@@ -16,7 +16,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/egoist/mygo"
 	"github.com/pkg/sftp"
 
 	"github.com/wuhen8/fletra/internal/atomicfile"
@@ -60,12 +59,6 @@ func (f *Files) ensure(ctx context.Context, hostID string) (*Connection, error) 
 		return f.app.Hub.Ensure(ctx, hostID)
 	}
 	return f.app.Hub.EnsureKey(ctx, hostID, f.connKey, nil)
-}
-
-// List returns a remote directory's entries. An empty path lists the home
-// directory.
-func (f *Files) List(ctx context.Context, hostID, dir string) (Directory, error) {
-	return f.ListAt(ctx, hostID, dir, "")
 }
 
 // ListAt lists a directory with an optional known home path. The UI passes
@@ -144,152 +137,6 @@ func (f *Files) ListAt(ctx context.Context, hostID, dir, knownHome string) (Dire
 		parent = path.Dir(real)
 	}
 	return Directory{Path: real, Home: home, Parent: parent, Entries: entries}, nil
-}
-
-// ChooseFiles shows the system's open dialog for files to upload.
-func (f *Files) ChooseFiles(ctx context.Context) ([]string, error) {
-	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Parent:   mygo.CallerWindow(ctx),
-		Title:    L("选择要上传的文件"),
-		Multiple: true,
-	})
-	return paths, err
-}
-
-// ChooseFolder shows the system's open dialog for a folder to upload.
-func (f *Files) ChooseFolder(ctx context.Context) (string, error) {
-	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Parent:    mygo.CallerWindow(ctx),
-		Title:     L("选择要上传的文件夹"),
-		Directory: true,
-	})
-	if err != nil || len(paths) == 0 {
-		return "", err
-	}
-	return paths[0], nil
-}
-
-// Download asks where to save a remote file and downloads it there. It
-// returns the chosen path, or "" when the user canceled.
-func (f *Files) Download(ctx context.Context, hostID, remotePath string) (string, error) {
-	if f.isFTPHost(hostID) {
-		return f.ftpDownloadCommand(ctx, hostID, remotePath)
-	}
-	client, owned, err := f.openTransferClient(ctx, hostID)
-	if err != nil {
-		return "", err
-	}
-	if owned {
-		defer client.Close()
-	}
-	stopCancel := CloseSFTPOnCancel(ctx, client)
-	defer stopCancel()
-	info, err := client.Stat(remotePath)
-	if err != nil {
-		return "", fmt.Errorf(L("文件不存在：%s"), remotePath)
-	}
-	if info.IsDir() {
-		name := path.Base(strings.TrimSuffix(remotePath, "/"))
-		if name == "." || name == "/" || name == "" {
-			name = "download"
-		}
-		savePath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-			Parent:      mygo.CallerWindow(ctx),
-			Title:       L("保存文件夹压缩包"),
-			DefaultPath: name + ".zip",
-		})
-		if err != nil || savePath == "" {
-			return "", err
-		}
-		if err := f.DownloadFolder(ctx, hostID, remotePath, savePath); err != nil {
-			return "", err
-		}
-		return savePath, nil
-	}
-	savePath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-		Parent:      mygo.CallerWindow(ctx),
-		Title:       L("保存到本地"),
-		DefaultPath: path.Base(remotePath),
-	})
-	if err != nil || savePath == "" {
-		return "", err
-	}
-	if err := f.DownloadTo(ctx, hostID, remotePath, savePath); err != nil {
-		return "", err
-	}
-	return savePath, nil
-}
-
-// DownloadTo saves a remote file to an explicit local path. The UI uses this
-// directly for both SFTP and FTP instead of going through a second save dialog.
-func (f *Files) DownloadTo(ctx context.Context, hostID, remotePath, localPath string) error {
-	if f.isFTPHost(hostID) {
-		client, err := f.openFTP(ctx, hostID)
-		if err != nil {
-			return err
-		}
-		defer client.Quit()
-		return ftpDownloadTo(ctx, client, remotePath, localPath)
-	}
-	client, owned, err := f.openTransferClient(ctx, hostID)
-	if err != nil {
-		return err
-	}
-	if owned {
-		defer client.Close()
-	}
-	return downloadTo(ctx, client, remotePath, localPath)
-}
-
-// Upload asks for files and uploads them to remoteDir on one host.
-func (f *Files) Upload(ctx context.Context, hostID, remoteDir string) (UploadReport, error) {
-	paths, err := f.ChooseFiles(ctx)
-	if err != nil {
-		return UploadReport{}, err
-	}
-	if len(paths) == 0 {
-		return UploadReport{}, nil
-	}
-	return f.UploadPaths(ctx, hostID, remoteDir, paths)
-}
-
-// UploadPaths uploads local files or folders to remoteDir without a dialog,
-// e.g. for files dropped on the page.
-func (f *Files) UploadPaths(ctx context.Context, hostID, remoteDir string, localPaths []string) (UploadReport, error) {
-	if f.isFTPHost(hostID) {
-		return ftpUploadPaths(ctx, f, hostID, remoteDir, localPaths)
-	}
-	if len(localPaths) == 0 {
-		return UploadReport{}, errors.New(L("没有要上传的文件"))
-	}
-	plan, err := buildUploadPlan(localPaths, remoteDir)
-	if err != nil {
-		return UploadReport{}, err
-	}
-	client, owned, err := f.openTransferClient(ctx, hostID)
-	if err != nil {
-		return UploadReport{}, err
-	}
-	if owned {
-		defer client.Close()
-	}
-	stopCancel := CloseSFTPOnCancel(ctx, client)
-	defer stopCancel()
-	report := UploadReport{}
-	for _, item := range plan {
-		if err := ctx.Err(); err != nil {
-			return report, err
-		}
-		if err := copyLocalToRemote(ctx, client, item.Local, item.Remote, nil); err != nil {
-			report.Failed = append(report.Failed, fmt.Sprintf("%s：%v", item.Local, err))
-			continue
-		}
-		report.Uploaded = append(report.Uploaded, item.Remote)
-	}
-	if len(report.Failed) > 0 {
-		return report, fmt.Errorf(L("%d 个文件上传失败"), len(report.Failed))
-	}
-	return report, nil
 }
 
 const maxEditableFileSize int64 = 32 << 20 // 32 MiB; the editor is line-oriented and the old 8 MiB limit rejected ordinary logs
@@ -374,25 +221,6 @@ func readRemoteTextBytes(client *sftp.Client, remotePath string) ([]byte, error)
 		return nil, errors.New(L("文件超过编辑上限 32 MB，请下载后编辑"))
 	}
 	return data, nil
-}
-
-// SaveText writes text back to a remote file. It opens an existing file
-// without O_CREATE, so servers that check directory permissions on create
-// still save files the login user owns, and keeps the inode's mode bits.
-// Some SFTP deployments are read-only even though the login shell can
-// write; when SFTP refuses the write, it falls back to cat over the
-// existing SSH connection, as vi would.
-func (f *Files) SaveText(ctx context.Context, hostID, remotePath, text string) error {
-	_, err := f.SaveTextRevision(ctx, hostID, remotePath, text, "")
-	return err
-}
-
-// SaveTextRevision is SaveText with an optional content revision. When
-// expectedRevision is non-empty, the file is read back before writing and the
-// save is refused if another program changed it after the editor loaded it.
-// It returns the revision of the bytes now on disk.
-func (f *Files) SaveTextRevision(ctx context.Context, hostID, remotePath, text, expectedRevision string) (string, error) {
-	return f.SaveTextRevisionEncoded(ctx, hostID, remotePath, text, textenc.TextEncodingUTF8, expectedRevision)
 }
 
 // SaveTextRevisionEncoded preserves the encoding detected when the file was
@@ -628,55 +456,6 @@ func (f *Files) writeTextViaShell(ctx context.Context, hostID, remotePath string
 		<-done
 		return ctx.Err()
 	}
-}
-
-// DownloadFolder writes a remote folder to a local ZIP archive, keeping the
-// folder's name as the archive root. It streams each file instead of
-// staging a full copy on disk.
-func (f *Files) DownloadFolder(ctx context.Context, hostID, remotePath, localZip string) error {
-	if f.isFTPHost(hostID) {
-		return ftpDownloadFolder(ctx, f, hostID, remotePath, localZip)
-	}
-	client, owned, err := f.openTransferClient(ctx, hostID)
-	if err != nil {
-		return err
-	}
-	if owned {
-		defer client.Close()
-	}
-	stopCancel := CloseSFTPOnCancel(ctx, client)
-	defer stopCancel()
-	info, err := client.Stat(remotePath)
-	if err != nil {
-		return fmt.Errorf(L("文件夹不存在：%s"), remotePath)
-	}
-	if !info.IsDir() {
-		return errors.New(L("这不是文件夹"))
-	}
-	root := strings.TrimSuffix(strings.TrimSpace(remotePath), "/")
-	if root == "" {
-		root = "/"
-	}
-	name := safeRemoteArchiveName(path.Base(root))
-	return atomicfile.WriteLocal(localZip, 0o644, func(dst *os.File) error {
-		zw := zip.NewWriter(dst)
-		rootHdr := &zip.FileHeader{Name: name + "/", Method: zip.Store}
-		rootHdr.SetMode(info.Mode())
-		rootHdr.Modified = info.ModTime()
-		if _, err := zw.CreateHeader(rootHdr); err != nil {
-			_ = zw.Close()
-			return fmt.Errorf(L("写入 ZIP 目录失败：%w"), err)
-		}
-		zipErr := zipRemoteFolder(ctx, client, zw, root, name, nil, nil)
-		closeErr := zw.Close()
-		if zipErr != nil {
-			return zipErr
-		}
-		if closeErr != nil {
-			return fmt.Errorf(L("写入 ZIP 失败：%w"), closeErr)
-		}
-		return nil
-	})
 }
 
 func zipRemoteFolder(ctx context.Context, client *sftp.Client, zw *zip.Writer, remoteDir, prefix string, progress func(rel string, n int64), check func() error) error {

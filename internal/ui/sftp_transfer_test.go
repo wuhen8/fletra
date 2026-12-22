@@ -15,7 +15,7 @@ func transferTestSetup(t *testing.T) (*App, string, *testSSH) {
 	app := newTestApp(t)
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "queue", Address: "127.0.0.1", Port: srv.port()})
-	if res := NewSessions(app).Connect(context.Background(), host.ID); !res.Ok {
+	if res := app.Hub.Connect(context.Background(), host.ID); !res.Ok {
 		t.Fatalf("connect: %s", res.Error)
 	}
 	t.Cleanup(func() { app.Close() })
@@ -30,7 +30,7 @@ func TestQueuedUploadPausesAndResumes(t *testing.T) {
 	if err := os.WriteFile(local, payload, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	files := NewFiles(app)
+	files := NewFilesAt(app, "")
 	state := newTransferState()
 	var pauseAt int64 = 900 * 1024
 	paused := false
@@ -98,7 +98,7 @@ func TestQueuedDownloadPausesAndResumes(t *testing.T) {
 		t.Fatal(err)
 	}
 	local := filepath.Join(t.TempDir(), "large.bin")
-	files := NewFiles(app)
+	files := NewFilesAt(app, "")
 	state := newTransferState()
 	paused := false
 	cb := transferCallbacks{
@@ -173,7 +173,7 @@ func TestUploadConflictsDetectsExistingTargets(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(srv.root, "upload", "existing.txt"), []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	files := NewFiles(app)
+	files := NewFilesAt(app, "")
 	conflicts, err := files.UploadConflicts(context.Background(), hostID, "upload", []string{local})
 	if err != nil {
 		t.Fatal(err)
@@ -313,7 +313,7 @@ func TestQueuedUploadDiscardsStalePartial(t *testing.T) {
 	if err := os.WriteFile(local, payload, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	files := NewFiles(app)
+	files := NewFilesAt(app, "")
 	state := newTransferState()
 	paused := false
 	cb := transferCallbacks{

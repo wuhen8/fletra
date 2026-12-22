@@ -22,14 +22,14 @@ func TestHostUsesSelectedCredential(t *testing.T) {
 		Name: "cred-host", Address: "127.0.0.1", Port: srv.port(),
 		Username: "ignored", AuthMode: AuthPassword, CredentialID: cred.ID,
 	})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("credential login failed: %s", res.Error)
 	}
 	if res.Auth != "password" || res.AuthSource != "credential" {
 		t.Fatalf("auth = %s/%s, want password/credential", res.Auth, res.AuthSource)
 	}
-	got, err := NewHosts(app).Get(host.ID)
+	got, err := testHostSummary(app, host.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestDeleteCredentialDetachesHosts(t *testing.T) {
 	if err := NewCredentials(app).Remove(cred.ID); err != nil {
 		t.Fatal(err)
 	}
-	got, err := NewHosts(app).Get(host.ID)
+	got, err := testHostSummary(app, host.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

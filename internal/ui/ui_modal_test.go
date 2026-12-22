@@ -3,6 +3,7 @@ package ui
 import (
 	"testing"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -59,5 +60,37 @@ func TestModalFooterStaysVisibleInShortWindows(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestPickerResultDoesNotLeakIntoReopenedHostForm(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	opened := make(chan struct{})
+	release := make(chan struct{})
+	oldOpen := mygoDialogOpenFile
+	mygoDialogOpenFile = func(mygo.OpenDialogOptions) ([]string, error) {
+		close(opened)
+		<-release
+		return []string{"/old/key"}, nil
+	}
+	defer func() { mygoDialogOpenFile = oldOpen }()
+
+	d.openNewHost()
+	seq := d.hostFormSeq
+	checked := make(chan struct{})
+	d.pickKey(&d.hostForm.KeyPath, func() bool {
+		defer close(checked)
+		return d.hostModal && d.hostFormSeq == seq
+	})
+	<-opened
+	d.openNewHost()
+	close(release)
+	<-checked
+	d.uiMu.Lock()
+	keyPath := d.hostForm.KeyPath
+	d.uiMu.Unlock()
+	if keyPath != "" {
+		t.Fatalf("stale picker wrote %q into the reopened form", keyPath)
 	}
 }

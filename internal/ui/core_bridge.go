@@ -44,7 +44,6 @@ type (
 	Files       = svc.Files
 	Batch       = svc.Batch
 	Credentials = svc.Credentials
-	Sessions    = svc.Sessions
 
 	Config              = core.Config
 	CredentialConfig    = core.CredentialConfig
@@ -217,15 +216,11 @@ func hostAddress(hc HostConfig) string { return core.HostAddress(hc) }
 
 func NewHosts(app *App) *Hosts { return svc.NewHosts(app) }
 
-func NewFiles(app *App) *Files { return svc.NewFiles(app) }
-
 func NewFilesAt(app *App, key string) *Files { return svc.NewFilesAt(app, key) }
 
 func NewBatch(app *App) *Batch { return svc.NewBatch(app) }
 
 func NewCredentials(app *App) *Credentials { return svc.NewCredentials(app) }
-
-func NewSessions(app *App) *Sessions { return svc.NewSessions(app) }
 
 func NewTransferState() *TransferState { return svc.NewTransferState() }
 

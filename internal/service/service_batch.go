@@ -10,7 +10,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/wuhen8/fletra/internal/auth"
 )
 
@@ -28,12 +27,6 @@ func (b *Batch) concurrency() int {
 		n = 32
 	}
 	return n
-}
-
-// Connect logs in to every host, in parallel, and streams one result per
-// host as it completes.
-func (b *Batch) Connect(ctx context.Context, hostIDs []string, override *auth.Override, results *mygo.Channel[ConnectResult]) error {
-	return b.connectAll(ctx, hostIDs, override, results.Send)
 }
 
 func (b *Batch) connectAll(ctx context.Context, hostIDs []string, override *auth.Override, emit func(ConnectResult) error) error {
@@ -70,15 +63,6 @@ func (b *Batch) connectAll(ctx context.Context, hostIDs []string, override *auth
 	}
 	wg.Wait()
 	return nil
-}
-
-// Exec runs a command on every host and streams its output.
-func (b *Batch) Exec(ctx context.Context, hostIDs []string, command string, events *mygo.Channel[ExecEvent]) error {
-	return b.execAll(ctx, hostIDs, command, events.Send)
-}
-
-func (b *Batch) execAll(ctx context.Context, hostIDs []string, command string, emit func(ExecEvent) error) error {
-	return b.execAllAs(ctx, hostIDs, command, ExecAsUser, emit)
 }
 
 func (b *Batch) execAllAs(ctx context.Context, hostIDs []string, command, as string, emit func(ExecEvent) error) error {
@@ -139,17 +123,6 @@ func (b *Batch) execAllAs(ctx context.Context, hostIDs []string, command, as str
 	}
 	wg.Wait()
 	return nil
-}
-
-// Upload copies local files or folders to remoteDir on every host. It keeps
-// the historical overwrite behavior; interactive callers use
-// uploadAllWithOverwrite so an accidental overwrite can be refused.
-func (b *Batch) Upload(ctx context.Context, hostIDs []string, remoteDir string, localPaths []string, events *mygo.Channel[UploadEvent]) error {
-	return b.uploadAll(ctx, hostIDs, remoteDir, localPaths, events.Send)
-}
-
-func (b *Batch) uploadAll(ctx context.Context, hostIDs []string, remoteDir string, localPaths []string, emit func(UploadEvent) error) error {
-	return b.uploadAllWithOverwrite(ctx, hostIDs, remoteDir, localPaths, true, emit)
 }
 
 func (b *Batch) uploadAllWithOverwrite(ctx context.Context, hostIDs []string, remoteDir string, localPaths []string, overwrite bool, emit func(UploadEvent) error) error {

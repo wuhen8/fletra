@@ -90,7 +90,7 @@ func TestTaskRunAutoTrustsUnknownHostKey(t *testing.T) {
 	if err := d.app.Store.RememberKnownHost(addr, "SHA256:stale-fingerprint"); err != nil {
 		t.Fatal(err)
 	}
-	res := NewSessions(d.app).Connect(context.Background(), host.ID)
+	res := d.app.Hub.Connect(context.Background(), host.ID)
 	if res.Ok || !res.HostKeyChanged {
 		t.Fatalf("normal connection should still reject a changed key, got %+v", res)
 	}

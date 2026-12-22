@@ -109,7 +109,7 @@ func TestCertificateLogin(t *testing.T) {
 		Name: "cert", Address: "127.0.0.1", Port: srv.port(),
 		Username: "tester", AuthMode: AuthKey, KeyPath: keyPath,
 	})
-	res := NewSessions(app).Connect(context.Background(), host.ID)
+	res := app.Hub.Connect(context.Background(), host.ID)
 	if !res.Ok {
 		t.Fatalf("certificate login failed: %s", res.Error)
 	}

@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/jlaffaye/ftp"
 
 	"github.com/wuhen8/fletra/internal/atomicfile"
@@ -578,45 +577,4 @@ func zipFTPFolder(ctx context.Context, client *ftp.ServerConn, zw *zip.Writer, r
 		}
 	}
 	return nil
-}
-
-func (f *Files) ftpDownloadCommand(ctx context.Context, hostID, remotePath string) (string, error) {
-	client, err := f.openFTP(ctx, hostID)
-	if err != nil {
-		return "", err
-	}
-	info, err := ftpEntryInfo(client, remotePath)
-	_ = client.Quit()
-	if err != nil {
-		return "", fmt.Errorf(L("文件不存在：%s"), remotePath)
-	}
-	if ftpIsDir(info) {
-		name := path.Base(strings.TrimSuffix(remotePath, "/"))
-		if name == "." || name == "/" || name == "" {
-			name = "download"
-		}
-		savePath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-			Parent:      mygo.CallerWindow(ctx),
-			Title:       L("保存文件夹压缩包"),
-			DefaultPath: name + ".zip",
-		})
-		if err != nil || savePath == "" {
-			return "", err
-		}
-		return savePath, ftpDownloadFolder(ctx, f, hostID, remotePath, savePath)
-	}
-	savePath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-		Parent:      mygo.CallerWindow(ctx),
-		Title:       L("保存到本地"),
-		DefaultPath: path.Base(remotePath),
-	})
-	if err != nil || savePath == "" {
-		return "", err
-	}
-	client, err = f.openFTP(ctx, hostID)
-	if err != nil {
-		return "", err
-	}
-	defer client.Quit()
-	return savePath, ftpDownloadTo(ctx, client, remotePath, savePath)
 }

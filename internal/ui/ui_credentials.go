@@ -176,7 +176,8 @@ func (d *desk) credentialModalView() {
 				ui.Row().Style(s.Gap(8)).Children(func() {
 					d.textField(&f.KeyPath).Placeholder(L("例如 ~/.ssh/id_ed25519")).Style(s.Height(34), s.Grow(1)).Label(L("私钥文件"))
 					ui.Button(L("浏览…")).OnClick(func() {
-						d.pickKey(&f.KeyPath)
+						seq := d.credFormSeq
+						d.pickKey(&f.KeyPath, func() bool { return d.credModal && d.credFormSeq == seq })
 					})
 				})
 			})
@@ -184,7 +185,8 @@ func (d *desk) credentialModalView() {
 				ui.Row().Style(s.Gap(8)).Children(func() {
 					d.textField(&f.CertificatePath).Placeholder(L("CA 签发的 OpenSSH 证书")).Style(s.Height(34), s.Grow(1)).Label(L("SSH 证书"))
 					ui.Button(L("浏览…")).OnClick(func() {
-						d.pickCertificate(&f.CertificatePath)
+						seq := d.credFormSeq
+						d.pickCertificate(&f.CertificatePath, func() bool { return d.credModal && d.credFormSeq == seq })
 					})
 				})
 			}).Description(L("证书与私钥配套；留空时自动读取私钥同目录的 -cert.pub。"))
