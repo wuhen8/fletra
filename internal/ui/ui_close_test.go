@@ -113,7 +113,7 @@ func TestIdleLocalTabClosesWithoutPrompt(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	defer d.closeAllLocalTerminals()
-	sh, err := localshell.StartLocalShell("/bin/sh", 80, 24)
+	sh, err := localshell.StartLocalShellSpec(localshell.Choice{Path: "/bin/sh", Args: []string{"-i"}}, 80, 24)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestBusyLocalTabPrompts(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	defer d.closeAllLocalTerminals()
-	sh, err := localshell.StartLocalShell("/bin/sh", 80, 24)
+	sh, err := localshell.StartLocalShellSpec(localshell.Choice{Path: "/bin/sh", Args: []string{"-i"}}, 80, 24)
 	if err != nil {
 		t.Fatal(err)
 	}

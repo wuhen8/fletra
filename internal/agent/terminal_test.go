@@ -102,7 +102,7 @@ func TestAgentPtyTokenBindsEveryField(t *testing.T) {
 		Ts:   time.Now().Unix(), Nonce: "n1",
 	}
 	req = agentproto.SignPtyCommand(priv, req)
-	if !agentproto.VerifyCommand(pub, req) {
+	if !verifyCommand(pub, req) {
 		t.Fatal("pty signature did not verify")
 	}
 	if req.Cmd != agentproto.PtyRequestToken(req) {
@@ -154,7 +154,7 @@ func TestAgentTerminalOpenInputOutputAndClose(t *testing.T) {
 		t.Fatal("input token does not bind fields")
 	}
 	key, _ := hub.ensureMasterKey()
-	if !agentproto.VerifyCommand(key.Public().(ed25519.PublicKey), input) {
+	if !verifyCommand(key.Public().(ed25519.PublicKey), input) {
 		t.Fatal("input signature did not verify")
 	}
 	data, _ := base64.StdEncoding.DecodeString(input.Data)

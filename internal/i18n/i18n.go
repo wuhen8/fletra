@@ -139,13 +139,6 @@ func labelIs(label, source string) bool {
 
 func CurrentLocale() string { return currentLocale() }
 
-func HasHan(s string) bool { return hasHan(s) }
-
-func LookupEnglish(source string) (string, bool) {
-	v, ok := localeMessages[LanguageEnglish][source]
-	return v, ok
-}
-
 func LabelIs(label, source string) bool { return labelIs(label, source) }
 
 func hasHan(s string) bool {

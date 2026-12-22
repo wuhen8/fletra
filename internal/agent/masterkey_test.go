@@ -39,7 +39,7 @@ func TestAgentMasterKeyManualImport(t *testing.T) {
 	}
 	req := agentproto.AgentCommandRequest{Cmd: "uname -a", Ts: time.Now().Unix(), Nonce: "test-nonce"}
 	req.Sign = agentproto.SignCommand(stored, req)
-	if !agentproto.VerifyCommand(priv.Public().(ed25519.PublicKey), req) {
+	if !verifyCommand(priv.Public().(ed25519.PublicKey), req) {
 		t.Fatal("a command signed with the imported key is not accepted by the old public key")
 	}
 

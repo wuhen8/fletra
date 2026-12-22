@@ -11,6 +11,7 @@ import (
 	"github.com/creack/pty"
 	"golang.org/x/sys/unix"
 
+	"github.com/wuhen8/fletra/internal/core"
 	"github.com/wuhen8/fletra/internal/serialport"
 )
 
@@ -75,7 +76,7 @@ func TestSerialTerminalRoundTrip(t *testing.T) {
 
 	d := newTestDesk(t)
 	defer d.app.Close()
-	h := NewHub(d.app.Store)
+	h := core.NewHub(d.app.Store)
 	defer h.DisconnectAll()
 	host := saveTestHost(t, d, HostInput{
 		Name: "serial", Protocol: ProtocolSerial, SerialPort: device,

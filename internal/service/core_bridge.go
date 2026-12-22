@@ -6,6 +6,7 @@ import (
 	"github.com/pkg/sftp"
 
 	"github.com/wuhen8/fletra/internal/core"
+	"github.com/wuhen8/fletra/internal/store"
 )
 
 // Type aliases keep the UI and orchestration package on the core domain types
@@ -96,19 +97,19 @@ var (
 
 func L(format string, args ...any) string { return core.L(format, args...) }
 
-func hostPasswordKey(id string) string { return core.HostPasswordKey(id) }
+func hostPasswordKey(id string) string { return store.HostPasswordKey(id) }
 
-func hostPassphraseKey(id string) string { return core.HostPassphraseKey(id) }
+func hostPassphraseKey(id string) string { return store.HostPassphraseKey(id) }
 
-func hostRootPasswordKey(id string) string { return core.HostRootPasswordKey(id) }
+func hostRootPasswordKey(id string) string { return store.HostRootPasswordKey(id) }
 
-func hostProxyPasswordKey(id string) string { return core.HostProxyPasswordKey(id) }
+func hostProxyPasswordKey(id string) string { return store.HostProxyPasswordKey(id) }
 
-func credentialPasswordKey(id string) string { return core.CredentialPasswordKey(id) }
+func credentialPasswordKey(id string) string { return store.CredentialPasswordKey(id) }
 
-func credentialPassphraseKey(id string) string { return core.CredentialPassphraseKey(id) }
+func credentialPassphraseKey(id string) string { return store.CredentialPassphraseKey(id) }
 
-func newCredentialID() string { return core.NewCredentialID() }
+func newCredentialID() string { return store.NewCredentialID() }
 
 func expandHome(p string) string { return core.ExpandHome(p) }
 
@@ -120,6 +121,6 @@ func CloseSFTPOnCancel(ctx context.Context, client *sftp.Client) func() bool {
 
 func normalizeGroupName(name string) string { return core.NormalizeGroupName(name) }
 
-func newHostID() string { return core.NewHostID() }
+func newHostID() string { return store.NewHostID() }
 
 func touch(h *HostConfig) { core.TouchHost(h) }

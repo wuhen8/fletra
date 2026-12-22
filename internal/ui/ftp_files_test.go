@@ -14,6 +14,7 @@ import (
 
 	filedriver "github.com/goftp/file-driver"
 	goftp "github.com/goftp/server"
+	"github.com/wuhen8/fletra/internal/store"
 )
 
 func startTestFTPServer(t *testing.T, root string) (host string, port int) {
@@ -87,7 +88,7 @@ func TestFTPHostSaveAndSummary(t *testing.T) {
 	if hc.Username != "deploy" || hc.AuthMode != AuthAuto || hc.ProxyJump != "" {
 		t.Fatalf("stored FTP host = %+v", hc)
 	}
-	if got := d.app.Store.Vault().Get(hostPasswordKey(host.ID)); got != "s3cret" {
+	if got := d.app.Store.Vault().Get(store.HostPasswordKey(host.ID)); got != "s3cret" {
 		t.Fatalf("vault password = %q", got)
 	}
 	if hostAddr(host) != "ftp.example.com" || hostProtocolLine(host) != "FTP · deploy@ftp.example.com" {
@@ -246,7 +247,7 @@ func TestChangingProtocolClearsOldHostPassword(t *testing.T) {
 	if ftp.HasPassword {
 		t.Fatalf("FTP host kept the old SSH password: %+v", ftp)
 	}
-	if got := d.app.Store.Vault().Get(hostPasswordKey(ssh.ID)); got != "" {
+	if got := d.app.Store.Vault().Get(store.HostPasswordKey(ssh.ID)); got != "" {
 		t.Fatalf("old SSH password still in vault: %q", got)
 	}
 }

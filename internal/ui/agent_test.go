@@ -44,11 +44,11 @@ func TestAgentSignAndVerify(t *testing.T) {
 	priv := ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))
 	req := agentproto.AgentCommandRequest{ID: "c_1", Cmd: "uname -a", Ts: time.Now().Unix(), Nonce: "n1"}
 	req.Sign = agentproto.SignCommand(priv, req)
-	if !agentproto.VerifyCommand(priv.Public().(ed25519.PublicKey), req) {
+	if !verifyAgentCommand(priv.Public().(ed25519.PublicKey), req) {
 		t.Fatal("signature did not verify")
 	}
 	req.Cmd = "uname -a; reboot"
-	if agentproto.VerifyCommand(priv.Public().(ed25519.PublicKey), req) {
+	if verifyAgentCommand(priv.Public().(ed25519.PublicKey), req) {
 		t.Fatal("tampered command verified")
 	}
 }

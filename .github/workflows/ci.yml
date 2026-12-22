@@ -26,11 +26,25 @@ jobs:
           cache: true
       - name: go vet
         run: go vet ./...
+      - name: install staticcheck and govulncheck
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+      - name: staticcheck
+        run: staticcheck ./...
+      - name: govulncheck
+        run: govulncheck ./...
       - name: go test
         run: go test ./...
       - name: agent go vet
         working-directory: agent
         run: go vet ./...
+      - name: agent staticcheck
+        working-directory: agent
+        run: staticcheck ./...
+      - name: agent govulncheck
+        working-directory: agent
+        run: govulncheck ./...
       - name: agent go test
         working-directory: agent
         run: go test ./...
@@ -46,6 +60,9 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: go test -race
+        run: go test -race ./...
+      - name: agent go test -race
+        working-directory: agent
         run: go test -race ./...
 
   build:

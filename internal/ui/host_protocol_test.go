@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/core"
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
@@ -101,7 +102,7 @@ func TestTelnetTerminalNegotiatesAndCarriesData(t *testing.T) {
 	}()
 
 	d := newTestDesk(t)
-	h := NewHub(d.app.Store)
+	h := core.NewHub(d.app.Store)
 	defer h.DisconnectAll()
 	port := ln.Addr().(*net.TCPAddr).Port
 	host := saveTestHost(t, d, HostInput{Name: "telnet", Protocol: ProtocolTelnet, Address: "127.0.0.1", Port: port})

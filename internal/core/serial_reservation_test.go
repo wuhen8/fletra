@@ -1,4 +1,4 @@
-package ui
+package core
 
 import (
 	"path/filepath"
@@ -15,7 +15,7 @@ func TestSerialPortReservation(t *testing.T) {
 		t.Fatal("second reservation unexpectedly succeeded")
 	}
 	release()
-	release() // idempotent: finish and Close can both run
+	release()
 	release2, err := reserveSerialPort(device)
 	if err != nil {
 		t.Fatalf("reservation after release: %v", err)

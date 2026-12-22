@@ -38,15 +38,11 @@ func normalizeGroupName(name string) string { return store.NormalizeGroupName(na
 
 func groupDisplayName(name string) string { return store.GroupDisplayName(name) }
 
-func newHostID() string { return store.NewHostID() }
-
 func newCommandBlockID() string { return store.NewCommandBlockID() }
 
 func newOrchestrationID() string { return store.NewOrchestrationID() }
 
 func newTaskID() string { return store.NewTaskID() }
-
-func newCredentialID() string { return store.NewCredentialID() }
 
 func hostPasswordKey(id string) string { return store.HostPasswordKey(id) }
 
@@ -54,12 +50,6 @@ func hostPassphraseKey(id string) string    { return store.HostPassphraseKey(id)
 func hostProxyPasswordKey(id string) string { return store.HostProxyPasswordKey(id) }
 
 func hostRootPasswordKey(id string) string { return store.HostRootPasswordKey(id) }
-
-func credentialPasswordKey(id string) string { return store.CredentialPasswordKey(id) }
-
-func credentialPassphraseKey(id string) string { return store.CredentialPassphraseKey(id) }
-
-func mqttPasswordKey() string { return store.MQTTPasswordKey() }
 
 func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
 	return store.WriteFileAtomic(path, data, mode)

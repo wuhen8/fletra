@@ -13,7 +13,7 @@ func seedLocalShot(t *testing.T) *desk {
 	ls := d.addLocalSession()
 	d.currentLocal = ls.ID
 	d.screen = screenLocal
-	ls.ShellPath = localshell.LocalShellPathFor("bash")
+	ls.ShellPath = localshell.LocalShellSpecFor("bash").Path
 	ls.Term = newTermState()
 	ls.Term.shell = shotTermWriter{}
 	ls.Term.emu.WriteString("$ whoami\r\nuser\r\n$ pwd\r\n/Users/user\r\n$ ")

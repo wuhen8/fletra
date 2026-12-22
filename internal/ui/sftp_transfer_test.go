@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -51,7 +52,7 @@ func TestQueuedUploadPausesAndResumes(t *testing.T) {
 	if err == nil || !isTransferError(err, errTransferPaused) {
 		t.Fatalf("first upload err = %v, report=%+v", err, report)
 	}
-	part := remoteTransferPart(filepath.Join("upload", "large.bin"), 7, state.CurrentGeneration())
+	part := filepath.Join("upload", fmt.Sprintf(".large.bin.fletra-part-7-%d", state.CurrentGeneration()))
 	if state.CurrentGeneration() != 1 {
 		t.Fatalf("generation = %d", state.CurrentGeneration())
 	}
@@ -118,7 +119,7 @@ func TestQueuedDownloadPausesAndResumes(t *testing.T) {
 	if err == nil || !isTransferError(err, errTransferPaused) {
 		t.Fatalf("first download err = %v", err)
 	}
-	part := localTransferPart(local, 9, state.CurrentGeneration())
+	part := local + fmt.Sprintf(".fletra-part-9-%d", state.CurrentGeneration())
 	info, statErr := os.Stat(part)
 	if statErr != nil {
 		t.Fatalf("local partial missing: %v", statErr)

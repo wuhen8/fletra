@@ -13,16 +13,11 @@ import (
 	"github.com/wuhen8/fletra/internal/i18n"
 )
 
-// Run runs a command and streams its output. The exit code is
-// returned even when the command exits non-zero; err reports a failure to
-// start or a broken connection.
-func Run(ctx context.Context, client *ssh.Client, command string, onChunk func(kind string, data []byte), start time.Time) (int, error) {
-	return RunStarted(ctx, client, command, nil, onChunk, start, nil)
-}
-
-// RunStarted is Run with a callback fired only after the
-// remote command was accepted by Start. Orchestration uses it to distinguish
-// "executed but failed" from "never executed".
+// RunStarted runs a command and streams its output. The exit code is returned
+// even when the command exits non-zero; err reports a failure to start or a
+// broken connection. onStarted fires only after the remote command was
+// accepted by Start so orchestration can distinguish "executed but failed"
+// from "never executed".
 func RunStarted(ctx context.Context, client *ssh.Client, command string, stdin []byte, onChunk func(kind string, data []byte), start time.Time, onStarted func()) (int, error) {
 	sess, err := client.NewSession()
 	if err != nil {

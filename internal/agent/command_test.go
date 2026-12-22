@@ -34,7 +34,7 @@ func (f *fakeMQTTClient) Publish(topic string, qos byte, retained bool, payload 
 	f.lastReq = req
 	key, err := f.hub.ensureMasterKey()
 	if err == nil {
-		f.sigValid = agentproto.VerifyCommand(key.Public().(ed25519.PublicKey), req)
+		f.sigValid = verifyCommand(key.Public().(ed25519.PublicKey), req)
 	}
 	result, _ := json.Marshal(agentproto.AgentCommandResult{ID: req.ID, Output: "hello\n", ExitCode: 0, DurationMs: 5})
 	f.hub.handleResult(result)

@@ -6,10 +6,10 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/wuhen8/fletra/internal/i18n"
 	svc "github.com/wuhen8/fletra/internal/service"
 
 	"github.com/wuhen8/fletra/internal/core"
+	"github.com/wuhen8/fletra/internal/store"
 )
 
 // Type aliases keep the UI and orchestration package on the core domain types
@@ -130,8 +130,6 @@ var (
 
 func NewApp(dir string) (*App, error) { return core.NewApp(dir) }
 
-func NewHub(store *Store) *Hub { return core.NewHub(store) }
-
 func L(format string, args ...any) string { return core.L(format, args...) }
 
 func SetLanguage(lang string) { core.SetLanguage(lang) }
@@ -172,15 +170,7 @@ func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
 	return core.WriteFileAtomic(path, data, mode)
 }
 
-func mqttPasswordKey() string { return core.MQTTPasswordKey() }
-
-func hostPasswordKey(id string) string { return core.HostPasswordKey(id) }
-
-func hostRootPasswordKey(id string) string { return core.HostRootPasswordKey(id) }
-
-func credentialPasswordKey(id string) string { return core.CredentialPasswordKey(id) }
-
-func newCredentialID() string { return core.NewCredentialID() }
+func mqttPasswordKey() string { return store.MQTTPasswordKey() }
 
 func expandHome(p string) string { return core.ExpandHome(p) }
 
@@ -205,14 +195,6 @@ func languageCode(label string) string { return core.LanguageCode(label) }
 func currentLocale() string { return core.CurrentLocale() }
 
 func newTransferState() *TransferState { return NewTransferState() }
-
-func hasHan(s string) bool { return i18n.HasHan(s) }
-
-func englishTranslation(source string) (string, bool) { return i18n.LookupEnglish(source) }
-
-func reserveSerialPort(device string) (func(), error) { return core.ReserveSerialPort(device) }
-
-func hostAddress(hc HostConfig) string { return core.HostAddress(hc) }
 
 func NewHosts(app *App) *Hosts { return svc.NewHosts(app) }
 
@@ -251,11 +233,3 @@ var (
 	errTransferPaused    = svc.ErrTransferPaused
 	errTransferCancelled = svc.ErrTransferCancelled
 )
-
-func remoteTransferPart(remote string, taskID, generation int) string {
-	return svc.RemoteTransferPart(remote, taskID, generation)
-}
-
-func localTransferPart(local string, taskID, generation int) string {
-	return svc.LocalTransferPart(local, taskID, generation)
-}

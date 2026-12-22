@@ -203,14 +203,6 @@ func randomHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-func VerifyCommand(pub ed25519.PublicKey, req AgentCommandRequest) bool {
-	sig, err := hex.DecodeString(req.Sign)
-	if err != nil {
-		return false
-	}
-	return ed25519.Verify(pub, []byte(SigningData(req.Cmd, req.Ts, req.Nonce)), sig)
-}
-
 func NewCommandID() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)

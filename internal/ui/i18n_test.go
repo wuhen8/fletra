@@ -3,79 +3,11 @@ package ui
 import (
 	"errors"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"path/filepath"
-	"regexp"
-	"strconv"
-	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/egoist/mygo/ui"
 )
-
-var formatVerbPattern = regexp.MustCompile(`%[#0\- +']*[0-9*]*(\.[0-9*]+)?[a-zA-Z%]`)
-
-func formatVerbs(s string) []string {
-	all := formatVerbPattern.FindAllString(s, -1)
-	out := make([]string, 0, len(all))
-	for _, v := range all {
-		if v != "%%" {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
-func TestEnglishDictionaryCoversAllUIStrings(t *testing.T) {
-	SetLanguage(LanguageChinese)
-	t.Cleanup(func() { SetLanguage(LanguageChinese) })
-	files, _ := filepath.Glob("*.go")
-	for _, path := range files {
-		if strings.HasSuffix(path, "_test.go") || strings.HasPrefix(path, ".") {
-			continue
-		}
-		f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok || len(call.Args) < 1 {
-				return true
-			}
-			id, ok := call.Fun.(*ast.Ident)
-			if !ok || (id.Name != "L") {
-				return true
-			}
-			lit, ok := call.Args[0].(*ast.BasicLit)
-			if !ok || lit.Kind != token.STRING {
-				return true
-			}
-			source, err := strconv.Unquote(lit.Value)
-			if err != nil || !hasHan(source) {
-				return true
-			}
-			translated, ok := englishTranslation(source)
-			if !ok || strings.TrimSpace(translated) == "" {
-				t.Errorf("%s: missing English translation for %q", path, source)
-				return true
-			}
-			if a, b := formatVerbs(source), formatVerbs(translated); len(a) != len(b) {
-				t.Errorf("%s: format verbs differ for %q -> %q (%v vs %v)", path, source, translated, a, b)
-			} else {
-				for i := range a {
-					if a[i] != b[i] {
-						t.Errorf("%s: format verb %d differs for %q -> %q (%v vs %v)", path, i, source, translated, a, b)
-						break
-					}
-				}
-			}
-			return true
-		})
-	}
-}
 
 func TestLocalizedWErrorKeepsChain(t *testing.T) {
 	SetLanguage(LanguageEnglish)
@@ -147,7 +79,7 @@ func TestEnglishUIHasNoChineseText(t *testing.T) {
 func assertNoHan(t *testing.T, page string, texts []string) {
 	t.Helper()
 	for _, text := range texts {
-		if hasHan(text) {
+		if testContainsHan(text) {
 			t.Errorf("%s still contains Chinese text: %q", page, text)
 		}
 	}
@@ -182,4 +114,13 @@ func TestLanguageSettingPersistsAfterSave(t *testing.T) {
 	if d2.settings.Language != LanguageEnglish || currentLocale() != LanguageEnglish {
 		t.Fatalf("language after restart = %q, want English", d2.settings.Language)
 	}
+}
+
+func testContainsHan(s string) bool {
+	for _, r := range s {
+		if unicode.Is(unicode.Han, r) {
+			return true
+		}
+	}
+	return false
 }

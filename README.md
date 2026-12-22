@@ -61,13 +61,15 @@ go tool mygo build -platform windows/amd64
 ## 开发检查
 
 ```bash
-make test      # 全量测试
-make race      # 竞争检测，耗时约 4-5 分钟
-make vet       # go vet
-make ci        # test + vet
+make test         # 全量测试
+make race         # 竞争检测，耗时约 4-5 分钟
+make vet          # go vet
+make staticcheck  # staticcheck（主模块 + agent）
+make govulncheck  # 依赖漏洞扫描（主模块 + agent）
+make ci           # vet + staticcheck + govulncheck + test + race + agent
 ```
 
-`.github/workflows/ci.yml` 会在 push 和 pull request 时运行 `test`、`vet`、`race`，并交叉构建 macOS arm64、Linux amd64、Windows amd64 三个包。
+`.github/workflows/ci.yml` 会在 push 和 pull request 时运行 `test`、`vet`、`staticcheck`、`govulncheck`、`race`（含 Agent 模块），并交叉构建 macOS arm64、Linux amd64、Windows amd64 三个包。
 
 ## 数据与安全
 

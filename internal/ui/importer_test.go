@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"github.com/wuhen8/fletra/internal/hostimport"
+	"github.com/wuhen8/fletra/internal/store"
 	"os"
 	"path/filepath"
 	"strings"
@@ -191,7 +192,7 @@ func TestRootExecutionUsesSuAndKeepsPassword(t *testing.T) {
 	if !h.HasRootPassword || h.Username != "alice" {
 		t.Fatalf("summary = %+v", h)
 	}
-	if got := app.Store.Vault().Get(hostRootPasswordKey(h.ID)); got != "rootpw" {
+	if got := app.Store.Vault().Get(store.HostRootPasswordKey(h.ID)); got != "rootpw" {
 		t.Fatalf("vault root password = %q", got)
 	}
 	if !containsString(app.Store.Groups(), "生产") {

@@ -89,13 +89,6 @@ func LocalShellPath() string {
 	return "/bin/sh"
 }
 
-// LocalShellPathFor resolves the executable for a preferred shell. An empty
-// or unknown preference keeps the system login shell, so an install without
-// the requested shell still opens a usable terminal.
-func LocalShellPathFor(preferred string) string {
-	return LocalShellSpecFor(preferred).Path
-}
-
 // StartWithArgs is the single launch path used by both legacy
 // callers that only know a path and the settings page that has a scanned
 // shell specification.
@@ -147,16 +140,6 @@ func StartWithArgs(path string, args []string, cols, rows int, extraEnv ...strin
 	go sh.waitProcess()
 	go sh.pump()
 	return sh, nil
-}
-
-// StartLocalShell launches an interactive shell from a path alone. The
-// settings page uses StartLocalShellSpec so Git Bash, Nushell and WSL can
-// carry their own startup arguments.
-func StartLocalShell(path string, cols, rows int, extraEnv ...string) (*LocalShell, error) {
-	if path == "" {
-		path = LocalShellPath()
-	}
-	return StartWithArgs(path, localShellStartArgs(path), cols, rows, extraEnv...)
 }
 
 func StartLocalShellSpec(spec Choice, cols, rows int, extraEnv ...string) (*LocalShell, error) {

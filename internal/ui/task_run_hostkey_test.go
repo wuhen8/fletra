@@ -2,7 +2,9 @@ package ui
 
 import (
 	"context"
+	"net"
 	"path/filepath"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,7 +20,7 @@ func TestTaskRunAutoTrustsUnknownHostKey(t *testing.T) {
 		Username: "tester", AuthMode: AuthAuto,
 	})
 	d.reloadHosts()
-	addr := hostAddress(HostConfig{Address: "127.0.0.1", Port: srv.port(), Protocol: ProtocolSSH})
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(srv.port()))
 	if known := d.app.Store.KnownHost(addr); known != "" {
 		t.Fatalf("test host already has a pinned key: %q", known)
 	}

@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"log"
 	"math"
 	"net"
@@ -491,7 +491,7 @@ func NewTLSConfig() *tls.Config {
 	cfg := &tls.Config{InsecureSkipVerify: true}
 	if CaCertPath != "" {
 		certPool := x509.NewCertPool()
-		ca, err := ioutil.ReadFile(CaCertPath)
+		ca, err := os.ReadFile(CaCertPath)
 		if err == nil && certPool.AppendCertsFromPEM(ca) {
 			cfg.RootCAs = certPool
 			cfg.InsecureSkipVerify = false
@@ -700,7 +700,7 @@ func fetchPublicIP(networkType, url string) string {
 	}
 	defer resp.Body.Close()
 
-	body, err := ioutil.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return ""
 	}

@@ -19,6 +19,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -29,6 +30,7 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 
 	"github.com/wuhen8/fletra/internal/auth"
+	"github.com/wuhen8/fletra/internal/store"
 	"github.com/wuhen8/fletra/internal/textenc"
 )
 
@@ -404,7 +406,7 @@ func saveTestDefaultCredential(t *testing.T, app *App, in testDefaultCredentialI
 		authMode = AuthPassword
 	}
 	cred := CredentialConfig{
-		ID: newCredentialID(), Name: "测试默认凭据", Username: in.Username,
+		ID: store.NewCredentialID(), Name: "测试默认凭据", Username: in.Username,
 		AuthMode: authMode, KeyPath: in.KeyPath,
 		CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	}
@@ -412,7 +414,7 @@ func saveTestDefaultCredential(t *testing.T, app *App, in testDefaultCredentialI
 		t.Fatal(err)
 	}
 	if in.PasswordChanged && in.Password != "" {
-		if err := app.Store.Vault().Set(credentialPasswordKey(cred.ID), in.Password); err != nil {
+		if err := app.Store.Vault().Set(store.CredentialPasswordKey(cred.ID), in.Password); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -638,7 +640,7 @@ func TestHostKeyWithoutPromptDoesNotAutoTrust(t *testing.T) {
 	if res.Ok {
 		t.Fatal("headless first connection was auto-trusted")
 	}
-	addr := hostAddress(HostConfig{Address: "127.0.0.1", Port: srv.port(), Protocol: ProtocolSSH})
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(srv.port()))
 	if app.Store.KnownHost(addr) != "" {
 		t.Fatal("headless first connection saved a fingerprint")
 	}
@@ -657,7 +659,7 @@ func TestAutoTrustHostKeyOnFirstConnect(t *testing.T) {
 	if !res.Ok {
 		t.Fatalf("auto-trust connect failed: %s", res.Error)
 	}
-	addr := hostAddress(HostConfig{Address: "127.0.0.1", Port: srv.port(), Protocol: ProtocolSSH})
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(srv.port()))
 	if app.Store.KnownHost(addr) == "" {
 		t.Fatal("auto-trust did not save the fingerprint")
 	}
@@ -672,7 +674,7 @@ func TestAutoTrustStillRejectsChangedHostKey(t *testing.T) {
 		AutoTrustHostKey: true, AutoTrustHostKeyChanged: true,
 	})
 	app.Hub.SetHostKeyPrompt(nil)
-	addr := hostAddress(HostConfig{Address: "127.0.0.1", Port: srv.port(), Protocol: ProtocolSSH})
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(srv.port()))
 	if res := app.Hub.Connect(context.Background(), host.ID); !res.Ok {
 		t.Fatalf("first auto-trust connect failed: %s", res.Error)
 	}
@@ -691,7 +693,7 @@ func TestHostKeyFirstConnectPrompt(t *testing.T) {
 	app := newTestApp(t)
 	saveTestDefaultCredential(t, app, testDefaultCredentialInput{Username: "tester", Password: "pw", PasswordChanged: true})
 	host := saveHost(t, app, HostInput{Name: "hk-prompt", Address: "127.0.0.1", Port: srv.port()})
-	addr := hostAddress(HostConfig{Address: "127.0.0.1", Port: srv.port(), Protocol: ProtocolSSH})
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(srv.port()))
 
 	var gotAddress, gotFingerprint, gotType string
 	app.Hub.SetHostKeyPrompt(func(_ context.Context, address, fingerprint, keyType string) (HostKeyDecision, error) {
@@ -1112,7 +1114,7 @@ func TestVaultPersistsAcrossRestart(t *testing.T) {
 	}
 	defer app2.Close()
 	defaultID := app2.Store.Settings().DefaultCredentialID
-	if defaultID == "" || app2.Store.Vault().Get(credentialPasswordKey(defaultID)) != "persist" {
+	if defaultID == "" || app2.Store.Vault().Get(store.CredentialPasswordKey(defaultID)) != "persist" {
 		t.Fatal("credential password did not persist")
 	}
 	hosts := NewHosts(app2).List()

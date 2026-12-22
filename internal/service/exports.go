@@ -33,11 +33,3 @@ var (
 func DefaultSSHConfigPath() string { return defaultSSHConfigPath() }
 
 func LocalSSHUser() string { return localSSHUser() }
-
-func RemoteTransferPart(remote string, taskID, generation int) string {
-	return remoteTransferPart(remote, taskID, generation)
-}
-
-func LocalTransferPart(local string, taskID, generation int) string {
-	return localTransferPart(local, taskID, generation)
-}

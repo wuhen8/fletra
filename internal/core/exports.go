@@ -43,22 +43,6 @@ func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
 	return writeFileAtomic(path, data, mode)
 }
 
-func MQTTPasswordKey() string { return mqttPasswordKey() }
-
-func HostPasswordKey(id string) string { return hostPasswordKey(id) }
-
-func HostPassphraseKey(id string) string { return hostPassphraseKey(id) }
-
-func HostRootPasswordKey(id string) string { return hostRootPasswordKey(id) }
-
-func HostProxyPasswordKey(id string) string { return hostProxyPasswordKey(id) }
-
-func CredentialPasswordKey(id string) string { return credentialPasswordKey(id) }
-
-func CredentialPassphraseKey(id string) string { return credentialPassphraseKey(id) }
-
-func NewCredentialID() string { return newCredentialID() }
-
 func ExpandHome(p string) string { return expandHome(p) }
 
 // EnsureKey exposes the keyed connection path used by the file service.
@@ -78,8 +62,6 @@ func (c *Connection) ClientSnapshot() *ssh.Client {
 }
 
 func NormalizeGroupName(name string) string { return normalizeGroupName(name) }
-
-func NewHostID() string { return newHostID() }
 
 func DefaultSettings() Settings { return defaultSettings() }
 
@@ -130,9 +112,5 @@ const (
 	TelnetOptNAWS  = telnetOptNAWS
 	TelnetOptLM    = telnetOptLM
 )
-
-func ReserveSerialPort(device string) (func(), error) { return reserveSerialPort(device) }
-
-func HostAddress(hc HostConfig) string { return hostAddress(hc) }
 
 const AgentCommandPrompt = agentCommandPrompt
