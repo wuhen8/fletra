@@ -354,13 +354,15 @@ type desk struct {
 	transferRunning  bool
 	transferHold     bool
 
-	hostModal bool
-	hostForm  hostForm
+	hostModal   bool
+	hostForm    hostForm
+	hostFormSeq uint64
 
 	credentials []CredentialView
 	credErr     string
 	credModal   bool
 	credForm    credentialForm
+	credFormSeq uint64
 
 	settings    Settings
 	settingsTab string

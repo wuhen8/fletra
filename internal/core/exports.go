@@ -131,10 +131,6 @@ const (
 	TelnetOptLM    = telnetOptLM
 )
 
-func HasHan(s string) bool { return hasHan(s) }
-
-func EnglishTranslation(source string) (string, bool) { return englishTranslation(source) }
-
 func ReserveSerialPort(device string) (func(), error) { return reserveSerialPort(device) }
 
 func HostAddress(hc HostConfig) string { return hostAddress(hc) }

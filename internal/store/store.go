@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -143,8 +144,12 @@ func (s *Store) load() error {
 			changed = true
 		}
 	}
+	oldGroups := s.cfg.Groups
 	sort.Strings(s.cfg.Groups)
 	s.cfg.Groups = UniqueStrings(s.cfg.Groups)
+	if !slices.Equal(oldGroups, s.cfg.Groups) {
+		changed = true
+	}
 	// Drop references to credentials that are no longer present.
 	valid := map[string]bool{}
 	for _, c := range s.cfg.Credentials {

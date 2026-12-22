@@ -1,6 +1,10 @@
 package ui
 
-import "github.com/egoist/mygo/ui"
+import (
+	"fmt"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // modalSlot is one form dialog declared by a view build. The layer of a
 // dialog must be declared once per opening: declaring it again on each
@@ -82,7 +86,7 @@ func (d *desk) renderModalHost() {
 				d.modalVer(p).Get()
 				if slot, ok := d.modalSlots[p]; ok && slot.open.Get() && slot.body != nil {
 					slot := slot
-					modalCardFrame(slot.opts, slot.open, func() {
+					modalCardFrame(slot.opts, slot.open, d.scrollState(fmt.Sprintf("modal:%p", slot.opts.Open)), func() {
 						ui.Dynamic(func() {
 							d.buildRegion(func() {
 								d.ver.Get()

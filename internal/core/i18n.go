@@ -21,10 +21,6 @@ func languageCode(label string) string { return i18n.LanguageCode(label) }
 
 func currentLocale() string { return i18n.CurrentLocale() }
 
-func hasHan(s string) bool { return i18n.HasHan(s) }
-
-func englishTranslation(source string) (string, bool) { return i18n.LookupEnglish(source) }
-
 func labelIs(label, source string) bool { return i18n.LabelIs(label, source) }
 
 func SetLanguage(code string) { i18n.SetLanguage(code) }

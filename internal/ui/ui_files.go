@@ -630,7 +630,7 @@ func (d *desk) chooseUploadTo(h HostSummary, dir string, folder bool) {
 		if len(paths) == 0 {
 			return
 		}
-		d.startUploadTo(h, dir, paths)
+		d.update(func() { d.startUploadToUI(h, dir, paths) })
 	}()
 }
 
@@ -638,13 +638,21 @@ func (d *desk) startUploadTo(h HostSummary, dir string, paths []string) {
 	if len(paths) == 0 {
 		return
 	}
-	if hostproto.IsFTP(h.Protocol) {
-		d.updateTransferPane(func() {
-			d.enqueueUpload(h, dir, paths)
-		})
+	d.update(func() { d.startUploadToUI(h, dir, paths) })
+}
+
+func (d *desk) startUploadToUI(h HostSummary, dir string, paths []string) {
+	if len(paths) == 0 {
 		return
 	}
-	files := NewFilesAt(d.app, d.filesKey)
+	session, connKey := d.filesSession, d.filesKey
+	if hostproto.IsFTP(h.Protocol) {
+		d.enqueueUpload(h, dir, paths, session, connKey)
+		d.bumpSidePanel()
+		d.bumpNavKeepingCaret()
+		return
+	}
+	files := NewFilesAt(d.app, connKey)
 	captured := append([]string(nil), paths...)
 	go func() {
 		defer d.recoverBackground("sftp.upload-conflicts")
@@ -652,8 +660,10 @@ func (d *desk) startUploadTo(h HostSummary, dir string, paths []string) {
 		defer cancel()
 		conflicts, err := files.UploadConflicts(ctx, h.ID, dir, captured)
 		if err == nil && len(conflicts) == 0 {
-			d.updateTransferPane(func() {
-				d.enqueueUpload(h, dir, captured)
+			d.update(func() {
+				d.enqueueUpload(h, dir, captured, session, connKey)
+				d.bumpSidePanel()
+				d.bumpNavKeepingCaret()
 			})
 			return
 		}
@@ -677,11 +687,10 @@ func (d *desk) startUploadTo(h HostSummary, dir string, paths []string) {
 				Message:      fmt.Sprintf(L("继续上传会覆盖：%s。"), strings.Join(names, ", ")),
 				ConfirmLabel: L("覆盖上传"),
 				Action: func() {
-					d.enqueueUpload(h, dir, captured)
+					d.enqueueUpload(h, dir, captured, session, connKey)
 				},
 			}
 			d.invalidate()
-
 		})
 	}()
 }
@@ -836,7 +845,7 @@ func (d *desk) removeEditorTab(ed *remoteEditor) {
 }
 
 func (d *desk) loadEditorDocument(ed *remoteEditor) {
-	hostID, entry := ed.HostID, ed.Entry
+	hostID, connKey, entry := ed.HostID, ed.ConnKey, ed.Entry
 	if w := d.editor; w != nil && ed == d.activeEditor() && ed.State != nil && ed.State.Focused() {
 		w.FocusPending = true
 	}
@@ -848,7 +857,7 @@ func (d *desk) loadEditorDocument(ed *remoteEditor) {
 		defer d.recoverBackground("sftp.list")
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		doc, err := NewFilesAt(d.app, ed.ConnKey).ReadText(ctx, hostID, entry.Path)
+		doc, err := NewFilesAt(d.app, connKey).ReadText(ctx, hostID, entry.Path)
 		d.update(func() {
 			if !d.editorTabExists(ed) {
 				return
@@ -890,6 +899,7 @@ func (d *desk) saveFileEditorRevision(ed *remoteEditor, expectedRevision string)
 	}
 	text := ed.State.Buffer.String()
 	version := ed.State.Buffer.Version()
+	connKey, hostID, remotePath, encoding := ed.ConnKey, ed.HostID, ed.Entry.Path, ed.Encoding
 	ed.Saving = true
 	ed.Err = ""
 	d.invalidateEditor()
@@ -897,7 +907,7 @@ func (d *desk) saveFileEditorRevision(ed *remoteEditor, expectedRevision string)
 		defer d.recoverBackground("sftp.list")
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		newRevision, err := NewFilesAt(d.app, ed.ConnKey).SaveTextRevisionEncoded(ctx, ed.HostID, ed.Entry.Path, text, ed.Encoding, expectedRevision)
+		newRevision, err := NewFilesAt(d.app, connKey).SaveTextRevisionEncoded(ctx, hostID, remotePath, text, encoding, expectedRevision)
 		d.update(func() {
 			if !d.editorTabExists(ed) {
 				return

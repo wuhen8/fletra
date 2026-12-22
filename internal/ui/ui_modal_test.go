@@ -27,3 +27,37 @@ func TestModalLayerDismissalMirrorsCallerFlag(t *testing.T) {
 		t.Fatal("the closed layer was not released")
 	}
 }
+
+func TestModalFooterStaysVisibleInShortWindows(t *testing.T) {
+	cases := []struct {
+		name  string
+		open  func(d *desk)
+		label string
+	}{
+		{"host", func(d *desk) { d.openNewHost() }, "添加主机"},
+		{"csv", func(d *desk) { d.csvModal = true }, "导入 0 台"},
+		{"credential", func(d *desk) { d.openCredential(nil) }, "添加凭据"},
+		{"commands", func(d *desk) { d.openCommands() }, "添加"},
+	}
+	for _, tc := range cases {
+		for _, height := range []float32{300, 440, 600} {
+			t.Run(tc.name, func(t *testing.T) {
+				d := newTestDesk(t)
+				defer d.app.Close()
+				tt := ui.NewTester(d.rootView, 608, height)
+				frameT(d, tt)
+				tc.open(d)
+				frameT(d, tt)
+				for _, label := range []string{"取消", tc.label} {
+					r, ok := tt.Find(label)
+					if !ok {
+						t.Fatalf("h=%.0f: %q not found", height, label)
+					}
+					if r.Y < 0 || r.Y+r.H > height+0.5 || r.X+r.W > 608+0.5 {
+						t.Fatalf("h=%.0f: %q outside window: %+v", height, label, r)
+					}
+				}
+			})
+		}
+	}
+}

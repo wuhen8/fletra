@@ -45,6 +45,7 @@ func (d *desk) openCredential(cv *CredentialView) {
 	}
 	d.credForm = f
 	d.credErr = ""
+	d.credFormSeq++
 	d.credModal = true
 	d.invalidate()
 }
@@ -72,15 +73,23 @@ func (d *desk) saveCredential() {
 		ClearPassword:     f.ClearPassword,
 		ClearPassphrase:   f.ClearPassphrase,
 	}
+	seq := d.credFormSeq
+	sameForm := func() bool { return d.credFormSeq == seq && d.credModal }
 	go func() {
 		defer d.recoverBackground("ui_credentials")
 		_, err := NewCredentials(d.app).Save(in)
 		d.update(func() {
 			if err != nil {
-				f.Err = err.Error()
+				if sameForm() {
+					d.credForm.Err = err.Error()
+				} else {
+					d.toastErr(err.Error())
+				}
 				return
 			}
-			d.closeModal(&d.credModal)
+			if sameForm() {
+				d.closeModal(&d.credModal)
+			}
 			d.reloadCredentials()
 			d.toast(L("凭据已保存"))
 		})

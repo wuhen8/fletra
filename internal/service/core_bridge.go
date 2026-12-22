@@ -94,27 +94,7 @@ var (
 	ShellData  = core.ShellData
 )
 
-func NewApp(dir string) (*App, error) { return core.NewApp(dir) }
-
-func NewHub(store *Store) *Hub { return core.NewHub(store) }
-
-func NewAgentHub(store *Store) *AgentHub { return core.NewAgentHub(store) }
-
-func OpenStore(dir string) (*Store, error) { return core.OpenStore(dir) }
-
 func L(format string, args ...any) string { return core.L(format, args...) }
-
-func SetLanguage(lang string) { core.SetLanguage(lang) }
-
-func NearestInt(v int, options []int) int { return core.NearestInt(v, options) }
-
-func SafeLogFileName(name string) string { return core.SafeLogFileName(name) }
-
-func CloneOrchestration(o OrchestrationConfig) OrchestrationConfig { return core.CloneOrchestration(o) }
-
-func UniqueStrings(in []string) []string { return core.UniqueStrings(in) }
-
-func NewOrchestrationID() string { return core.NewOrchestrationID() }
 
 func hostPasswordKey(id string) string { return core.HostPasswordKey(id) }
 

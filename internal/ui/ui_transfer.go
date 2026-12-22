@@ -102,7 +102,7 @@ type transferTask struct {
 	TempLocal  string
 }
 
-func (d *desk) enqueueUpload(h HostSummary, dir string, paths []string) {
+func (d *desk) enqueueUpload(h HostSummary, dir string, paths []string, session, connKey string) {
 	for _, p := range paths {
 		name := filepath.Base(p)
 		d.transfers = append(d.transfers, &transferTask{
@@ -110,8 +110,8 @@ func (d *desk) enqueueUpload(h HostSummary, dir string, paths []string) {
 			Kind:      transferUpload,
 			HostID:    h.ID,
 			Protocol:  h.Protocol,
-			Session:   d.filesSession,
-			ConnKey:   d.filesKey,
+			Session:   session,
+			ConnKey:   connKey,
 			HostName:  h.Name,
 			Title:     name,
 			RemoteDir: dir,

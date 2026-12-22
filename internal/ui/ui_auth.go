@@ -138,7 +138,7 @@ func (d *desk) submitAuthPassword() {
 			if saveErr != "" {
 				d.toastErr(saveErr)
 			}
+			d.openTerminal(hostID)
 		})
-		d.openTerminal(hostID)
 	}()
 }

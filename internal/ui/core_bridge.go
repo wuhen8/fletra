@@ -6,6 +6,7 @@ import (
 
 	"github.com/pkg/sftp"
 
+	"github.com/wuhen8/fletra/internal/i18n"
 	svc "github.com/wuhen8/fletra/internal/service"
 
 	"github.com/wuhen8/fletra/internal/core"
@@ -132,29 +133,15 @@ func NewApp(dir string) (*App, error) { return core.NewApp(dir) }
 
 func NewHub(store *Store) *Hub { return core.NewHub(store) }
 
-func NewAgentHub(store *Store) *AgentHub { return core.NewAgentHub(store) }
-
-func OpenStore(dir string) (*Store, error) { return core.OpenStore(dir) }
-
 func L(format string, args ...any) string { return core.L(format, args...) }
 
 func SetLanguage(lang string) { core.SetLanguage(lang) }
 
-func NearestInt(v int, options []int) int { return core.NearestInt(v, options) }
-
-func SafeLogFileName(name string) string { return core.SafeLogFileName(name) }
-
 func safeLogFileName(name string) string { return core.SafeLogFileName(name) }
-
-func CloneOrchestration(o OrchestrationConfig) OrchestrationConfig { return core.CloneOrchestration(o) }
 
 func cloneOrchestration(o OrchestrationConfig) OrchestrationConfig { return core.CloneOrchestration(o) }
 
-func UniqueStrings(in []string) []string { return core.UniqueStrings(in) }
-
 func uniqueStrings(in []string) []string { return core.UniqueStrings(in) }
-
-func NewOrchestrationID() string { return core.NewOrchestrationID() }
 
 func newOrchestrationID() string { return core.NewOrchestrationID() }
 
@@ -198,12 +185,6 @@ func newCredentialID() string { return core.NewCredentialID() }
 
 func expandHome(p string) string { return core.ExpandHome(p) }
 
-func ShellQuote(s string) string { return core.ShellQuote(s) }
-
-func CloseSFTPOnCancel(ctx context.Context, client *sftp.Client) func() bool {
-	return core.CloseSFTPOnCancel(ctx, client)
-}
-
 func normalizeGroupName(name string) string { return core.NormalizeGroupName(name) }
 
 func defaultSettings() Settings { return core.DefaultSettings() }
@@ -226,9 +207,9 @@ func currentLocale() string { return core.CurrentLocale() }
 
 func newTransferState() *TransferState { return NewTransferState() }
 
-func hasHan(s string) bool { return core.HasHan(s) }
+func hasHan(s string) bool { return i18n.HasHan(s) }
 
-func englishTranslation(source string) (string, bool) { return core.EnglishTranslation(source) }
+func englishTranslation(source string) (string, bool) { return i18n.LookupEnglish(source) }
 
 func reserveSerialPort(device string) (func(), error) { return core.ReserveSerialPort(device) }
 

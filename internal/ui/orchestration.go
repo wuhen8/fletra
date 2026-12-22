@@ -410,8 +410,8 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 			s.Err = message
 			s.DurationMs = time.Since(start).Milliseconds()
 			d.taskDoneOne()
+			d.logTaskHost(flow, task, runID, h, s, start, as)
 		})
-		d.logTaskHost(flow, task, runID, h, state, start, as)
 		return err
 	}
 	update(func(s *taskHostState) {
@@ -611,8 +611,8 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 			s.ArtifactErr = strings.Join(artifactErrs, "；")
 		}
 		d.taskDoneOne()
+		d.logTaskHost(flow, task, runID, h, s, start, as)
 	})
-	d.logTaskHost(flow, task, runID, h, state, start, as)
 	if code != 0 {
 		return fmt.Errorf(L("退出码 %d"), code)
 	}
@@ -1067,13 +1067,14 @@ func (d *desk) logTaskHost(flow OrchestrationConfig, task TaskConfig, runID stri
 }
 
 func (d *desk) saveTaskResultAs() {
-	if d.taskResult == "" {
+	result := d.taskResult
+	if result == "" {
 		return
 	}
 	go func() {
 		defer d.recoverBackground("orchestration")
-		name := filepath.Base(d.taskResult)
-		out, err := mygoDialogSaveCopy(d.taskResult, name)
+		name := filepath.Base(result)
+		out, err := mygoDialogSaveCopy(result, name)
 		if err != nil {
 			d.update(func() { d.toastErr(err.Error()) })
 			return

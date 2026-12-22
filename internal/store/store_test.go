@@ -1,10 +1,12 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/wuhen8/fletra/internal/model"
@@ -198,5 +200,32 @@ func TestLoadPersistsDerivedGroups(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("derived group was not persisted: %+v", s2.Groups())
+	}
+}
+
+func TestLoadPersistsNormalizedGroups(t *testing.T) {
+	dir := t.TempDir()
+	s, err := OpenStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.cfg.Groups = []string{"zeta", "alpha", "alpha"}
+	if err := s.save(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenStore(dir); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg model.Config
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"alpha", "ssh_config", "zeta"}
+	if !slices.Equal(cfg.Groups, want) {
+		t.Fatalf("groups persisted as %v, want %v", cfg.Groups, want)
 	}
 }

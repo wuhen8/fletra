@@ -484,12 +484,12 @@ func (d *desk) importFlowPackage() {
 		if len(paths) == 0 {
 			return
 		}
+		flow, err := ImportFlowPackage(d.app.Dir, paths[0])
+		if err != nil {
+			d.update(func() { d.toastErr(L("导入编排包失败：") + err.Error()) })
+			return
+		}
 		d.update(func() {
-			flow, err := ImportFlowPackage(d.app.Dir, paths[0])
-			if err != nil {
-				d.toastErr(L("导入编排包失败：") + err.Error())
-				return
-			}
 			if err := d.app.Store.UpsertOrchestration(flow); err != nil {
 				d.toastErr(L("保存导入的编排包失败：") + err.Error())
 				return

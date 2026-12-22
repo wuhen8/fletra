@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"fmt"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -41,7 +43,7 @@ func (d *desk) modalCard(o modalOptions, body func(), footer func()) {
 		// A detached tab paints its own dialogs: there is no shared host in
 		// that window, so declare the frame directly here.
 		open := bindBool(o.Open)
-		modalCardFrame(o, open, func() {
+		modalCardFrame(o, open, d.scrollState(fmt.Sprintf("modal:%p", o.Open)), func() {
 			ui.Dynamic(func() {
 				d.buildRegion(func() {
 					d.ver.Get()
@@ -124,10 +126,18 @@ func (d *desk) syncModalSignals() {
 // fill the two content slots. The footer starts on the left, so a caller that
 // has a hint line adds a growing text first and then the buttons; without
 // one, add a growing spacer so the buttons stay right aligned.
-func modalCardFrame(o modalOptions, open *ui.Signal[bool], body func(), footer func()) {
+func modalCardFrame(o modalOptions, open *ui.Signal[bool], scroll *ui.ScrollState, body func(), footer func()) {
 	w := o.Width
 	if w <= 0 {
 		w = modalDefaultWidth
+	}
+	viewportH := float32(0)
+	if c := ui.Current(); c != nil {
+		viewportH = c.Size().Get().Height
+	}
+	bodyMax := viewportH*0.94 - 210
+	if bodyMax < 72 {
+		bodyMax = 72
 	}
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		backdrop.Style(s.Background(s.RGBA(8, 9, 12, 0.54)))
@@ -160,7 +170,9 @@ func modalCardFrame(o modalOptions, open *ui.Signal[bool], body func(), footer f
 						open.Set(false)
 					})
 				})
-				ui.Column().Style(s.Width(s.Fill), s.Padding(22, 22, 18, 22), s.Gap(12)).Children(body)
+				ui.ScrollView().TrackScroll(scroll).Style(s.Width(s.Fill), s.MaxHeight(bodyMax), s.Shrink(1), s.MinHeight(0)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Padding(22, 22, 18, 22), s.Gap(12)).Children(body)
+				})
 				divider()
 				ui.Row().Style(s.Width(s.Fill), s.Padding(16, 22, 18, 22), s.Gap(8), s.Align(s.Center)).Children(footer)
 			})
