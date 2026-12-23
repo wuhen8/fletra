@@ -2,6 +2,8 @@
 
 按版本倒序排列。
 
+0.3.53 继续把 `internal/ui` 中剩余低耦合业务逻辑迁出，不改变运行行为：编排包导入导出、`.fletraflow` 清单校验、输入文件打包/解包、脚本默认模板与类型/运行身份/路径行规范化整体迁到 `internal/flowpkg`，相关测试一并迁移；本地终端输入 `ssh` 命令解析（选项、端口、用户、密钥、跳板机、代理、ssh:// 与退出命令识别）迁入 `internal/localssh`；主机地址/登录/协议摘要/认证标签与指纹摘要迁到 `internal/hostdisplay`；终端 ANSI/OSC/CSI 清理迁到 `internal/ansitext`。补充新包与解析逻辑的直接单元测试，英文词典覆盖范围加入 `hostdisplay` 与 `flowpkg`，架构分层表与 `docs/STRUCTURE.md` 同步更新。
+
 0.3.52 继续从 `internal/ui` 抽离终端与文本纯逻辑包，不改运行行为：新增 `internal/termosc` 承载 OSC 序列增量扫描（窗口标题、工作目录、通知、剪贴板与 shell 集成标记），界面只保留序列分发与状态处理；新增 `internal/termsearch` 承载终端逻辑行的纯文本/正则匹配与 rune 偏移计算，界面保留软换行拼接与高亮分段；新增 `internal/pastetext` 承载多行粘贴检测、整块代码围栏解包、尾换行与行数统计，粘贴确认界面直接调用。补充三个新包的直接单元测试并迁移原 UI 中的纯文本测试，架构分层表与 `docs/STRUCTURE.md` 同步更新。
 
 0.3.51 继续从 `internal/ui` 抽离低耦合纯逻辑包，不改运行行为：`terminal_input.go` 迁到 `internal/inputqueue`，终端写入队列与有界积压逻辑不再依赖界面状态，相关队列测试一并迁移并保留 `termState` 关闭幂等测试；传输大小/速率/剩余时间格式化抽到 `internal/transferfmt`，`ui_transfer.go` 直接调用并删除 UI 转发包装；终端行内 URL 定位抽到 `internal/termlink`，保留 OSC 8 链接读取在界面侧。英文词典覆盖测试扩展到新包并同时识别 `i18n.L` 调用方式，架构分层表与 `docs/STRUCTURE.md` 同步更新。

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -162,7 +164,7 @@ func (d *desk) credentialModalView() {
 			}).Style(s.Grow(1))
 		})
 
-		authOpt := authModeLabel(f.AuthMode)
+		authOpt := hostdisplay.AuthModeLabel(f.AuthMode)
 		ui.Field(L("认证方式"), func() {
 			d.selectValue("credential.auth", authOpt, []string{L("仅密码"), L("仅密钥")}, func(v string) {
 				authOpt = v

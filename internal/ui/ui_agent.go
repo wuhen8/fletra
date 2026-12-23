@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/agentproto"
@@ -45,7 +47,7 @@ func (d *desk) agentStatsPanel(h HostSummary) {
 					ui.Badge("MQTT").Style(s.Background(s.Palette.Accent.Alpha(0.10)), s.TextColor(s.Palette.Accent))
 					ui.Text(L("最近上报 ")+agentLastSeen(snap, ok)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true))
 				})
-				ui.Text(hostProtocolLine(h)).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).Selectable()
+				ui.Text(hostdisplay.ProtocolLine(h)).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).Selectable()
 			})
 
 			if broker.State == "error" || broker.State == "disabled" {

@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -283,8 +285,8 @@ func (d *desk) hostConnectionCard(h HostSummary) {
 			statusDot(st, 6)
 			ui.Text(statusText(st)).Style(s.FontSize(10), s.TextColor(statusColor(st)))
 		})
-		statLine(L("地址"), hostLogin(h))
-		statLine(L("认证"), valueOr(h.AuthLabel, authShort(h)))
+		statLine(L("地址"), hostdisplay.Login(h))
+		statLine(L("认证"), valueOr(h.AuthLabel, hostdisplay.AuthShort(h)))
 		if h.Group != "" {
 			statLine(L("分组"), h.Group)
 		}
@@ -295,13 +297,13 @@ func (d *desk) hostConnectionCard(h HostSummary) {
 			statLine(L("握手延迟"), fmt.Sprintf("%d ms", info.LatencyMs))
 		}
 		if h.Fingerprint != "" {
-			statLine(L("主机密钥"), shortFingerprint(h.Fingerprint))
+			statLine(L("主机密钥"), hostdisplay.ShortFingerprint(h.Fingerprint))
 		}
 		if h.ProxyJump != "" {
 			statLine(L("跳板机"), h.ProxyJump)
 		}
 		if h.ProxyCommand != "" {
-			statLine(L("代理命令"), proxyCommandStatus(h))
+			statLine(L("代理命令"), hostdisplay.ProxyCommandStatus(h))
 		}
 		ui.Row().Style(s.Gap(7)).Children(func() {
 			ui.Button(L("编辑主机")).OnClick(func() {

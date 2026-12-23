@@ -26,7 +26,7 @@ func formatVerbs(s string) []string {
 
 func TestEnglishDictionaryCoversAllUIStrings(t *testing.T) {
 	var files []string
-	for _, dir := range []string{"../ui", "../commandblock", "../inputqueue", "../transferfmt"} {
+	for _, dir := range []string{"../ui", "../commandblock", "../inputqueue", "../transferfmt", "../hostdisplay", "../flowpkg"} {
 		matched, _ := filepath.Glob(dir + "/*.go")
 		files = append(files, matched...)
 	}

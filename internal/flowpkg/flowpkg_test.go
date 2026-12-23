@@ -1,8 +1,9 @@
-package ui
+package flowpkg
 
 import (
 	"archive/zip"
 	"encoding/json"
+	"github.com/wuhen8/fletra/internal/core"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,8 +12,7 @@ import (
 )
 
 func TestFlowPackageRoundTripIncludesInputsAndNoHosts(t *testing.T) {
-	d := newTestDesk(t)
-	defer d.app.Close()
+	appDir := t.TempDir()
 	inputDir := filepath.Join(t.TempDir(), "build")
 	if err := os.MkdirAll(filepath.Join(inputDir, "bin"), 0o755); err != nil {
 		t.Fatal(err)
@@ -23,14 +23,14 @@ func TestFlowPackageRoundTripIncludesInputsAndNoHosts(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(inputDir, "bin", "app"), []byte("binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	flow := OrchestrationConfig{
+	flow := core.OrchestrationConfig{
 		ID: "flow_old", Name: "发布/生产", Description: "上传构建产物",
-		ScriptType: FlowShell, Script: "set -eu\ncat VERSION\n", InputFiles: []string{filepath.Join(inputDir, "VERSION"), inputDir},
-		RemoteDir: "/srv/releases", ArtifactPaths: []string{"dist/release.tar.gz"}, RunAs: ExecAsRoot,
+		ScriptType: core.FlowShell, Script: "set -eu\ncat VERSION\n", InputFiles: []string{filepath.Join(inputDir, "VERSION"), inputDir},
+		RemoteDir: "/srv/releases", ArtifactPaths: []string{"dist/release.tar.gz"}, RunAs: core.ExecAsRoot,
 		CreatedAt: time.Now().Add(-time.Hour), UpdatedAt: time.Now(),
 	}
 	out := filepath.Join(t.TempDir(), "release.fletraflow")
-	if err := ExportFlowPackage(d.app.Dir, flow, out); err != nil {
+	if err := Export(appDir, flow, out); err != nil {
 		t.Fatal(err)
 	}
 	zr, err := zip.OpenReader(out)
@@ -61,12 +61,12 @@ func TestFlowPackageRoundTripIncludesInputsAndNoHosts(t *testing.T) {
 		t.Fatalf("manifest flow inputs = %+v", manifest.Flow.InputFiles)
 	}
 
-	imported, err := ImportFlowPackage(d.app.Dir, out)
+	imported, err := Import(appDir, out)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if imported.ID == flow.ID || imported.Name != flow.Name || strings.TrimRight(imported.Script, "\n") != strings.TrimRight(flow.Script, "\n") || imported.RemoteDir != flow.RemoteDir ||
-		imported.RunAs != ExecAsRoot || len(imported.ArtifactPaths) != 1 || imported.ArtifactPaths[0] != "dist/release.tar.gz" {
+		imported.RunAs != core.ExecAsRoot || len(imported.ArtifactPaths) != 1 || imported.ArtifactPaths[0] != "dist/release.tar.gz" {
 		t.Fatalf("imported flow = %+v", imported)
 	}
 	if len(imported.InputFiles) != 2 {
@@ -86,8 +86,7 @@ func TestFlowPackageRoundTripIncludesInputsAndNoHosts(t *testing.T) {
 }
 
 func TestImportLegacyFlowPackageFormat(t *testing.T) {
-	d := newTestDesk(t)
-	defer d.app.Close()
+	appDir := t.TempDir()
 	pkg := filepath.Join(t.TempDir(), "legacy.mysshflow")
 	f, err := os.Create(pkg)
 	if err != nil {
@@ -96,7 +95,7 @@ func TestImportLegacyFlowPackageFormat(t *testing.T) {
 	zw := zip.NewWriter(f)
 	manifest := flowPackageManifest{
 		Format: legacyFlowPackageFormat, Version: flowPackageVersion,
-		Flow: OrchestrationConfig{Name: "旧包", ScriptType: FlowShell, Script: "echo legacy"},
+		Flow: core.OrchestrationConfig{Name: "旧包", ScriptType: core.FlowShell, Script: "echo legacy"},
 	}
 	body, _ := json.Marshal(manifest)
 	mw, _ := zw.CreateHeader(&zip.FileHeader{Name: flowPackageManifestName})
@@ -105,7 +104,7 @@ func TestImportLegacyFlowPackageFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = f.Close()
-	got, err := ImportFlowPackage(d.app.Dir, pkg)
+	got, err := Import(appDir, pkg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,10 +114,9 @@ func TestImportLegacyFlowPackageFormat(t *testing.T) {
 }
 
 func TestFlowPackageExportFailsWhenInputMissing(t *testing.T) {
-	d := newTestDesk(t)
-	defer d.app.Close()
-	err := ExportFlowPackage(d.app.Dir, OrchestrationConfig{
-		ID: "flow_x", Name: "缺失", ScriptType: FlowShell, Script: "echo ok",
+	appDir := t.TempDir()
+	err := Export(appDir, core.OrchestrationConfig{
+		ID: "flow_x", Name: "缺失", ScriptType: core.FlowShell, Script: "echo ok",
 		InputFiles: []string{filepath.Join(t.TempDir(), "not-there.txt")},
 	}, filepath.Join(t.TempDir(), "x.fletraflow"))
 	if err == nil || !strings.Contains(err.Error(), "输入文件") {
@@ -127,8 +125,7 @@ func TestFlowPackageExportFailsWhenInputMissing(t *testing.T) {
 }
 
 func TestImportFlowPackageRejectsEscapingInputPath(t *testing.T) {
-	d := newTestDesk(t)
-	defer d.app.Close()
+	appDir := t.TempDir()
 	pkg := filepath.Join(t.TempDir(), "bad.fletraflow")
 	f, err := os.Create(pkg)
 	if err != nil {
@@ -137,7 +134,7 @@ func TestImportFlowPackageRejectsEscapingInputPath(t *testing.T) {
 	zw := zip.NewWriter(f)
 	manifest := flowPackageManifest{
 		Format: flowPackageFormat, Version: flowPackageVersion,
-		Flow:   OrchestrationConfig{Name: "bad", ScriptType: FlowShell, Script: "echo bad"},
+		Flow:   core.OrchestrationConfig{Name: "bad", ScriptType: core.FlowShell, Script: "echo bad"},
 		Inputs: []flowPackageInput{{ArchivePath: "inputs/../escape", IsDir: false}},
 	}
 	body, _ := json.Marshal(manifest)
@@ -149,7 +146,7 @@ func TestImportFlowPackageRejectsEscapingInputPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = f.Close()
-	if _, err := ImportFlowPackage(d.app.Dir, pkg); err == nil {
+	if _, err := Import(appDir, pkg); err == nil {
 		t.Fatal("zip-slip input path was accepted")
 	}
 }

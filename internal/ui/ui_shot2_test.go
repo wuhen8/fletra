@@ -1,8 +1,9 @@
 package ui
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestUIOtherShots(t *testing.T) {

@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/wuhen8/fletra/internal/flowpkg"
+
 	"github.com/pkg/sftp"
 	"github.com/wuhen8/fletra/internal/atomicfile"
 )
@@ -69,7 +71,7 @@ func uploadRemoteBytes(sc *sftp.Client, remote string, data []byte) error {
 }
 
 func flowRunCommand(kind, work, runID string, flow OrchestrationConfig, task TaskConfig, h HostSummary, scriptName string) string {
-	kind = normalizeFlowScriptType(kind)
+	kind = flowpkg.NormalizeScriptType(kind)
 	env := strings.Join([]string{
 		"FLETRA_WORKDIR=" + shellQuote(work),
 		"FLETRA_RUN_ID=" + shellQuote(runID),

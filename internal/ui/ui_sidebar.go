@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
@@ -428,7 +430,7 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 				}
 			})
 			ui.Text(hostTileDetail(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)).
-				Tooltip(hostProtocolLine(h))
+				Tooltip(hostdisplay.ProtocolLine(h))
 		})
 		if d.multiSelecting {
 			on := ui.NewSignal(chosen)

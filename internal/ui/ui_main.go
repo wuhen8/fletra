@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -69,7 +71,7 @@ func (d *desk) mainHeader() {
 	case screenHost:
 		if h, ok := d.host(d.current); ok {
 			title = h.Name
-			subtitle = hostProtocolLine(h) + " · " + statusText(d.status[h.ID])
+			subtitle = hostdisplay.ProtocolLine(h) + " · " + statusText(d.status[h.ID])
 			if h.Group != "" {
 				subtitle += " · " + h.Group
 			}
@@ -111,7 +113,7 @@ func (d *desk) mainHeader() {
 				subtitle = ls.ShellPath + L(" · 当前电脑")
 			}
 			if h, ok := d.localBoundHost(ls); ok {
-				subtitle = L("临时 SSH") + " · " + hostLogin(h) + " · " + hostProtocolLine(h)
+				subtitle = L("临时 SSH") + " · " + hostdisplay.Login(h) + " · " + hostdisplay.ProtocolLine(h)
 			}
 		}
 	case screenSettings:

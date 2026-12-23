@@ -2,9 +2,10 @@ package ui
 
 import (
 	"encoding/json"
-	"github.com/wuhen8/fletra/internal/agentproto"
 	"testing"
 	"time"
+
+	"github.com/wuhen8/fletra/internal/agentproto"
 )
 
 type agentShotWriter struct{}

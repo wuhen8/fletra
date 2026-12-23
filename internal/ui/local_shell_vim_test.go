@@ -2,12 +2,13 @@ package ui
 
 import (
 	"bytes"
-	"github.com/wuhen8/fletra/internal/localshell"
 	"os/exec"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/wuhen8/fletra/internal/localshell"
 )
 
 func TestLocalShellVimEncoding(t *testing.T) {

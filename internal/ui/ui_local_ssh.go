@@ -2,245 +2,13 @@ package ui
 
 import (
 	"context"
-	"fmt"
-	"path"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
+	"github.com/wuhen8/fletra/internal/localssh"
 )
-
-// localSSHTarget is what a shell's ssh command says to connect to. It is a
-// one-off target for the local terminal, not a reference to a saved host.
-type localSSHTarget struct {
-	Host      string
-	User      string
-	Port      int
-	HasPort   bool
-	KeyPath   string
-	ProxyJump string
-}
-
-func (t localSSHTarget) display() string {
-	host := t.Host
-	if t.HasPort && t.Port != 22 {
-		host = fmt.Sprintf("%s:%d", t.Host, t.Port)
-	}
-	if t.User != "" {
-		return t.User + "@" + host
-	}
-	return host
-}
-
-func localSSHCommandWord(s string) bool {
-	return path.Base(strings.TrimSpace(s)) == "ssh"
-}
-
-func parseLocalSSHCommand(line string) (localSSHTarget, bool) {
-	fields := strings.Fields(strings.TrimSpace(line))
-	i := 0
-	for i < len(fields) {
-		switch fields[i] {
-		case "sudo", "command", "exec", "nohup", "time":
-			i++
-		default:
-			goto command
-		}
-	}
-command:
-	if i >= len(fields) || !localSSHCommandWord(fields[i]) {
-		return localSSHTarget{}, false
-	}
-	i++
-
-	var out localSSHTarget
-	var target string
-	for i < len(fields) {
-		arg := fields[i]
-		if arg == "--" {
-			i++
-			if i < len(fields) {
-				target = fields[i]
-			}
-			break
-		}
-		if !strings.HasPrefix(arg, "-") || arg == "-" {
-			target = arg
-			break
-		}
-		if arg != "-p" && strings.HasPrefix(arg, "-p") && len(arg) > 2 {
-			if n, err := strconv.Atoi(arg[2:]); err == nil && n > 0 && n <= 65535 {
-				out.Port, out.HasPort = n, true
-			}
-			i++
-			continue
-		}
-		if arg != "-l" && strings.HasPrefix(arg, "-l") && len(arg) > 2 {
-			out.User = strings.TrimSpace(arg[2:])
-			i++
-			continue
-		}
-		if arg != "-i" && strings.HasPrefix(arg, "-i") && len(arg) > 2 {
-			out.KeyPath = strings.TrimSpace(arg[2:])
-			i++
-			continue
-		}
-		if arg != "-J" && strings.HasPrefix(arg, "-J") && len(arg) > 2 {
-			out.ProxyJump = strings.TrimSpace(arg[2:])
-			i++
-			continue
-		}
-		switch arg {
-		case "-p":
-			i++
-			if i >= len(fields) {
-				return localSSHTarget{}, false
-			}
-			if n, err := strconv.Atoi(fields[i]); err == nil && n > 0 && n <= 65535 {
-				out.Port, out.HasPort = n, true
-			}
-		case "-l":
-			i++
-			if i >= len(fields) {
-				return localSSHTarget{}, false
-			}
-			out.User = strings.TrimSpace(fields[i])
-		case "-i":
-			i++
-			if i >= len(fields) {
-				return localSSHTarget{}, false
-			}
-			out.KeyPath = strings.TrimSpace(fields[i])
-		case "-J":
-			i++
-			if i >= len(fields) {
-				return localSSHTarget{}, false
-			}
-			out.ProxyJump = strings.TrimSpace(fields[i])
-		case "-o":
-			i++
-			if i >= len(fields) {
-				return localSSHTarget{}, false
-			}
-			applyLocalSSHOption(&out, fields[i])
-		default:
-			if strings.HasPrefix(arg, "-o") && len(arg) > 2 {
-				applyLocalSSHOption(&out, arg[2:])
-			} else if localSSHOptionTakesValue(arg) {
-				i++
-				if i >= len(fields) {
-					return localSSHTarget{}, false
-				}
-			}
-		}
-		i++
-	}
-	if target == "" {
-		return localSSHTarget{}, false
-	}
-	if strings.HasPrefix(target, "ssh://") {
-		target = strings.TrimPrefix(target, "ssh://")
-		if at := strings.LastIndex(target, "@"); at >= 0 {
-			if out.User == "" {
-				out.User = target[:at]
-			}
-			target = target[at+1:]
-		}
-		if host, port, ok := splitLocalSSHHostPort(target); ok {
-			target = host
-			out.Port, out.HasPort = port, true
-		}
-	} else if at := strings.LastIndex(target, "@"); at >= 0 {
-		if out.User == "" {
-			out.User = target[:at]
-		}
-		target = target[at+1:]
-	} else if host, port, ok := splitLocalSSHHostPort(target); ok {
-		target = host
-		out.Port, out.HasPort = port, true
-	}
-	target = strings.Trim(strings.TrimSpace(target), "[]\"'")
-	if target == "" || strings.ContainsAny(target, " \t") {
-		return localSSHTarget{}, false
-	}
-	out.Host = target
-	return out, true
-}
-
-func applyLocalSSHOption(out *localSSHTarget, option string) {
-	key, value, ok := strings.Cut(option, "=")
-	if !ok {
-		return
-	}
-	switch strings.ToLower(strings.TrimSpace(key)) {
-	case "user":
-		out.User = strings.TrimSpace(value)
-	case "port":
-		if n, err := strconv.Atoi(strings.TrimSpace(value)); err == nil && n > 0 && n <= 65535 {
-			out.Port, out.HasPort = n, true
-		}
-	case "identityfile":
-		out.KeyPath = strings.TrimSpace(value)
-	case "proxyjump":
-		out.ProxyJump = strings.TrimSpace(value)
-	}
-}
-
-func localSSHOptionTakesValue(arg string) bool {
-	switch arg {
-	case "-o", "-i", "-J", "-F", "-L", "-R", "-D", "-W", "-b", "-c",
-		"-e", "-m", "-O", "-Q", "-S", "-w", "-E", "-I", "-Y":
-		return true
-	}
-	return false
-}
-
-func splitLocalSSHHostPort(s string) (string, int, bool) {
-	if strings.HasPrefix(s, "[") {
-		end := strings.IndexByte(s, ']')
-		if end < 0 {
-			return s, 0, false
-		}
-		host := s[1:end]
-		if len(s) == end+1 {
-			return host, 0, false
-		}
-		if s[end+1] != ':' {
-			return s, 0, false
-		}
-		port, err := strconv.Atoi(s[end+2:])
-		if err != nil || port < 1 || port > 65535 {
-			return s, 0, false
-		}
-		return host, port, true
-	}
-	if strings.Count(s, ":") != 1 {
-		return s, 0, false
-	}
-	host, portText, ok := strings.Cut(s, ":")
-	if !ok || host == "" {
-		return s, 0, false
-	}
-	port, err := strconv.Atoi(portText)
-	if err != nil || port < 1 || port > 65535 {
-		return s, 0, false
-	}
-	return host, port, true
-}
-
-func isLocalExitCommand(line string) bool {
-	fields := strings.Fields(strings.TrimSpace(line))
-	if len(fields) == 0 {
-		return false
-	}
-	switch fields[0] {
-	case "exit", "logout":
-		return true
-	}
-	return false
-}
 
 func (d *desk) localBoundHost(ls *localSession) (HostSummary, bool) {
 	if ls == nil || ls.HostID == "" {
@@ -268,11 +36,11 @@ func (d *desk) applyLocalSSHCommand(ls *localSession, line string) {
 	if ls == nil {
 		return
 	}
-	if isLocalExitCommand(line) {
+	if localssh.IsExitCommand(line) {
 		d.clearLocalTarget(ls)
 		return
 	}
-	target, ok := parseLocalSSHCommand(line)
+	target, ok := localssh.ParseCommand(line)
 	if !ok {
 		return
 	}
@@ -287,7 +55,7 @@ func (d *desk) applyLocalSSHCommand(ls *localSession, line string) {
 	d.app.Store.SetTempHost(h, "")
 	ls.HostID = id
 	ls.InputLine = ""
-	ls.Title = L("本地 SSH") + " · " + target.display()
+	ls.Title = L("本地 SSH") + " · " + target.Display()
 	d.ensureLocalTab(ls.ID, ls.Title)
 	cur, _ := d.host(id)
 	d.openLocalSidePanel(ls, cur)
@@ -322,7 +90,7 @@ func (d *desk) watchLocalControl(ls *localSession, hostID string) {
 	}()
 }
 
-func (d *desk) buildTempHost(ls *localSession, target localSSHTarget) HostConfig {
+func (d *desk) buildTempHost(ls *localSession, target localssh.Target) HostConfig {
 	port := target.Port
 	if !target.HasPort || port == 0 {
 		port = 22
@@ -338,7 +106,7 @@ func (d *desk) buildTempHost(ls *localSession, target localSSHTarget) HostConfig
 	now := time.Now()
 	return HostConfig{
 		ID:        "local-temp:" + ls.ID,
-		Name:      target.display(),
+		Name:      target.Display(),
 		Protocol:  ProtocolSSH,
 		Address:   target.Host,
 		Port:      port,

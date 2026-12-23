@@ -3,6 +3,7 @@ package ui
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/hostdisplay"
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
@@ -112,7 +113,7 @@ func (d *desk) sidePanelView(h HostSummary) ui.Element {
 	if hostproto.IsAgent(h.Protocol) {
 		title = L("Agent 概况")
 	}
-	subtitle := hostProtocolLine(h)
+	subtitle := hostdisplay.ProtocolLine(h)
 	if d.sidePanel == sidePanelStats {
 		if hostproto.IsAgent(h.Protocol) {
 			title = L("Agent 概况")
@@ -123,7 +124,7 @@ func (d *desk) sidePanelView(h HostSummary) ui.Element {
 		}
 	} else {
 		if d.isTempHost(h.ID) {
-			subtitle = L("临时 SSH") + " · " + hostProtocolLine(h)
+			subtitle = L("临时 SSH") + " · " + hostdisplay.ProtocolLine(h)
 		}
 		if d.filesLoading {
 			subtitle += L(" · 读取中…")

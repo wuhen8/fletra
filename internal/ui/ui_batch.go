@@ -7,6 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wuhen8/fletra/internal/ansitext"
+
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -431,7 +435,7 @@ func (d *desk) batchRow(id string) {
 						pill(batchStatusText(bs), sc)
 					}
 				})
-				ui.Text(hostLogin(h)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
+				ui.Text(hostdisplay.Login(h)).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 			})
 			if bs.Auth != "" {
 				ui.Text(bs.Auth).Style(style.FontSize(10), style.TextColor(style.Palette.TextMuted))
@@ -555,7 +559,7 @@ func (d *desk) applyConnect(r ConnectResult) {
 	if bs == nil {
 		return
 	}
-	bs.Auth = resultAuthLabel(r)
+	bs.Auth = hostdisplay.ResultAuthLabel(r)
 	bs.LatencyMs = r.LatencyMs
 	bs.ServerVersion = r.ServerVersion
 	bs.HostKeyChanged = r.HostKeyChanged
@@ -794,7 +798,7 @@ func (d *desk) logBatchExec(bs *batchHostState, cmd string) {
 		HostID:     h.ID,
 		HostName:   h.Name,
 		Group:      h.Group,
-		Address:    hostLogin(h),
+		Address:    hostdisplay.Login(h),
 		Username:   execLogUsername(h, d.batchRunAs),
 		Command:    d.app.RedactSecrets(cmd),
 		Stdout:     d.app.RedactSecrets(bs.Output),
@@ -855,5 +859,5 @@ func decodeEventData(s string) string {
 	if err != nil {
 		return ""
 	}
-	return cleanTerminal(data)
+	return ansitext.Clean(data)
 }

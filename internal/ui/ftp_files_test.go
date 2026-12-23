@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	filedriver "github.com/goftp/file-driver"
 	goftp "github.com/goftp/server"
 	"github.com/wuhen8/fletra/internal/store"
@@ -91,8 +93,8 @@ func TestFTPHostSaveAndSummary(t *testing.T) {
 	if got := d.app.Store.Vault().Get(store.HostPasswordKey(host.ID)); got != "s3cret" {
 		t.Fatalf("vault password = %q", got)
 	}
-	if hostAddr(host) != "ftp.example.com" || hostProtocolLine(host) != "FTP · deploy@ftp.example.com" {
-		t.Fatalf("FTP display = %q / %q", hostAddr(host), hostProtocolLine(host))
+	if hostdisplay.Addr(host) != "ftp.example.com" || hostdisplay.ProtocolLine(host) != "FTP · deploy@ftp.example.com" {
+		t.Fatalf("FTP display = %q / %q", hostdisplay.Addr(host), hostdisplay.ProtocolLine(host))
 	}
 }
 

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
@@ -241,14 +243,14 @@ func (d *desk) overviewHostsTable() {
 					ui.Column().Style(s.Gap(1)).Children(func() {
 						ui.Text(h.Name).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(textColor), s.SingleLine(true))
 						ui.Text(hostTileDetail(h)).Style(s.FontSize(10), s.TextColor(mutedColor), s.SingleLine(true)).
-							Tooltip(hostProtocolLine(h))
+							Tooltip(hostdisplay.ProtocolLine(h))
 					})
 				})
 			case 1:
 				ui.Text(valueOr(h.Group, "—")).Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
 			case 2:
 				ui.Row().Style(s.Padding(2, 0)).Children(func() {
-					pill(authShort(h), s.Palette.Accent)
+					pill(hostdisplay.AuthShort(h), s.Palette.Accent)
 				})
 			case 3:
 				ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
@@ -259,7 +261,7 @@ func (d *desk) overviewHostsTable() {
 			case 4:
 				fp := "—"
 				if hostproto.ProtocolOf(h) == ProtocolSSH {
-					fp = shortFingerprint(h.Fingerprint)
+					fp = hostdisplay.ShortFingerprint(h.Fingerprint)
 				}
 				ui.Text(fp).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(mutedColor), s.SingleLine(true))
 			case 5:

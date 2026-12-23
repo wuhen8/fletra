@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
@@ -186,13 +188,13 @@ func hostTileDetail(h HostSummary) string {
 	case ProtocolSerial:
 		device := hostproto.SerialDeviceName(h.SerialPort)
 		if device == "" {
-			device = hostAddr(h)
+			device = hostdisplay.Addr(h)
 		}
 		return device + " · " + hostproto.SerialFrameLine(h)
 	case ProtocolAgent:
-		return "MQTT · " + hostAddr(h)
+		return "MQTT · " + hostdisplay.Addr(h)
 	default:
-		return hostLogin(h)
+		return hostdisplay.Login(h)
 	}
 }
 

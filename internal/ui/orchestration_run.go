@@ -10,6 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wuhen8/fletra/internal/ansitext"
+
+	"github.com/wuhen8/fletra/internal/flowpkg"
+
 	"github.com/pkg/sftp"
 )
 
@@ -188,7 +192,7 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 	}
 
 	scriptName := "_fletra_orchestrate.sh"
-	if normalizeFlowScriptType(flow.ScriptType) == FlowPython {
+	if flowpkg.NormalizeScriptType(flow.ScriptType) == FlowPython {
 		scriptName = "_fletra_orchestrate.py"
 	}
 	remoteScript := path.Join(work, scriptName)
@@ -210,7 +214,7 @@ func (d *desk) runTaskOnHost(ctx context.Context, runID string, flow Orchestrati
 	})
 	command := flowRunCommand(flow.ScriptType, work, runID, flow, task, h, scriptName)
 	code, runErr := target.Run(ctx, command, func(kind string, data []byte) {
-		text := cleanTerminal(data)
+		text := ansitext.Clean(data)
 		update(func(s *taskHostState) {
 			if kind == "stdout" {
 				s.Output = appendLimited(s.Output, text, 240<<10)

@@ -2,9 +2,10 @@ package ui
 
 import (
 	"bytes"
-	"github.com/wuhen8/fletra/internal/serialport"
 	"testing"
 	"time"
+
+	"github.com/wuhen8/fletra/internal/serialport"
 )
 
 type shortSerialPort struct {

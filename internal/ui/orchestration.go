@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wuhen8/fletra/internal/flowpkg"
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
@@ -95,7 +96,7 @@ func (d *desk) newFlow() {
 	d.flowDraft = OrchestrationConfig{
 		ScriptType: FlowShell,
 		RunAs:      ExecAsUser,
-		Script:     defaultFlowScript(FlowShell),
+		Script:     flowpkg.DefaultScript(FlowShell),
 		RemoteDir:  "/tmp/fletra-orchestrate",
 	}
 	d.flowArtifactText = ""
@@ -120,7 +121,7 @@ func (d *desk) openFlow(id string) {
 	if d.flowDraft.RunAs == "" {
 		d.flowDraft.RunAs = ExecAsUser
 	}
-	d.flowArtifactText = joinPathLines(d.flowDraft.ArtifactPaths)
+	d.flowArtifactText = flowpkg.JoinPathLines(d.flowDraft.ArtifactPaths)
 	d.flowScroll.Y = 0
 	d.flowRightScroll.Y = 0
 	d.invalidate()
@@ -160,60 +161,12 @@ func (d *desk) resetTaskRun() {
 	d.taskStarted = time.Time{}
 }
 
-func defaultFlowScript(kind string) string {
-	if kind == FlowPython {
-		return `import os, socket, glob
-
-print("host:", socket.gethostname())
-print("workdir:", os.getcwd())
-print("files:", [os.path.basename(p) for p in glob.glob("*")])
-`
-	}
-	return `set -eu
-echo "host: $(hostname)"
-echo "workdir: $(pwd)"
-echo "files:"
-ls -la
-`
-}
-
-func normalizeFlowScriptType(v string) string {
-	if v == FlowPython {
-		return FlowPython
-	}
-	return FlowShell
-}
-
-func normalizeFlowRunAs(v string) string {
-	if v == ExecAsRoot {
-		return ExecAsRoot
-	}
-	return ExecAsUser
-}
-
-func splitPathLines(v string) []string {
-	lines := strings.Split(strings.ReplaceAll(v, "\r\n", "\n"), "\n")
-	out := make([]string, 0, len(lines))
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		out = append(out, line)
-	}
-	return out
-}
-
-func joinPathLines(paths []string) string {
-	return strings.Join(paths, "\n")
-}
-
 func (d *desk) saveFlowDraft(quiet bool) bool {
 	o := &d.flowDraft
 	o.Name = strings.TrimSpace(o.Name)
 	o.Description = strings.TrimSpace(o.Description)
-	o.ScriptType = normalizeFlowScriptType(o.ScriptType)
-	o.RunAs = normalizeFlowRunAs(o.RunAs)
+	o.ScriptType = flowpkg.NormalizeScriptType(o.ScriptType)
+	o.RunAs = flowpkg.NormalizeRunAs(o.RunAs)
 	o.RemoteDir = strings.TrimSpace(o.RemoteDir)
 	o.Script = strings.TrimRight(o.Script, "\n")
 	if o.Name == "" {
@@ -230,7 +183,7 @@ func (d *desk) saveFlowDraft(quiet bool) bool {
 		o.CreatedAt = now
 	}
 	o.InputFiles = uniqueStrings(o.InputFiles)
-	o.ArtifactPaths = uniqueStrings(splitPathLines(d.flowArtifactText))
+	o.ArtifactPaths = uniqueStrings(flowpkg.SplitPathLines(d.flowArtifactText))
 	o.UpdatedAt = now
 	if err := d.app.Store.UpsertOrchestration(*o); err != nil {
 		d.toastErr(L("保存编排失败：") + err.Error())
@@ -274,7 +227,7 @@ func (d *desk) deleteFlow(id string) {
 				d.currentFlow = ""
 				d.screen = screenFlow
 				d.section = "flows"
-				d.flowDraft = OrchestrationConfig{ScriptType: FlowShell, RunAs: ExecAsUser, Script: defaultFlowScript(FlowShell), RemoteDir: "/tmp/fletra-orchestrate"}
+				d.flowDraft = OrchestrationConfig{ScriptType: FlowShell, RunAs: ExecAsUser, Script: flowpkg.DefaultScript(FlowShell), RemoteDir: "/tmp/fletra-orchestrate"}
 				d.flowArtifactText = ""
 			}
 			d.reloadFlows()

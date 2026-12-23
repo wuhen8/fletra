@@ -3,12 +3,14 @@ package ui
 import (
 	"context"
 	"fmt"
-	"github.com/wuhen8/fletra/internal/hostproto"
 	"os"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/wuhen8/fletra/internal/flowpkg"
+	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
 func (d *desk) reloadTasks() {
@@ -394,7 +396,7 @@ func (d *desk) beginTaskRun(task TaskConfig, flow OrchestrationConfig, hosts []H
 	d.taskCancel = cancel
 	d.taskDoneCh = make(chan struct{})
 	done := d.taskDoneCh
-	as := normalizeFlowRunAs(flow.RunAs)
+	as := flowpkg.NormalizeRunAs(flow.RunAs)
 	runID := d.taskRunID
 	folders := flowHostFolders(d.taskOrderHosts())
 

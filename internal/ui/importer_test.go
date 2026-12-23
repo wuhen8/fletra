@@ -3,13 +3,14 @@ package ui
 import (
 	"context"
 	"encoding/base64"
-	"github.com/wuhen8/fletra/internal/hostimport"
-	"github.com/wuhen8/fletra/internal/store"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/wuhen8/fletra/internal/hostimport"
+	"github.com/wuhen8/fletra/internal/store"
 )
 
 func TestParseHostCSVHeadersAndPasswords(t *testing.T) {

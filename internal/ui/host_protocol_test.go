@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/core"
 	"github.com/wuhen8/fletra/internal/hostproto"
@@ -34,8 +36,8 @@ func TestHostProtocolDefaultsAndSerialValidation(t *testing.T) {
 	if strings.TrimSpace(telnet.AuthLabel) != "Telnet" {
 		t.Fatalf("telnet auth label = %q", telnet.AuthLabel)
 	}
-	if hostProtocolLine(telnet) != "Telnet · 127.0.0.1" {
-		t.Fatalf("telnet line = %q", hostProtocolLine(telnet))
+	if hostdisplay.ProtocolLine(telnet) != "Telnet · 127.0.0.1" {
+		t.Fatalf("telnet line = %q", hostdisplay.ProtocolLine(telnet))
 	}
 
 	ftp := saveTestHost(t, d, HostInput{
@@ -45,8 +47,8 @@ func TestHostProtocolDefaultsAndSerialValidation(t *testing.T) {
 	if ftp.Protocol != ProtocolFTP || ftp.Port != 21 || ftp.Username != "deploy" {
 		t.Fatalf("ftp summary = %+v", ftp)
 	}
-	if hostAddr(ftp) != "ftp.example.com" || hostProtocolLine(ftp) != "FTP · deploy@ftp.example.com" {
-		t.Fatalf("ftp display = %q / %q", hostAddr(ftp), hostProtocolLine(ftp))
+	if hostdisplay.Addr(ftp) != "ftp.example.com" || hostdisplay.ProtocolLine(ftp) != "FTP · deploy@ftp.example.com" {
+		t.Fatalf("ftp display = %q / %q", hostdisplay.Addr(ftp), hostdisplay.ProtocolLine(ftp))
 	}
 	if strings.TrimSpace(ftp.AuthLabel) != "FTP" {
 		t.Fatalf("ftp auth label = %q", ftp.AuthLabel)
@@ -60,8 +62,8 @@ func TestHostProtocolDefaultsAndSerialValidation(t *testing.T) {
 	if serial.Protocol != ProtocolSerial || serial.Port != 0 || serial.SerialBaud != 115200 {
 		t.Fatalf("serial summary = %+v", serial)
 	}
-	if hostAddr(serial) != "/dev/ttyUSB0" {
-		t.Fatalf("serial endpoint = %q", hostAddr(serial))
+	if hostdisplay.Addr(serial) != "/dev/ttyUSB0" {
+		t.Fatalf("serial endpoint = %q", hostdisplay.Addr(serial))
 	}
 	if hostproto.SerialSettingsLine(serial) != "115200 8N1 "+hostproto.SerialFlowLabel(SerialFlowHardware) {
 		t.Fatalf("serial settings = %q", hostproto.SerialSettingsLine(serial))

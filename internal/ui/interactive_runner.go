@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wuhen8/fletra/internal/ansitext"
+
 	"github.com/wuhen8/fletra/internal/commandblock"
 )
 
@@ -80,7 +82,7 @@ func terminalOutputContains(data []byte, pattern string) bool {
 	if pattern == "" {
 		return true
 	}
-	clean := strings.ToLower(cleanTerminal(data))
+	clean := strings.ToLower(ansitext.Clean(data))
 	return strings.Contains(clean, strings.ToLower(pattern))
 }
 

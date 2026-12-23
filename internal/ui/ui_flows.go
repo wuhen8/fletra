@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/wuhen8/fletra/internal/flowpkg"
+
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -183,15 +185,15 @@ func (d *desk) flowSettingsCard() {
 			}).Style(s.Grow(1))
 			ui.Field(L("脚本类型"), func() {
 				d.selectValue("flow.script_type", flowScriptLabel(d.flowDraft.ScriptType), []string{"Shell", "Python"}, func(v string) {
-					oldKind := normalizeFlowScriptType(d.flowDraft.ScriptType)
-					oldDefault := d.flowDraft.Script == defaultFlowScript(oldKind)
+					oldKind := flowpkg.NormalizeScriptType(d.flowDraft.ScriptType)
+					oldDefault := d.flowDraft.Script == flowpkg.DefaultScript(oldKind)
 					if v == "Python" {
 						d.flowDraft.ScriptType = FlowPython
 					} else {
 						d.flowDraft.ScriptType = FlowShell
 					}
 					if oldDefault {
-						d.flowDraft.Script = defaultFlowScript(d.flowDraft.ScriptType)
+						d.flowDraft.Script = flowpkg.DefaultScript(d.flowDraft.ScriptType)
 					}
 					d.invalidate()
 				}).Label(L("脚本类型")).Style(s.Width(126))
@@ -219,7 +221,7 @@ func (d *desk) flowScriptCard() {
 			})
 			pill(flowScriptLabel(d.flowDraft.ScriptType), s.Palette.Accent)
 			ui.Button(L("填入示例")).OnClick(func() {
-				d.flowDraft.Script = defaultFlowScript(d.flowDraft.ScriptType)
+				d.flowDraft.Script = flowpkg.DefaultScript(d.flowDraft.ScriptType)
 			})
 		})
 		d.textAreaField(&d.flowDraft.Script).

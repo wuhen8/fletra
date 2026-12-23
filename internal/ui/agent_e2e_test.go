@@ -3,7 +3,6 @@ package ui
 import (
 	"bytes"
 	"context"
-	"github.com/wuhen8/fletra/internal/agentproto"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/wuhen8/fletra/internal/agentproto"
 )
 
 // TestAgentTerminalEndToEnd runs the real agent binary against a real MQTT

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
@@ -421,7 +423,7 @@ func (d *desk) taskTargetsCard() {
 									ui.Badge(L("组内")).Style(s.Background(s.Palette.Accent.Alpha(0.08)), s.TextColor(s.Palette.Accent))
 								}
 							} else {
-								ui.Text(hostAddr(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+								ui.Text(hostdisplay.Addr(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 							}
 						})
 					}
@@ -668,7 +670,7 @@ func (d *desk) taskRunHostRow(h HostSummary, bs *taskHostState) {
 				ui.Icon(ternary(bs.LogOpen, iconChevronDown, iconChevron)).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted))
 			}
 		})
-		ui.Text(hostLogin(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+		ui.Text(hostdisplay.Login(h)).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		if bs.Err != "" {
 			ui.Text(bs.Err).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.MaxLines(3)).Selectable()
 		}

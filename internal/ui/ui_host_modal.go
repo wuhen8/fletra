@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/wuhen8/fletra/internal/hostdisplay"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
@@ -161,7 +163,7 @@ func (d *desk) hostModalView() {
 					ui.Field(L("登录用户"), func() {
 						d.textField(&d.hostForm.Username).Placeholder(L("例如 deploy；填 root 则直接以 root 登录")).Style(s.Height(34)).Label(L("登录用户"))
 					}).Description(L("用户名就是执行身份：root 直接以 root 执行，不需要 root 密码；普通用户由编排选择 root 执行时用下面的密码 su 提权。"))
-					authOpt := authModeLabel(d.hostForm.AuthMode)
+					authOpt := hostdisplay.AuthModeLabel(d.hostForm.AuthMode)
 					ui.Field(L("认证方式"), func() {
 						d.selectValue("host.auth", authOpt, []string{L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}, func(v string) {
 							authOpt = v
