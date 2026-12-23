@@ -2,12 +2,12 @@ package ui
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/termsearch"
 )
 
 type termSearchState struct {
@@ -29,16 +29,6 @@ type termMatch struct {
 	startCol int
 	endCol   int
 	id       int
-}
-
-func asciiLower(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + ('a' - 'A')
-		}
-	}
-	return string(b)
 }
 
 // termLineParts returns a terminal line's text and the screen column of each
@@ -133,23 +123,6 @@ func (ts *termState) rebuildSearch() {
 	if ts == nil || ts.emu == nil || ts.search.query == "" {
 		return
 	}
-	var matcher *regexp.Regexp
-	if ts.search.regex {
-		pat := ts.search.query
-		if !ts.search.caseSensitive {
-			pat = "(?i)" + pat
-		}
-		re, err := regexp.Compile(pat)
-		if err != nil {
-			ts.search.lastLen = ts.screenHistory() + ts.emu.Height()
-			return
-		}
-		matcher = re
-	}
-	query := []rune(ts.search.query)
-	if !ts.search.caseSensitive {
-		query = []rune(asciiLower(ts.search.query))
-	}
 	history := ts.screenHistory()
 	rows := ts.emu.Height()
 	for line := 0; line < history+rows && len(ts.search.matches) < 2000; line++ {
@@ -160,51 +133,24 @@ func (ts *termState) rebuildSearch() {
 		if text == "" || len(pos) == 0 {
 			continue
 		}
-		add := func(start, end int) {
+		ranges, ok := termsearch.Find(text, ts.search.query, ts.search.regex, ts.search.caseSensitive, 2000-len(ts.search.matches))
+		if !ok {
+			ts.search.lastLen = history + rows
+			return
+		}
+		for _, r := range ranges {
 			ts.search.nextID++
-			segs := segmentsForMatch(ts.search.nextID, start, end, pos)
+			segs := segmentsForMatch(ts.search.nextID, r.Start, r.End, pos)
 			if len(segs) == 0 {
-				return
+				continue
 			}
 			ts.search.matches = append(ts.search.matches, segs[0])
 			for _, seg := range segs {
 				ts.search.byLine[seg.line] = append(ts.search.byLine[seg.line], seg)
 			}
-		}
-		if matcher != nil {
-			for _, loc := range matcher.FindAllStringIndex(text, -1) {
-				if loc[0] == loc[1] {
-					continue
-				}
-				start := utf8.RuneCountInString(text[:loc[0]])
-				end := utf8.RuneCountInString(text[:loc[1]])
-				add(start, end)
-				if len(ts.search.matches) >= 2000 {
-					break
-				}
+			if len(ts.search.matches) >= 2000 {
+				break
 			}
-			continue
-		}
-		if len(query) == 0 {
-			continue
-		}
-		hay := []rune(text)
-		if !ts.search.caseSensitive {
-			hay = []rune(asciiLower(text))
-		}
-		for start := 0; start+len(query) <= len(hay); start++ {
-			matched := true
-			for i := range query {
-				if hay[start+i] != query[i] {
-					matched = false
-					break
-				}
-			}
-			if !matched {
-				continue
-			}
-			add(start, start+len(query))
-			start += len(query) - 1
 		}
 	}
 	ts.search.lastLen = history + rows

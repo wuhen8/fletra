@@ -2,6 +2,8 @@
 
 按版本倒序排列。
 
+0.3.52 继续从 `internal/ui` 抽离终端与文本纯逻辑包，不改运行行为：新增 `internal/termosc` 承载 OSC 序列增量扫描（窗口标题、工作目录、通知、剪贴板与 shell 集成标记），界面只保留序列分发与状态处理；新增 `internal/termsearch` 承载终端逻辑行的纯文本/正则匹配与 rune 偏移计算，界面保留软换行拼接与高亮分段；新增 `internal/pastetext` 承载多行粘贴检测、整块代码围栏解包、尾换行与行数统计，粘贴确认界面直接调用。补充三个新包的直接单元测试并迁移原 UI 中的纯文本测试，架构分层表与 `docs/STRUCTURE.md` 同步更新。
+
 0.3.51 继续从 `internal/ui` 抽离低耦合纯逻辑包，不改运行行为：`terminal_input.go` 迁到 `internal/inputqueue`，终端写入队列与有界积压逻辑不再依赖界面状态，相关队列测试一并迁移并保留 `termState` 关闭幂等测试；传输大小/速率/剩余时间格式化抽到 `internal/transferfmt`，`ui_transfer.go` 直接调用并删除 UI 转发包装；终端行内 URL 定位抽到 `internal/termlink`，保留 OSC 8 链接读取在界面侧。英文词典覆盖测试扩展到新包并同时识别 `i18n.L` 调用方式，架构分层表与 `docs/STRUCTURE.md` 同步更新。
 
 0.3.50 继续把界面里的纯业务逻辑抽成独立内部包。新增 `internal/secretname` 统一加密变量命名正则、引用正则与规范化规则，`core` 与命令块共用同一份实现，删除 `core` 和 UI 中的重复/转发导出；新增 `internal/secretmask` 承载终端输出流式密钥掩码，`internal/ui` 只保留对 `termState` 的加锁适配；新增 `internal/commandblock` 承载交互式代码块解析、动作校验、密钥展开、文本转义和编辑器预览，命令块执行与校验改为通过该包调用，并补充 `commandblock`、`secretname`、`secretmask` 的直接单元测试，重复的 UI 解析测试已收敛。同步更新架构分层测试、词典覆盖测试范围与 `docs/STRUCTURE.md`。已通过全量 `go test ./...`、主模块与 Agent `-race`、`go vet`、`staticcheck`、`govulncheck`、`deadcode -test` 与三平台构建。

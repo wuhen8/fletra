@@ -6,6 +6,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/pastetext"
 )
 
 // pastePromptState is a multiline paste waiting for confirmation. The text is
@@ -20,58 +21,14 @@ type pastePromptState struct {
 	OriginalLength int
 }
 
-func hasMultilinePaste(text string) bool {
-	return strings.ContainsAny(text, "\r\n")
-}
-
-// pastePromptText unwraps a clipboard-sized fenced code block. Only a block
-// that is the entire clipboard is unwrapped; a fence inside a larger script
-// stays untouched because stripping it would change the script.
-func pastePromptText(raw string) (string, bool) {
-	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
-	normalized = strings.ReplaceAll(normalized, "\r", "\n")
-	trimmed := strings.TrimSpace(normalized)
-	lines := strings.Split(trimmed, "\n")
-	if len(lines) < 3 {
-		return raw, false
-	}
-	if !strings.HasPrefix(strings.TrimSpace(lines[0]), "```") {
-		return raw, false
-	}
-	if strings.TrimSpace(lines[len(lines)-1]) != "```" {
-		return raw, false
-	}
-	for _, line := range lines[1 : len(lines)-1] {
-		if strings.HasPrefix(strings.TrimSpace(line), "```") {
-			return raw, false
-		}
-	}
-	inner := strings.Join(lines[1:len(lines)-1], "\n")
-	inner = strings.TrimRight(inner, "\n")
-	return inner, true
-}
-
-func pasteTextTrailingNewline(text string) bool {
-	return strings.HasSuffix(text, "\n") || strings.HasSuffix(text, "\r")
-}
-
-func pasteLineCount(text string) int {
-	normalized := strings.ReplaceAll(text, "\r\n", "\n")
-	normalized = strings.ReplaceAll(normalized, "\r", "\n")
-	if normalized == "" {
-		return 0
-	}
-	return strings.Count(normalized, "\n") + 1
-}
-
 func (d *desk) openPastePrompt(ts *termState, raw string) {
-	text, fenced := pastePromptText(raw)
+	text, fenced := pastetext.PromptText(raw)
 	d.pastePrompt = pastePromptState{
 		Open:           true,
 		Text:           text,
 		Target:         ts,
 		FenceRemoved:   fenced,
-		TrailingLine:   pasteTextTrailingNewline(text),
+		TrailingLine:   pastetext.TrailingNewline(text),
 		OriginalLength: len(raw),
 	}
 }
@@ -88,7 +45,7 @@ func (d *desk) pastePromptView() {
 		return
 	}
 
-	lines := pasteLineCount(p.Text)
+	lines := pastetext.LineCount(p.Text)
 	subtitle := fmt.Sprintf(L("%d 行 · %d 字符"), lines, len(p.Text))
 	if p.FenceRemoved {
 		subtitle += " · " + L("已去掉代码围栏")

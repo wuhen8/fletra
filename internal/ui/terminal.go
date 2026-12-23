@@ -14,6 +14,7 @@ import (
 	"github.com/wuhen8/fletra/internal/inputqueue"
 	"github.com/wuhen8/fletra/internal/secretmask"
 	"github.com/wuhen8/fletra/internal/term"
+	"github.com/wuhen8/fletra/internal/termosc"
 )
 
 const (
@@ -195,7 +196,7 @@ type termState struct {
 	lastHistory int
 	lastDropped uint64
 	modes       termRemoteModes
-	osc         termOSCScanner
+	osc         termosc.Scanner
 	// input serializes bytes written to the shell off the UI thread. A SSH or
 	// PTY write blocks when the peer stops reading, so the key handler only
 	// enqueues.
@@ -371,7 +372,7 @@ func (ts *termState) reset() {
 	ts.lastDropped = ts.emu.HistoryDropped()
 	ts.images = nil
 	ts.notePending = nil
-	ts.osc.reset()
+	ts.osc.Reset()
 	ts.syncBuf = nil
 	ts.prompts = nil
 	ts.progressState, ts.progressPct = 0, 0

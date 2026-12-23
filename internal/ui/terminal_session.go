@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/pastetext"
 	"github.com/wuhen8/fletra/internal/term"
 )
 
@@ -239,7 +240,7 @@ func (ts *termState) feed(data []byte) {
 	if ts.emu == nil || len(data) == 0 {
 		return
 	}
-	ts.osc.scan(data, ts.handleOSC)
+	ts.osc.Scan(data, ts.handleOSC)
 	for len(data) > 0 {
 		if ts.syncBuf != nil {
 			if i := bytes.Index(data, termSyncOff); i >= 0 {
@@ -434,7 +435,7 @@ func (d *desk) clearTerminal(ts *termState) {
 	ts.lastDropped = ts.emu.HistoryDropped()
 	ts.images = nil
 	ts.notePending = nil
-	ts.osc.reset()
+	ts.osc.Reset()
 	ts.syncBuf = nil
 	ts.prompts = nil
 	ts.progressState, ts.progressPct = 0, 0
@@ -457,7 +458,7 @@ func (d *desk) pasteTerminal(ts *termState) {
 		d.toastErr(L("剪贴板没有文本"))
 		return
 	}
-	if !d.settings.SkipMultilinePasteConfirm && hasMultilinePaste(string(raw)) {
+	if !d.settings.SkipMultilinePasteConfirm && pastetext.HasMultiline(string(raw)) {
 		d.openPastePrompt(ts, string(raw))
 		return
 	}
