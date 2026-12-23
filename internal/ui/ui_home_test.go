@@ -80,3 +80,64 @@ func TestHostNavFromOverviewRestoresTab(t *testing.T) {
 		t.Fatalf("host nav did not restore tab: screen=%s current=%s", d.screen, d.current)
 	}
 }
+
+func TestOverviewTableSelectionAndActionButton(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "action-host", Address: "10.0.0.23", Port: 22})
+	d.reloadHosts()
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	if _, ok := tt.Find("action-host"); !ok {
+		t.Fatal("host row not shown")
+	}
+	bounds := d.hostTableEl.Bounds()
+	pageVer := d.pageVer.Peek()
+	tt.ClickCount(ui.Point{X: bounds.X + 60, Y: bounds.Y + 32 + 22}, 1)
+	tt.Frame()
+	if got := d.pageVer.Peek(); got != pageVer {
+		t.Fatalf("selecting a host row rebuilt the page: version %d -> %d", pageVer, got)
+	}
+	if got := d.hostTableSelection().Peek(); got != h.ID {
+		t.Fatalf("host selection = %q, want %q", got, h.ID)
+	}
+	if err := clickT(d, tt, "删除主机"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	if !d.confirm.Open {
+		t.Fatal("action button in host table did not open the delete confirmation")
+	}
+}
+
+func TestFTPTableSelectionDoesNotRebuild(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "ftp-select", Protocol: ProtocolFTP, Address: "127.0.0.1", Port: 21})
+	d.reloadHosts()
+	d.screen = screenHost
+	d.current = h.ID
+	d.sidePanel = ""
+	d.filesHost = h.ID
+	d.filesSession = h.ID
+	d.filesLoaded = true
+	d.filesDir = "/"
+	d.filesHome = "/"
+	d.files = []FileEntry{{Name: "logs", Path: "/logs", IsDir: true}}
+	d.fileAt = -1
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	r, ok := tt.Find("logs")
+	if !ok {
+		t.Fatal("FTP row not shown")
+	}
+	pageVer := d.pageVer.Peek()
+	tt.ClickCount(r.Center(), 1)
+	tt.Frame()
+	if got := d.pageVer.Peek(); got != pageVer {
+		t.Fatalf("selecting an FTP row rebuilt the page: version %d -> %d", pageVer, got)
+	}
+	if got := d.fileTableSelection().Peek(); got != "/logs" {
+		t.Fatalf("FTP selection = %q, want /logs", got)
+	}
+}

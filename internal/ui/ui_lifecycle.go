@@ -327,34 +327,20 @@ func (d *desk) afterInput(ev ui.InputEvent) {
 			d.pointerHeld = true
 		}
 		if ev.Button == 0 {
-			d.rowActivated = false
-			d.doubleTable = ""
-			if id := d.tableDoubleHit(ev.X, ev.Y); id != "" {
-				now := time.Now()
-				if c := ui.Current(); c != nil {
-					now = c.Now()
-				}
-				if d.rowDoublePressed(id, ev.X, ev.Y, now) {
-					d.doubleTable = id
-				}
-			}
+			d.tableActivated = false
+			d.tablePointerAction = false
+			d.tablePointerRegion = d.tableDataHit(ev.X, ev.Y)
 		}
 		return
 	case ui.InputPointerUp:
 		d.pointerHeld = false
+		region := ""
 		if ev.Button == 0 {
-			if id := d.doubleTable; id != "" && !d.rowActivated && !ev.Canceled {
-				if c := ui.Current(); c != nil {
-					c.Post(func() {
-						if !d.shuttingDown.Load() {
-							d.activateTableRow(id)
-						}
-					})
-				} else {
-					d.activateTableRow(id)
-				}
+			region = d.tablePointerRegion
+			d.tablePointerRegion = ""
+			if ev.Canceled {
+				region = ""
 			}
-			d.doubleTable = ""
 		}
 		if ev.Button == 1 && !ev.Canceled {
 			// A right press opens a native context menu anchored to the
@@ -381,7 +367,20 @@ func (d *desk) afterInput(ev ui.InputEvent) {
 		// field keeps it, and the native rebuild carries its focus and caret.
 		d.keepTerminalKeyboardFocus()
 		if c := ui.Current(); c != nil {
-			c.Post(func() { d.bumpView() })
+			c.Post(func() {
+				if d.shuttingDown.Load() {
+					return
+				}
+				// A plain press on a native table row is handled entirely by
+				// MyGo's selection signal: no desktop state rebuilt by the
+				// page depends on it. Keep the row mounted so the native
+				// double click keeps its click count. Cell buttons and
+				// activations still rebuild after their handlers run.
+				if region != "" && !d.tablePointerAction && !d.tableActivated {
+					return
+				}
+				d.bumpView()
+			})
 		} else {
 			d.bumpView()
 		}

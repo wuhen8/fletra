@@ -254,22 +254,19 @@ type desk struct {
 	taskScroll      scrollPos
 	taskRightScroll scrollPos
 
-	overviewAt   int
-	hostSel      *ui.Signal[string]
-	fileSel      *ui.Signal[string]
-	hostTableEl  ui.Element
-	fileTableEl  ui.Element
-	rowActivated bool
-	doubleTable  string
-	lastRowID    string
-	lastRowAt    time.Time
-	lastRowX     float32
-	lastRowY     float32
-	serialPorts  []string
-	hostDrag     hostDragState
-	hostDragVer  *ui.Signal[int]
-	hostRects    map[string]ui.Rect
-	groupRects   map[string]ui.Rect
+	hostSel            *ui.Signal[string]
+	fileSel            *ui.Signal[string]
+	hostTableEl        ui.Element
+	fileTableEl        ui.Element
+	tableSelWatched    bool
+	tablePointerRegion string
+	tablePointerAction bool
+	tableActivated     bool
+	serialPorts        []string
+	hostDrag           hostDragState
+	hostDragVer        *ui.Signal[int]
+	hostRects          map[string]ui.Rect
+	groupRects         map[string]ui.Rect
 
 	termFocus          string
 	terms              map[string]*termState
@@ -476,7 +473,6 @@ func newDesk(dir string) (*desk, error) {
 		settingsTab:       "terminal",
 		screen:            screenOverview,
 		fileAt:            -1,
-		overviewAt:        -1,
 	}
 	d.settings = app.Store.Settings()
 	SetLanguage(d.settings.Language)

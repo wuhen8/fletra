@@ -195,9 +195,6 @@ func (d *desk) flowRow(n, title, desc string) {
 func (d *desk) overviewHostsTable() {
 	c := ui.Current()
 	hosts := d.hosts
-	if d.overviewAt >= len(hosts) || d.overviewAt < 0 {
-		d.overviewAt = -1
-	}
 	const rowH float32 = 44
 	type hostCol struct {
 		title  string
@@ -249,7 +246,7 @@ func (d *desk) overviewHostsTable() {
 		SelectionColor(s.Palette.Accent.Alpha(0.18)).
 		SelectionTextColor(s.Palette.Text)
 	table.OnActivate(func(h HostSummary) {
-		d.rowActivated = true
+		d.tableActivated = true
 		d.openHostDoubleClick(h)
 	})
 	tableHeight := float32(36 + rowH*float32(len(hosts)))
@@ -301,16 +298,16 @@ func (d *desk) hostTableCell(hosts []HostSummary, visible []int, h HostSummary, 
 				if hostproto.IsFTP(h.Protocol) {
 					openLabel = L("打开")
 				}
-				ui.Button(openLabel).OnClick(func() {
+				d.markTableAction(ui.Button(openLabel).OnClick(func() {
 					d.openHostPrimary(h)
-				})
+				}))
 				deleteIcon, deleteLabel := iconTrash, L("删除主机")
 				if hostproto.IsAgent(h.Protocol) {
 					deleteIcon, deleteLabel = iconEyeOff, L("隐藏 Agent")
 				}
-				iconButton(deleteIcon, deleteLabel).OnClick(func() {
+				d.markTableAction(iconButton(deleteIcon, deleteLabel).OnClick(func() {
 					d.confirmDeleteHosts([]string{h.ID})
-				})
+				}))
 			})
 		}
 	})

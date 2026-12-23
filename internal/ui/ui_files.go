@@ -381,7 +381,7 @@ func (d *desk) filesTab(h HostSummary) {
 				})
 			})
 			table.OnActivate(func(e FileEntry) {
-				d.rowActivated = true
+				d.tableActivated = true
 				if e.IsDir {
 					d.loadFiles(h.ID, e.Path)
 				} else {

@@ -55,9 +55,6 @@ func (d *desk) reloadHosts() {
 			d.groupPick = ""
 		}
 	}
-	if d.overviewAt >= len(d.hosts) {
-		d.overviewAt = -1
-	}
 	valid := map[string]bool{}
 	for _, h := range hosts {
 		valid[h.ID] = true

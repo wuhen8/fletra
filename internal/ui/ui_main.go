@@ -133,7 +133,10 @@ func (d *desk) mainHeader() {
 			ui.Text(subtitle).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
 		if d.screen == screenTask {
-			taskRunStateBadge(d, d.taskDraft)
+			ui.Dynamic(func() {
+				d.taskRunVer.Get()
+				taskRunStateBadge(d, d.taskDraft)
+			})
 		}
 
 		if len(d.tabs) == 0 && d.screen != screenFlow && d.screen != screenTask {

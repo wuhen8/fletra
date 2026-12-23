@@ -64,10 +64,14 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 	if math.Abs(float64((small.X+small.W)-(large.X+large.W))) > 1 {
 		t.Fatalf("size column is not right aligned: 512 B ends at %.1f, 2.0 KB ends at %.1f", small.X+small.W, large.X+large.W)
 	}
+	pageVer := d.pageVer.Peek()
 	if err := clickT(d, tt, "logs"); err != nil {
 		t.Fatal(err)
 	}
-	frameT(d, tt)
+	tt.Frame()
+	if got := d.pageVer.Peek(); got != pageVer {
+		t.Fatalf("selecting a file row rebuilt the page: version %d -> %d", pageVer, got)
+	}
 	after, ok := tt.Find("notes.txt")
 	if !ok {
 		t.Fatal("notes.txt disappeared after selection")
@@ -663,9 +667,9 @@ func TestDroppedDownloadQueuesFilesAndFolders(t *testing.T) {
 	}
 }
 
-// TestSFTPDoubleClickActivatesDir guards the double-click path after the
-// MyGo 1.0 migration: the view is built again after the first click, so the
-// platform's click count restarts and the old ev.Clicks >= 2 check never ran.
+// TestSFTPDoubleClickActivatesDir guards the native double-click path: a
+// plain selection click leaves the table mounted, so MyGo keeps its click
+// count and OnActivate fires on the second click.
 func TestSFTPDoubleClickActivatesDir(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
@@ -688,7 +692,7 @@ func TestSFTPDoubleClickActivatesDir(t *testing.T) {
 	if err := clickT(d, tt, "logs"); err != nil {
 		t.Fatal(err)
 	}
-	frameT(d, tt)
+	tt.Frame()
 	if d.fileAt != 0 {
 		t.Fatalf("first click selected row %d, want 0", d.fileAt)
 	}
