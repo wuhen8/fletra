@@ -69,11 +69,11 @@ func (d *desk) taskSidebar() {
 						ui.Text(ternary(strings.TrimSpace(d.taskSearch) != "", L("没有匹配的任务"), L("选择一个编排包，再选择要执行的主机"))).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
 					})
 				} else {
-					d.taskList.Key = func(i int) any { return saved[i].ID }
-					d.taskList.Label = func(i int) string { return saved[i].Name }
-					listView(d, "tasks", &d.taskList, len(saved), func(i int) {
-						d.taskSidebarRow(saved[i])
-					}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
+					ui.List(saved, func(task TaskConfig) string { return task.ID }, func(task TaskConfig, _ ui.ListRow) {
+						d.withViewLock(func() { d.taskSidebarRow(task) })
+					}).RowLabel(func(task TaskConfig) string { return task.Name }).
+						TrackScroll(d.scrollState("tasks")).
+						Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
 				}
 			})
 		})
@@ -384,7 +384,7 @@ func (d *desk) taskTargetsCard() {
 		divider()
 		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(L("单独选择")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-			if d.selection.Len() > 0 && !d.taskRunning {
+			if d.hostSelection().Len() > 0 && !d.taskRunning {
 				ui.Button(L("带入左侧选择")).OnClick(func() {
 					ids := uniqueNonEmptyIDs(d.selectedIDs())
 					d.taskDraft.HostIDs = uniqueNonEmptyIDs(append(d.taskDraft.HostIDs, ids...))

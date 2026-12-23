@@ -43,12 +43,12 @@ func (d *desk) hostsInGroup(group string) []HostSummary {
 }
 
 func (d *desk) selectGroup(group string) int {
-	d.selection.Clear()
+	d.hostSelection().Clear()
 	for _, h := range d.hostsInGroup(group) {
-		d.selection.Add(h.ID)
+		d.hostSelection().Add(h.ID)
 	}
-	d.multiSelecting = d.selection.Len() > 0
-	return d.selection.Len()
+	d.multiSelecting = d.hostSelection().Len() > 0
+	return d.hostSelection().Len()
 }
 
 // tabChipPointer reorders the strip under a dragged chip and tears the tab

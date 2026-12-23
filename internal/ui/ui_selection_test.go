@@ -54,7 +54,7 @@ func TestSidebarModifierSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !d.selection.Has(a.ID) || d.selection.Len() != 1 || d.screen != screenOverview {
+	if !d.hostSelection().Has(a.ID) || d.hostSelection().Len() != 1 || d.screen != screenOverview {
 		t.Fatalf("cmd-click select: selected=%v screen=%s", d.selectedIDs(), d.screen)
 	}
 	if _, ok := tt.Find("选择 prod-a"); !ok {
@@ -64,21 +64,21 @@ func TestSidebarModifierSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !d.selection.Has(b.ID) || d.selection.Len() != 2 {
+	if !d.hostSelection().Has(b.ID) || d.hostSelection().Len() != 2 {
 		t.Fatalf("cmd-click add: selected=%v", d.selectedIDs())
 	}
 	if err := clickT(d, tt, "选择 prod-a"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.selection.Has(a.ID) || d.selection.Len() != 1 {
+	if d.hostSelection().Has(a.ID) || d.hostSelection().Len() != 1 {
 		t.Fatalf("checkbox toggle off: selected=%v", d.selectedIDs())
 	}
 	if err := clickWith(d, tt, ui.Cmd, "prod-a"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !d.selection.Has(a.ID) || d.selection.Len() != 2 {
+	if !d.hostSelection().Has(a.ID) || d.hostSelection().Len() != 2 {
 		t.Fatalf("cmd-click re-add: selected=%v", d.selectedIDs())
 	}
 
@@ -88,7 +88,7 @@ func TestSidebarModifierSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.selection.Len() != 1 || !d.selection.Has(b.ID) || d.multiSelecting {
+	if d.hostSelection().Len() != 1 || !d.hostSelection().Has(b.ID) || d.multiSelecting {
 		t.Fatalf("plain click selection: selected=%v multi=%v", d.selectedIDs(), d.multiSelecting)
 	}
 	if d.screen != screenOverview || d.tabIndex("host:"+b.ID) >= 0 {
@@ -119,7 +119,7 @@ func TestSidebarModifierSelection(t *testing.T) {
 	if d.tabIndex("host:"+b.ID) < 0 {
 		t.Fatalf("double click did not create a tab: %+v", d.tabs)
 	}
-	if d.selection.Len() != 1 || !d.selection.Has(b.ID) || d.multiSelecting {
+	if d.hostSelection().Len() != 1 || !d.hostSelection().Has(b.ID) || d.multiSelecting {
 		t.Fatalf("double click selection: %v multi=%v", d.selectedIDs(), d.multiSelecting)
 	}
 }
@@ -139,7 +139,7 @@ func TestModifierClickDoesNotOpenHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	frameT(d, tt)
-	if !d.multiSelecting || !d.selection.Has(a.ID) {
+	if !d.multiSelecting || !d.hostSelection().Has(a.ID) {
 		t.Fatalf("first modifier click selection: multi=%v selected=%v", d.multiSelecting, d.selectedIDs())
 	}
 	if err := clickWith(d, tt, ui.Cmd, "prod-a"); err != nil {
@@ -149,7 +149,7 @@ func TestModifierClickDoesNotOpenHost(t *testing.T) {
 	if d.screen != screenOverview || d.tabIndex("host:"+a.ID) >= 0 {
 		t.Fatalf("modifier click opened host: screen=%s tabs=%+v", d.screen, d.tabs)
 	}
-	if d.selection.Len() != 0 || d.multiSelecting {
+	if d.hostSelection().Len() != 0 || d.multiSelecting {
 		t.Fatalf("second modifier click did not toggle off: multi=%v selected=%v", d.multiSelecting, d.selectedIDs())
 	}
 }
@@ -177,7 +177,7 @@ func TestOpeningHostKeepsSidebarSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	frameT(d, tt)
-	if !d.multiSelecting || d.selection.Len() != 2 || !d.selection.Has(a.ID) || !d.selection.Has(b.ID) {
+	if !d.multiSelecting || d.hostSelection().Len() != 2 || !d.hostSelection().Has(a.ID) || !d.hostSelection().Has(b.ID) {
 		t.Fatalf("multi selection setup: multi=%v selected=%v", d.multiSelecting, d.selectedIDs())
 	}
 
@@ -191,7 +191,7 @@ func TestOpeningHostKeepsSidebarSelection(t *testing.T) {
 	if d.screen != screenHost || d.current != b.ID {
 		t.Fatalf("double click did not open host: screen=%s current=%s", d.screen, d.current)
 	}
-	if !d.multiSelecting || d.selection.Len() != 2 || !d.selection.Has(a.ID) || !d.selection.Has(b.ID) {
+	if !d.multiSelecting || d.hostSelection().Len() != 2 || !d.hostSelection().Has(a.ID) || !d.hostSelection().Has(b.ID) {
 		t.Fatalf("double click changed multi selection: multi=%v selected=%v", d.multiSelecting, d.selectedIDs())
 	}
 
@@ -203,7 +203,7 @@ func TestOpeningHostKeepsSidebarSelection(t *testing.T) {
 	if d.current != a.ID {
 		t.Fatalf("second host did not become current: %s", d.current)
 	}
-	if !d.multiSelecting || d.selection.Len() != 2 || !d.selection.Has(a.ID) || !d.selection.Has(b.ID) {
+	if !d.multiSelecting || d.hostSelection().Len() != 2 || !d.hostSelection().Has(a.ID) || !d.hostSelection().Has(b.ID) {
 		t.Fatalf("opening another host changed selection: multi=%v selected=%v", d.multiSelecting, d.selectedIDs())
 	}
 }
@@ -234,7 +234,7 @@ func TestGroupCheckboxSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.selection.Len() != 2 || !d.selection.Has(a.ID) || !d.selection.Has(b.ID) {
+	if d.hostSelection().Len() != 2 || !d.hostSelection().Has(a.ID) || !d.hostSelection().Has(b.ID) {
 		t.Fatalf("cmd-click group select: %v", d.selectedIDs())
 	}
 	if !d.groupExpanded("生产") {
@@ -248,7 +248,7 @@ func TestGroupCheckboxSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.selection.Has(a.ID) || d.selection.Len() != 1 {
+	if d.hostSelection().Has(a.ID) || d.hostSelection().Len() != 1 {
 		t.Fatalf("host checkbox toggle: %v", d.selectedIDs())
 	}
 	if !d.groupExpanded("生产") {
@@ -260,14 +260,14 @@ func TestGroupCheckboxSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.selection.Len() != 2 || !d.selection.Has(a.ID) {
+	if d.hostSelection().Len() != 2 || !d.hostSelection().Has(a.ID) {
 		t.Fatalf("mixed group select all: %v", d.selectedIDs())
 	}
 	if err := clickT(d, tt, "选择本组 生产"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.selection.Len() != 0 {
+	if d.hostSelection().Len() != 0 {
 		t.Fatalf("group checkbox clear: %v", d.selectedIDs())
 	}
 	if _, ok := tt.Find("选择本组 生产"); ok {
@@ -287,8 +287,8 @@ func TestHostContextMenuUsesSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.reloadHosts()
-	d.selection.Add(a.ID)
-	d.selection.Add(b.ID)
+	d.hostSelection().Add(a.ID)
+	d.hostSelection().Add(b.ID)
 	tt := ui.NewTester(d.rootView, 1200, 820)
 	tt.Frame()
 
@@ -373,13 +373,13 @@ func TestConnectHostsOpensAllTabs(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.reloadHosts()
-	d.selection.Add(a.ID)
-	d.selection.Add(b.ID)
+	d.hostSelection().Add(a.ID)
+	d.hostSelection().Add(b.ID)
 	d.connectHosts(d.selectedIDs())
 	if d.tabIndex("host:"+a.ID) < 0 || d.tabIndex("host:"+b.ID) < 0 {
 		t.Fatalf("bulk connect did not create both tabs: %+v", d.tabs)
 	}
-	if d.selection.Len() != 0 {
+	if d.hostSelection().Len() != 0 {
 		t.Fatalf("bulk connect did not clear selection: %v", d.selectedIDs())
 	}
 }
@@ -403,7 +403,7 @@ func TestBatchEntryFromSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.selection.Len() != 2 {
+	if d.hostSelection().Len() != 2 {
 		t.Fatalf("selected ids: %v", d.selectedIDs())
 	}
 	if err := clickT(d, tt, "批量操作"); err != nil {

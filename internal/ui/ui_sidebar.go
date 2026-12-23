@@ -152,21 +152,11 @@ func (d *desk) hostSidebar() {
 			d.buildRegion(func() {
 				d.navListVer.Get()
 				rows := d.sideRows()
-				d.sidebarList.Key = func(i int) any {
-					if i < 0 || i >= len(rows) {
-						return ""
-					}
-					return rows[i].key
-				}
-				d.sidebarList.Label = func(i int) string {
-					if i < 0 || i >= len(rows) {
-						return ""
-					}
-					return rows[i].label
-				}
-				list := listView(d, "sidebar", &d.sidebarList, len(rows), func(i int) {
-					d.sideRowView(rows[i])
-				}).Style(s.Grow(1), s.Padding(0, 5, 0, 0))
+				list := ui.List(rows, func(sr sideRow) string { return sr.key }, func(sr sideRow, _ ui.ListRow) {
+					d.withViewLock(func() { d.sideRowView(sr) })
+				}).RowLabel(func(sr sideRow) string { return sr.label }).
+					TrackScroll(d.scrollState("sidebar")).
+					Style(s.Grow(1), s.Padding(0, 5, 0, 0))
 				// Right-clicking the empty part of the list is a top-level action:
 				// create a group, or create an ungrouped connection.
 				list.ContextMenu(func(m *ui.Menu) {
@@ -191,7 +181,7 @@ func (d *desk) hostSidebar() {
 		ui.Column().Style(s.Padding(10), s.Gap(6)).Children(func() {
 			if d.multiSelecting {
 				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					ui.Badge(fmt.Sprintf("%d", d.selection.Len())).Style(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))
+					ui.Badge(fmt.Sprintf("%d", d.hostSelection().Len())).Style(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))
 					ui.Text(L("台主机已选择")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 					ui.Button(L("清空")).OnClick(func() {
 						d.clearHostSelection()
@@ -289,9 +279,9 @@ func multiSelectModifier(mods ui.Modifiers) bool {
 func (d *desk) setGroupSelection(group string, on bool) {
 	for _, h := range d.hostsInGroup(group) {
 		if on {
-			d.selection.Add(h.ID)
+			d.hostSelection().Add(h.ID)
 		} else {
-			d.selection.Remove(h.ID)
+			d.hostSelection().Delete(h.ID)
 		}
 	}
 }
@@ -299,7 +289,7 @@ func (d *desk) setGroupSelection(group string, on bool) {
 func (d *desk) groupSelectedCount(group string) int {
 	n := 0
 	for _, h := range d.hostsInGroup(group) {
-		if d.selection.Has(h.ID) {
+		if d.hostSelection().Has(h.ID) {
 			n++
 		}
 	}
@@ -362,7 +352,7 @@ func (d *desk) groupRow(group, name string) {
 		if multiSelectModifier(ui.Current().Modifiers()) {
 			d.update(func() {
 				d.multiSelecting = true
-				if d.selection.Len() == 0 {
+				if d.hostSelection().Len() == 0 {
 					d.expandedGroups[group] = true
 				}
 				d.setGroupSelection(group, !(total > 0 && chosen == total))
@@ -403,7 +393,7 @@ func (d *desk) groupRow(group, name string) {
 }
 
 func (d *desk) hostRowAt(h HostSummary, indent int) {
-	chosen := d.selection.Has(h.ID)
+	chosen := d.hostSelection().Has(h.ID)
 	st := d.status[h.ID]
 	cursor := s.CursorGrab
 	if d.hostDrag.active && d.hostDrag.sourceID == h.ID {
@@ -437,9 +427,9 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 			ui.Checkbox(on, "").Label(L("选择 ") + h.Name).OnChange(func() {
 				d.update(func() {
 					if on.Get() {
-						d.selection.Add(h.ID)
+						d.hostSelection().Add(h.ID)
 					} else {
-						d.selection.Remove(h.ID)
+						d.hostSelection().Delete(h.ID)
 					}
 					d.normalizeSelectionMode()
 				})
@@ -447,7 +437,7 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 		}
 	})
 	targets := []string{h.ID}
-	multi := chosen && d.selection.Len() > 1
+	multi := chosen && d.hostSelection().Len() > 1
 	if multi {
 		targets = d.selectedIDs()
 	}
@@ -459,10 +449,10 @@ func (d *desk) hostRowAt(h HostSummary, indent int) {
 		d.rememberSelectionBeforeClick(h.ID, ui.Current().Now())
 		if multiSelectModifier(ui.Current().Modifiers()) {
 			d.multiSelecting = true
-			if d.selection.Has(h.ID) {
-				d.selection.Remove(h.ID)
+			if d.hostSelection().Has(h.ID) {
+				d.hostSelection().Delete(h.ID)
 			} else {
-				d.selection.Add(h.ID)
+				d.hostSelection().Add(h.ID)
 			}
 			d.normalizeSelectionMode()
 			return

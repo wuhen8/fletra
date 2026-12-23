@@ -23,7 +23,7 @@ type hostDragState struct {
 }
 
 func hostDragIDs(d *desk, h HostSummary) []string {
-	if d.multiSelecting && d.selection.Has(h.ID) && d.selection.Len() > 1 {
+	if d.multiSelecting && d.hostSelection().Has(h.ID) && d.hostSelection().Len() > 1 {
 		return d.selectedIDs()
 	}
 	return []string{h.ID}

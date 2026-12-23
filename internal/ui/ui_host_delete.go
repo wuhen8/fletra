@@ -152,7 +152,7 @@ func (d *desk) deleteHostsNow(ids []string) error {
 		d.dropTermState(id)
 		delete(d.status, id)
 		delete(d.batch, id)
-		d.selection.Remove(id)
+		d.hostSelection().Delete(id)
 	}
 	if d.current != "" && doomed[d.current] {
 		d.current = ""

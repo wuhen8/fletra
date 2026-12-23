@@ -38,7 +38,6 @@ func (d *desk) stashFilePanel() {
 		Err:     d.filesErr,
 		Loaded:  d.filesLoaded,
 		At:      d.fileAt,
-		Table:   d.fileTable,
 	}
 }
 
@@ -65,7 +64,6 @@ func (d *desk) dropFilePanel(session string) {
 	d.filesHome = ""
 	d.filesParent = ""
 	d.fileAt = -1
-	d.fileTable = listState{}
 }
 
 func (d *desk) dropFilePanelsForHost(hostID string) {
@@ -113,7 +111,6 @@ func (d *desk) applyDirectory(hostID string, out Directory) {
 	d.filesParent = out.Parent
 	d.files = out.Entries
 	d.fileAt = -1
-	d.fileTable = listState{}
 	if moved {
 		d.resetFileScroll()
 	}
@@ -175,7 +172,6 @@ func (d *desk) loadFiles(hostID, dir string) {
 	if path.Clean(from) != path.Clean(dir) {
 		d.files = nil
 		d.fileAt = -1
-		d.fileTable = listState{}
 		d.resetFileScroll()
 	}
 	d.filesDir = dir

@@ -31,7 +31,6 @@ type filePanelState struct {
 	Err     string
 	Loaded  bool
 	At      int
-	Table   listState
 }
 
 // editorDragState tracks a press on the editor's title bar. Buttons inside the
@@ -280,123 +279,117 @@ func (d *desk) filesTab(h HostSummary) {
 				})
 				return
 			}
-			d.fileTable.RoundRows = true
-			d.fileTable.RowHeight = 36
-			d.fileTable.Key = func(i int) any { return d.files[i].Path }
-			d.fileTable.Selected = &d.fileAt
-			// Keep the chosen file in the accent while the table is unfocused.
-			d.fileTable.KeepAccent = true
-			d.fileTable.DragRows = func(rows []int) any {
+			files := d.files
+			cols := []struct {
+				title  string
+				width  float32
+				align  s.Alignment
+				hidden bool
+			}{
+				{title: L("名称"), align: s.Start},
+				{title: L("大小"), width: 64, align: s.End},
+				{title: L("修改"), width: 96, align: s.Start, hidden: d.sidePanelWidth < 320},
+			}
+			visible := make([]int, 0, len(cols))
+			nativeCols := make([]ui.TableColumn, 0, len(cols))
+			for i, col := range cols {
+				if col.hidden {
+					continue
+				}
+				visible = append(visible, i)
+				nativeCols = append(nativeCols, ui.TableColumn{
+					Title: col.title, Width: col.width, Align: col.align, Fixed: true,
+				})
+			}
+			rowIndex := func(entry FileEntry) int {
+				for i := range files {
+					if files[i].Path == entry.Path {
+						return i
+					}
+				}
+				return -1
+			}
+			table := ui.Table(files, func(e FileEntry) string { return e.Path }, nativeCols, func(e FileEntry, vcol int) {
+				d.withViewLock(func() { d.fileTableCell(visible, e, vcol) })
+			})
+			table.Select(d.fileTableSelection()).
+				RowHeight(36).
+				RoundRows().
+				RowLabel(func(e FileEntry) string { return e.Name })
+			table.Rows.KeepAccent().
+				SelectionColor(s.Palette.Accent.Alpha(0.18)).
+				SelectionTextColor(s.Palette.Text)
+			table.Rows.TrackScroll(d.scrollState("files"))
+			table.DragRows(func(rows []int) any {
 				var picked []FileEntry
 				for _, row := range rows {
-					if row >= 0 && row < len(d.files) {
-						picked = append(picked, d.files[row])
+					if row >= 0 && row < len(files) {
+						picked = append(picked, files[row])
 					}
 				}
 				if len(picked) == 0 {
 					return nil
 				}
 				return remoteDragPayload{Entries: picked}
-			}
-			d.fileTable.CellMenu = func(m *ui.Menu, row, col int) {
-				if row < 0 || row >= len(d.files) {
+			})
+			table.CellMenu(func(m *ui.Menu, e FileEntry, _ int) {
+				row := rowIndex(e)
+				if row < 0 {
 					return
 				}
-				entry := d.files[row]
 				d.fileAt = row
-				if entry.IsDir {
+				if e.IsDir {
 					m.Item(L("新建文件")).OnClick(func() {
-						d.newFile(h, entry.Path)
+						d.newFile(h, e.Path)
 					})
 					m.Separator()
 					m.Item(L("上传文件")).OnClick(func() {
-						d.chooseUploadTo(h, entry.Path, false)
+						d.chooseUploadTo(h, e.Path, false)
 					})
 					m.Item(L("上传文件夹")).OnClick(func() {
-						d.chooseUploadTo(h, entry.Path, true)
+						d.chooseUploadTo(h, e.Path, true)
 					})
 					m.Separator()
 					m.Item(L("下载（打包为 ZIP）")).OnClick(func() {
-						d.downloadFolder(h, entry)
+						d.downloadFolder(h, e)
 					})
 					m.Separator()
 					m.Item(L("重命名")).OnClick(func() {
-						d.renameFile(h, entry)
+						d.renameFile(h, e)
 					})
 					m.Item(L("删除文件夹")).OnClick(func() {
-						d.deleteFile(h, entry)
+						d.deleteFile(h, e)
 					})
 					return
 				}
 				m.Item(L("编辑")).OnClick(func() {
-					d.openFileEditor(h, entry)
+					d.openFileEditor(h, e)
 				})
 				m.Item(L("下载")).OnClick(func() {
-					d.downloadFile(h, entry)
+					d.downloadFile(h, e)
 				})
 				m.Separator()
 				m.Item(L("重命名")).OnClick(func() {
-					d.renameFile(h, entry)
+					d.renameFile(h, e)
 				})
 				m.Item(L("删除文件")).OnClick(func() {
-					d.deleteFile(h, entry)
+					d.deleteFile(h, e)
 				})
 				m.Separator()
 				m.Item(L("新建文件")).OnClick(func() {
-					d.newFile(h, path.Dir(entry.Path))
+					d.newFile(h, path.Dir(e.Path))
 				})
-			}
-			d.fileTable.OnActivate = func(row int) {
-				if row < 0 || row >= len(d.files) {
-					return
-				}
-				e := d.files[row]
+			})
+			table.OnActivate(func(e FileEntry) {
+				d.rowActivated = true
 				if e.IsDir {
 					d.loadFiles(h.ID, e.Path)
 				} else {
 					d.openFileEditor(h, e)
 				}
-			}
-			cols := []tableColumn{
-				{Title: L("名称")},
-				{Title: L("大小"), Width: 64, Align: s.End},
-				{Title: L("修改"), Width: 96, Hidden: d.sidePanelWidth < 320},
-			}
-			table := tableView(d, "files", &d.fileTable, cols, len(d.files), func(row, col int) {
-				e := d.files[row]
-				// The chosen row is a tint of the accent, not a solid accent
-				// fill, so it keeps the normal text palette. AccentText is the
-				// contrast color for solid accent surfaces and turns white on
-				// this pale lavender in the light theme.
-				textColor, mutedColor := s.Palette.Text, s.Palette.TextMuted
-				switch col {
-				case 0:
-					ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Justify(s.Start), s.Width(s.Fill), s.Padding(4, 0)).Children(func() {
-						iconColor := mutedColor
-						if e.IsDir {
-							iconColor = s.Palette.Accent
-						}
-						if e.IsDir {
-							ui.Icon(iconFolder).Style(s.Width(16), s.Height(16), s.TextColor(iconColor))
-						} else {
-							ui.Icon(iconFile).Style(s.Width(16), s.Height(16), s.TextColor(iconColor))
-						}
-						ui.Text(e.Name).Style(s.FontSize(12), s.TextColor(textColor), s.SingleLine(true))
-						if e.IsSymlink {
-							pill(L("链接"), s.Palette.Warning)
-						}
-					})
-				case 1:
-					if e.IsDir {
-						ui.Text("—").Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
-					} else {
-						ui.Text(formatSize(e.Size)).Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
-					}
-				case 2:
-					ui.Text(formatWhen(e.ModTime)).Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
-				}
-			}).Style(s.Grow(1))
-			_ = table
+			})
+			d.fileTableEl = table.Element
+			table.Style(s.Grow(1))
 		})
 		d.remoteDownloadDrop(h)
 		if reserve > 0 {
@@ -404,4 +397,38 @@ func (d *desk) filesTab(h HostSummary) {
 		}
 		d.transferQueueView(h, true)
 	})
+}
+
+func (d *desk) fileTableCell(visible []int, e FileEntry, vcol int) {
+
+	col := visible[vcol]
+	// The chosen row is a tint of the accent, not a solid accent
+	// fill, so it keeps the normal text palette.
+	textColor, mutedColor := s.Palette.Text, s.Palette.TextMuted
+	switch col {
+	case 0:
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Justify(s.Start), s.Width(s.Fill), s.Padding(4, 0)).Children(func() {
+			iconColor := mutedColor
+			if e.IsDir {
+				iconColor = s.Palette.Accent
+			}
+			if e.IsDir {
+				ui.Icon(iconFolder).Style(s.Width(16), s.Height(16), s.TextColor(iconColor))
+			} else {
+				ui.Icon(iconFile).Style(s.Width(16), s.Height(16), s.TextColor(iconColor))
+			}
+			ui.Text(e.Name).Style(s.FontSize(12), s.TextColor(textColor), s.SingleLine(true))
+			if e.IsSymlink {
+				pill(L("链接"), s.Palette.Warning)
+			}
+		})
+	case 1:
+		if e.IsDir {
+			ui.Text("—").Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
+		} else {
+			ui.Text(formatSize(e.Size)).Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
+		}
+	case 2:
+		ui.Text(formatWhen(e.ModTime)).Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
+	}
 }

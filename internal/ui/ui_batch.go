@@ -44,7 +44,7 @@ func (d *desk) prepareBatch(ids []string, kind string) {
 	}
 	d.batchDone = 0
 	d.batchTotal = len(ids)
-	d.batchList = listState{}
+	d.scrollState("batch").ScrollTo(0, 0)
 	d.batchStarted = time.Now()
 	if kind == "exec" {
 		d.batchRunID = "batch-" + nextExecLogID()
@@ -109,12 +109,12 @@ func (d *desk) batchResultCard() {
 			ui.Text(L("没有可显示的结果。")).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			return
 		}
-		d.batchList.Key = func(i int) any { return d.batchOrder[i] }
-		d.batchList.Label = func(i int) string { return hostSummaryOr(d, d.batchOrder[i]).Name }
-		d.batchList.FollowEnd = true
-		listView(d, "batch", &d.batchList, len(d.batchOrder), func(i int) {
-			d.batchRow(d.batchOrder[i])
-		}).Style(style.Grow(1), style.Gap(8), style.Padding(2))
+		ui.List(d.batchOrder, func(id string) string { return id }, func(id string, _ ui.ListRow) {
+			d.withViewLock(func() { d.batchRow(id) })
+		}).RowLabel(func(id string) string { return hostSummaryOr(d, id).Name }).
+			FollowEnd().
+			TrackScroll(d.scrollState("batch")).
+			Style(style.Grow(1), style.Gap(8), style.Padding(2))
 	}).Style(style.Grow(1))
 }
 
@@ -130,7 +130,7 @@ func (d *desk) batchEmpty() {
 				d.batchGroupPicker(200)
 				primaryIconButton(iconCheck, L("全选所有主机")).OnClick(func() {
 					for _, h := range d.hosts {
-						d.selection.Add(h.ID)
+						d.hostSelection().Add(h.ID)
 					}
 					d.prepareBatch(d.selectedIDs(), d.batchKind)
 				})
@@ -507,7 +507,7 @@ func (d *desk) batchRow(id string) {
 	})
 	if !d.batchRunning {
 		targets := []string{id}
-		multi := d.selection.Has(id) && d.selection.Len() > 1
+		multi := d.hostSelection().Has(id) && d.hostSelection().Len() > 1
 		if multi {
 			targets = d.selectedIDs()
 		}

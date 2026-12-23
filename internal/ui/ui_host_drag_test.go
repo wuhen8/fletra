@@ -102,8 +102,8 @@ func TestHostDragSingleAndSelectionToGroup(t *testing.T) {
 	frameT(d, tt)
 	clickWith(d, tt, ui.Cmd, "prod-db-a")
 	frameT(d, tt)
-	if !d.multiSelecting || d.selection.Len() != 2 || !d.selection.Has(b.ID) || !d.selection.Has(c.ID) {
-		t.Fatalf("selection was not built: multi=%v n=%d", d.multiSelecting, d.selection.Len())
+	if !d.multiSelecting || d.hostSelection().Len() != 2 || !d.hostSelection().Has(b.ID) || !d.hostSelection().Has(c.ID) {
+		t.Fatalf("selection was not built: multi=%v n=%d", d.multiSelecting, d.hostSelection().Len())
 	}
 	src, ok := tt.Find("prod-web-b")
 	if !ok {
@@ -123,8 +123,8 @@ func TestHostDragSingleAndSelectionToGroup(t *testing.T) {
 	if got := hostGroupInStore(t, d, b.ID); got != "empty" || hostGroupInStore(t, d, c.ID) != "empty" {
 		t.Fatalf("multi drop groups = %q, %q", got, hostGroupInStore(t, d, c.ID))
 	}
-	if !d.multiSelecting || d.selection.Len() != 2 {
-		t.Fatalf("drop changed the selection: multi=%v n=%d", d.multiSelecting, d.selection.Len())
+	if !d.multiSelecting || d.hostSelection().Len() != 2 {
+		t.Fatalf("drop changed the selection: multi=%v n=%d", d.multiSelecting, d.hostSelection().Len())
 	}
 }
 

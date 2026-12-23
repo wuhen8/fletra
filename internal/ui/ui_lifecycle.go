@@ -326,9 +326,36 @@ func (d *desk) afterInput(ev ui.InputEvent) {
 		if pressHoldsView(ev) {
 			d.pointerHeld = true
 		}
+		if ev.Button == 0 {
+			d.rowActivated = false
+			d.doubleTable = ""
+			if id := d.tableDoubleHit(ev.X, ev.Y); id != "" {
+				now := time.Now()
+				if c := ui.Current(); c != nil {
+					now = c.Now()
+				}
+				if d.rowDoublePressed(id, ev.X, ev.Y, now) {
+					d.doubleTable = id
+				}
+			}
+		}
 		return
 	case ui.InputPointerUp:
 		d.pointerHeld = false
+		if ev.Button == 0 {
+			if id := d.doubleTable; id != "" && !d.rowActivated && !ev.Canceled {
+				if c := ui.Current(); c != nil {
+					c.Post(func() {
+						if !d.shuttingDown.Load() {
+							d.activateTableRow(id)
+						}
+					})
+				} else {
+					d.activateTableRow(id)
+				}
+			}
+			d.doubleTable = ""
+		}
 		if ev.Button == 1 && !ev.Canceled {
 			// A right press opens a native context menu anchored to the
 			// element under it. Rebuilding the view on the release would
@@ -402,6 +429,7 @@ func (d *desk) bumpView() {
 	// size. Sync after every rebuild, not only when the window first opens.
 	d.syncWindowMinimum()
 	d.ensureViewSignals()
+	d.syncTableSelections()
 	d.syncTextSignals()
 	if d.pointerHeld {
 		d.bumpPending = true
@@ -474,12 +502,14 @@ func (d *desk) ensureViewSignals() {
 
 func (d *desk) bumpSearch() {
 	d.ensureViewSignals()
+	d.syncTableSelections()
 	d.syncTextSignals()
 	d.searchVer.Set(d.searchVer.Get() + 1)
 }
 
 func (d *desk) bumpModalBody() {
 	d.ensureViewSignals()
+	d.syncTableSelections()
 	d.syncTextSignals()
 	d.modalBodyVer.Set(d.modalBodyVer.Get() + 1)
 }
@@ -497,6 +527,7 @@ func (d *desk) invalidateModalBody() {
 
 func (d *desk) bumpSidePanel() {
 	d.ensureViewSignals()
+	d.syncTableSelections()
 	d.syncTextSignals()
 	d.sidePanelVer.Set(d.sidePanelVer.Get() + 1)
 }

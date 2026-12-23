@@ -67,9 +67,9 @@ func (d *desk) reloadHosts() {
 			}
 		}
 	}
-	for id := range d.selection.All() {
+	for _, id := range d.hostSelection().Keys() {
 		if !valid[id] {
-			d.selection.Remove(id)
+			d.hostSelection().Delete(id)
 		}
 	}
 	d.normalizeSelectionMode()
@@ -117,10 +117,17 @@ func (d *desk) filteredHosts() []HostSummary {
 	return out
 }
 
+func (d *desk) hostSelection() *ui.Set[string] {
+	if d.selection == nil {
+		d.selection = ui.NewSet[string]()
+	}
+	return d.selection
+}
+
 func (d *desk) selectedHosts() []HostSummary {
 	var out []HostSummary
 	for _, h := range d.hosts {
-		if d.selection.Has(h.ID) {
+		if d.hostSelection().Has(h.ID) {
 			out = append(out, h)
 		}
 	}
@@ -128,7 +135,7 @@ func (d *desk) selectedHosts() []HostSummary {
 }
 
 func (d *desk) selectedIDs() []string {
-	out := make([]string, 0, d.selection.Len())
+	out := make([]string, 0, d.hostSelection().Len())
 	for _, h := range d.selectedHosts() {
 		out = append(out, h.ID)
 	}
@@ -141,15 +148,12 @@ func (d *desk) selectedIDs() []string {
 type hostClickRollback struct {
 	id        string
 	at        time.Time
-	selection idSet
+	selection []string
 	multi     bool
 }
 
 func (d *desk) rememberSelectionBeforeClick(id string, now time.Time) {
-	d.hostClickBefore = hostClickRollback{id: id, at: now, multi: d.multiSelecting}
-	for hid := range d.selection.All() {
-		d.hostClickBefore.selection.Add(hid)
-	}
+	d.hostClickBefore = hostClickRollback{id: id, at: now, multi: d.multiSelecting, selection: d.hostSelection().Keys()}
 }
 
 func (d *desk) restoreSelectionBeforeDoubleClick(id string, now time.Time) {
@@ -157,7 +161,7 @@ func (d *desk) restoreSelectionBeforeDoubleClick(id string, now time.Time) {
 	if r.id != id || now.Sub(r.at) > 800*time.Millisecond {
 		return
 	}
-	d.selection = r.selection
+	d.selection = ui.NewSet(r.selection...)
 	d.multiSelecting = r.multi
 	d.hostClickBefore = hostClickRollback{}
 }
@@ -165,18 +169,18 @@ func (d *desk) restoreSelectionBeforeDoubleClick(id string, now time.Time) {
 // selectSingleHost highlights one row without entering the multi-select UI.
 // A plain click must never open a session; only a double click connects.
 func (d *desk) selectSingleHost(id string) {
-	d.selection.Clear()
-	d.selection.Add(id)
+	d.hostSelection().Clear()
+	d.hostSelection().Add(id)
 	d.multiSelecting = false
 }
 
 func (d *desk) clearHostSelection() {
-	d.selection.Clear()
+	d.hostSelection().Clear()
 	d.multiSelecting = false
 }
 
 func (d *desk) normalizeSelectionMode() {
-	if d.selection.Len() == 0 {
+	if d.hostSelection().Len() == 0 {
 		d.multiSelecting = false
 	}
 }
@@ -267,6 +271,24 @@ func (d *desk) updateOutput(fn func()) {
 		return
 	}
 	d.update(fn)
+}
+
+// withViewLock guards lazy row and cell builders that MyGo runs during
+// layout. A real window lays out on its UI thread; a windowless test drives
+// its tester on the test goroutine while background updates arrive under
+// uiMu, so those builders must take the same lock.
+func (d *desk) withViewLock(fn func()) {
+	if d.win != nil || d.uiBuildDepth > 0 {
+		fn()
+		return
+	}
+	d.uiMu.Lock()
+	d.uiBuildDepth = 1
+	defer func() {
+		d.uiBuildDepth = 0
+		d.uiMu.Unlock()
+	}()
+	fn()
 }
 
 func (d *desk) runOnUI(fn func(), rebuild bool) {

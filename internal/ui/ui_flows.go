@@ -86,11 +86,11 @@ func (d *desk) flowSidebar() {
 						ui.Text(ternary(strings.TrimSpace(d.flowSearch) != "", L("没有匹配的编排包"), L("把脚本、输入文件和结果路径保存成可复用资源包"))).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
 					})
 				} else {
-					d.flowList.Key = func(i int) any { return saved[i].ID }
-					d.flowList.Label = func(i int) string { return saved[i].Name }
-					listView(d, "flows", &d.flowList, len(saved), func(i int) {
-						d.flowSidebarRow(saved[i])
-					}).Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
+					ui.List(saved, func(o OrchestrationConfig) string { return o.ID }, func(o OrchestrationConfig, _ ui.ListRow) {
+						d.withViewLock(func() { d.flowSidebarRow(o) })
+					}).RowLabel(func(o OrchestrationConfig) string { return o.Name }).
+						TrackScroll(d.scrollState("flows")).
+						Style(s.Grow(1), s.Gap(6), s.Padding(10, 12))
 				}
 			})
 		})

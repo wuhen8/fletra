@@ -348,7 +348,6 @@ func (d *desk) resetFilePanelForSession(session, id string) {
 	d.filesPath = ""
 	d.filesHome = ""
 	d.filesParent = ""
-	d.fileTable = listState{}
 	if saved, ok := d.filePanels[session]; ok {
 		d.filesLoaded = saved.Loaded
 		d.filesDir = saved.Dir
@@ -358,6 +357,5 @@ func (d *desk) resetFilePanelForSession(session, id string) {
 		d.files = saved.Files
 		d.filesErr = saved.Err
 		d.fileAt = saved.At
-		d.fileTable = saved.Table
 	}
 }

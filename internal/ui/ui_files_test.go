@@ -78,9 +78,11 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 
 	// 双击的第二下必须还落在同一行；旧实现因为第一下选中后出现操作栏，
 	// 表格上移，第二下会命中上一行（notes.txt），导致永远进不了文件夹。
-	if err := clickT(d, tt, "logs"); err != nil {
-		t.Fatal(err)
+	r, ok := tt.Find("logs")
+	if !ok {
+		t.Fatal("logs row not shown")
 	}
+	tt.ClickCount(r.Center(), 2)
 	frameT(d, tt)
 	// Activation starts a directory load at once. The old listing is replaced
 	// by the loading state, so assert the target rather than a row index that
@@ -690,9 +692,11 @@ func TestSFTPDoubleClickActivatesDir(t *testing.T) {
 	if d.fileAt != 0 {
 		t.Fatalf("first click selected row %d, want 0", d.fileAt)
 	}
-	if err := clickT(d, tt, "logs"); err != nil {
-		t.Fatal(err)
+	r, ok := tt.Find("logs")
+	if !ok {
+		t.Fatal("logs row not shown")
 	}
+	tt.ClickCount(r.Center(), 2)
 	frameT(d, tt)
 	waitFor(t, func() bool {
 		d.uiMu.Lock()
@@ -708,21 +712,20 @@ func TestTableRowDragExportsValue(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	got := ui.NewSignal(-1)
-	st := listState{
-		RowHeight: 36,
-		DragRows: func(rows []int) any {
-			if len(rows) == 1 {
-				return rows[0]
-			}
-			return nil
-		},
-	}
+	items := []int{0, 1, 2}
 	tt := ui.NewTester(func() {
 		ui.Column().Children(func() {
 			ui.Box().Style(s.Height(150)).Children(func() {
-				tableView(d, "drag-test", &st, []tableColumn{{Title: "名称"}}, 3, func(row, col int) {
-					ui.Text(fmt.Sprintf("drag-row-%d", row))
+				table := ui.Table(items, func(i int) int { return i },
+					[]ui.TableColumn{{Title: "名称", Fixed: true}},
+					func(i, _ int) { ui.Text(fmt.Sprintf("drag-row-%d", i)) })
+				table.RowHeight(36).DragRows(func(rows []int) any {
+					if len(rows) == 1 {
+						return rows[0]
+					}
+					return nil
 				})
+				table.Style(s.Height(150))
 			})
 			ui.Text("drag-target").Style(s.Height(50)).OnDrop(func(v int, at ui.Point) { got.Set(v) })
 		})
@@ -862,8 +865,11 @@ func TestSFTPHeaderAlignsWithScrolledRows(t *testing.T) {
 	if !ok {
 		t.Fatal("size cell not shown")
 	}
-	if math.Abs(float64((head.X+head.W)-(row.X+row.W))) > 1 {
-		t.Fatalf("size header ends at %.1f, row at %.1f: columns misalign when the scrollbar shows", head.X+head.W, row.X+row.W)
+	// Native Table finds the labeled header cell, whose box includes the
+	// 10 DIP right padding of the cell; the row label is the inner text.
+	headTextEnd := head.X + head.W - 10
+	if math.Abs(float64(headTextEnd-(row.X+row.W))) > 1 {
+		t.Fatalf("size header ends at %.1f, row at %.1f: columns misalign when the scrollbar shows", headTextEnd, row.X+row.W)
 	}
 }
 

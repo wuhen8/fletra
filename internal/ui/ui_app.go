@@ -187,7 +187,7 @@ type desk struct {
 	shuttingDown   atomic.Bool
 
 	hosts          []HostSummary
-	selection      idSet
+	selection      *ui.Set[string]
 	multiSelecting bool
 
 	status         map[string]string
@@ -226,7 +226,6 @@ type desk struct {
 	minWindowH         int
 	windowLimitsQueued bool
 	hostStats          map[string]*hostStatsState
-	sidebarList        listState
 
 	flows            []OrchestrationConfig
 	currentFlow      string
@@ -245,7 +244,6 @@ type desk struct {
 	taskCancel       func()
 	taskHostCancels  map[string]context.CancelFunc
 	taskResult       string
-	flowList         listState
 	flowScroll       scrollPos
 	flowRightScroll  scrollPos
 
@@ -253,17 +251,25 @@ type desk struct {
 	currentTask     string
 	taskDraft       TaskConfig
 	taskSearch      string
-	taskList        listState
 	taskScroll      scrollPos
 	taskRightScroll scrollPos
 
-	hostTable   listState
-	overviewAt  int
-	serialPorts []string
-	hostDrag    hostDragState
-	hostDragVer *ui.Signal[int]
-	hostRects   map[string]ui.Rect
-	groupRects  map[string]ui.Rect
+	overviewAt   int
+	hostSel      *ui.Signal[string]
+	fileSel      *ui.Signal[string]
+	hostTableEl  ui.Element
+	fileTableEl  ui.Element
+	rowActivated bool
+	doubleTable  string
+	lastRowID    string
+	lastRowAt    time.Time
+	lastRowX     float32
+	lastRowY     float32
+	serialPorts  []string
+	hostDrag     hostDragState
+	hostDragVer  *ui.Signal[int]
+	hostRects    map[string]ui.Rect
+	groupRects   map[string]ui.Rect
 
 	termFocus          string
 	terms              map[string]*termState
@@ -337,7 +343,6 @@ type desk struct {
 	filesLoading     bool
 	filesLoaded      bool
 	filesSeq         int
-	fileTable        listState
 	fileAt           int
 	fileBusy         string
 	filePanels       map[string]filePanelState
@@ -416,7 +421,6 @@ type desk struct {
 	uploadDir      string
 	uploadPaths    []string
 	batchOverwrite bool
-	batchList      listState
 
 	notice         string
 	noticeErr      bool

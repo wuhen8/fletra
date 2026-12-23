@@ -2,6 +2,8 @@
 
 按版本倒序排列。
 
+0.3.59 继续按 MyGo-first 清理 UI 层的自建列表和集合实现。主机选择集合从自建 `idSet` 迁到 MyGo 原生 `ui.Set[string]`；侧栏主机、任务、编排与批量主机列表改用原生 `ui.List`，主机总览与 SFTP 文件列表改用原生 `ui.Table`，删除 `listState`、`listView`、`tableView` 等兼容包装，虚拟滚动、键控行、表格列布局、选择、拖拽、右键菜单与列宽/焦点行为交给 MyGo。保留 desk 的索引字段与原生选中信号双向同步；针对整页重建导致 MyGo 重新计算行点击次数的问题，在根输入观察器中保留按时间与位置的行双击回退，并避开弹窗打开时的误触发。更新主机/SFTP 表头、双击和拖拽回归测试与架构文档；全量测试、竞态测试、静态检查和三平台构建均通过。
+
 0.3.58 按 MyGo-first 把主窗口弹窗宿主迁回 MyGo 原生信号驱动的常驻 `ui.DialogBase`。12 个弹窗打开标志各自对应一个窗口生命周期内稳定的 `ui.Signal[bool]`，窗口壳只声明一次 DialogBase 图层；视图重建只刷新 `modalSlots`/`alertSlots` 的内容闭包，不再为每个弹窗维护 `modalVer`、`modalSignals`、`modalBinding`、`modalSeq` 和逐项 Dynamic 版本号。Escape 或点击遮罩由原生信号清理后通过 `ui.Watch` 回写调用方标志、触发关闭回调并释放槽位；关闭按钮、直接写标志和重复打开走同一套同步，打开第二层或输入时不会重建第一层。独立编辑器窗口继续使用本地弹窗层，确认框按钮与 Escape 共享同一次取消状态，避免重复回调。同步更新 `docs/STRUCTURE.md` 与 `docs/MYGO-1.0-PORT.md`，新增主窗口原生弹窗 Escape 回写回归测试；`gofmt`、全量 `go test ./...`、全量 `go test -race ./internal/...`、Agent 测试、`go vet`、`staticcheck` 与三平台构建均通过。
 
 0.3.57 修复 CI 暴露的一处测试时序竞争：窗口无关模式下 `runOnUI` 会在后台 SFTP 线程直接执行回调，上一测试结束后未完成的文件创建回调可能和下一测试的 MyGo 视图构建同时驱动进程级响应式调度器，导致 `-race` 报竞争。现在 `runOnUI` 在拿到 `uiMu` 后再次检查 `shuttingDown`，测试清理时先置关闭标记并等待已进入的回调退出后再关闭应用，确保窗口无关测试之间不再并发重叠；重复 30 轮目标竞态测试与全量 `-race` 均通过。

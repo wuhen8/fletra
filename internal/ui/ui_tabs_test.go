@@ -63,8 +63,8 @@ func TestGroupRowClickCollapsesGroup(t *testing.T) {
 	if d.groupExpanded("生产") {
 		t.Fatalf("group row click did not collapse the group")
 	}
-	if d.selection.Len() != 0 {
-		t.Fatalf("group row click changed selection: %d", d.selection.Len())
+	if d.hostSelection().Len() != 0 {
+		t.Fatalf("group row click changed selection: %d", d.hostSelection().Len())
 	}
 }
 
@@ -132,7 +132,7 @@ func TestDeleteHostsClearsTabsAndSelection(t *testing.T) {
 	}
 	d.reloadHosts()
 	for _, id := range ids[:2] {
-		d.selection.Add(id)
+		d.hostSelection().Add(id)
 		d.ensureHostTab(id)
 	}
 	d.screen = screenHost
@@ -140,8 +140,8 @@ func TestDeleteHostsClearsTabsAndSelection(t *testing.T) {
 	if err := d.deleteHostsNow(ids[:2]); err != nil {
 		t.Fatal(err)
 	}
-	if len(d.hosts) != 1 || d.selection.Len() != 0 {
-		t.Fatalf("hosts=%d selected=%d", len(d.hosts), d.selection.Len())
+	if len(d.hosts) != 1 || d.hostSelection().Len() != 0 {
+		t.Fatalf("hosts=%d selected=%d", len(d.hosts), d.hostSelection().Len())
 	}
 	if len(d.tabs) != 0 {
 		t.Fatalf("tabs not cleaned: %+v", d.tabs)
@@ -163,7 +163,7 @@ func TestHostContextMenuDeletesSelection(t *testing.T) {
 	}
 	d.reloadHosts()
 	for _, id := range ids {
-		d.selection.Add(id)
+		d.hostSelection().Add(id)
 	}
 	tt := ui.NewTester(d.rootView, 1200, 820)
 	if err := tt.RightClick("prod-a"); err != nil {

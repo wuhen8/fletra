@@ -104,9 +104,9 @@ func (d *desk) overviewView() {
 				if len(d.hosts) > 0 {
 					ui.Button(L("全选")).OnClick(func() {
 						for _, h := range d.filteredHosts() {
-							d.selection.Add(h.ID)
+							d.hostSelection().Add(h.ID)
 						}
-						d.multiSelecting = d.selection.Len() > 0
+						d.multiSelecting = d.hostSelection().Len() > 0
 					})
 					ui.Button(L("清空")).OnClick(func() {
 						d.clearHostSelection()
@@ -198,93 +198,61 @@ func (d *desk) overviewHostsTable() {
 	if d.overviewAt >= len(hosts) || d.overviewAt < 0 {
 		d.overviewAt = -1
 	}
-	d.hostTable.RoundRows = true
-	d.hostTable.RowHeight = 44
-	d.hostTable.Key = func(i int) any { return hosts[i].ID }
-	d.hostTable.Selected = &d.overviewAt
-	// Keep the chosen host in the accent when the table loses focus, as it
-	// did before MyGo 0.11 made an unfocused Table paint its choice gray.
-	d.hostTable.KeepAccent = true
-	cols := []tableColumn{
-		{Title: L("主机")},
-		{Title: L("分组"), Width: 100},
-		{Title: L("认证"), Width: 104},
-		{Title: L("状态"), Width: 100},
-		{Title: L("主机密钥"), Width: 200},
-		{Title: L("操作"), Width: 110},
+	const rowH float32 = 44
+	type hostCol struct {
+		title  string
+		width  float32
+		align  s.Alignment
+		hidden bool
+	}
+	cols := []hostCol{
+		{title: L("主机"), align: s.Start},
+		{title: L("分组"), width: 100, align: s.Start},
+		{title: L("认证"), width: 104, align: s.Start},
+		{title: L("状态"), width: 100, align: s.Start},
+		{title: L("主机密钥"), width: 200, align: s.Start},
+		{title: L("操作"), width: 110, align: s.Start},
 	}
 	if w := c.Size().Get().Width; w < 1250 {
-		cols[1].Width = 86
-		cols[2].Width = 88
-		cols[3].Width = 88
-		cols[4].Width = 128
-		cols[5].Width = 96
+		cols[1].width = 86
+		cols[2].width = 88
+		cols[3].width = 88
+		cols[4].width = 128
+		cols[5].width = 96
 		if w < 1040 {
-			cols[4].Hidden = true
+			cols[4].hidden = true
 		}
 		if w < 900 {
-			cols[1].Hidden = true
+			cols[1].hidden = true
 		}
 	}
-	d.hostTable.OnActivate = func(row int) {
-		if row >= 0 && row < len(hosts) {
-			d.openHostDoubleClick(hosts[row])
+	visible := make([]int, 0, len(cols))
+	nativeCols := make([]ui.TableColumn, 0, len(cols))
+	for i, col := range cols {
+		if col.hidden {
+			continue
 		}
-	}
-	table := tableView(d, "hosts", &d.hostTable, cols, len(hosts), func(row, col int) {
-		h := hosts[row]
-		st := d.status[h.ID]
-		textColor, mutedColor := s.Palette.Text, s.Palette.TextMuted
-		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			switch col {
-			case 0:
-				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(5, 5)).Children(func() {
-					hostProtocolTile(hostproto.ProtocolOf(h), st, false)
-					ui.Column().Style(s.Gap(1)).Children(func() {
-						ui.Text(h.Name).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(textColor), s.SingleLine(true))
-						ui.Text(hostTileDetail(h)).Style(s.FontSize(10), s.TextColor(mutedColor), s.SingleLine(true)).
-							Tooltip(hostdisplay.ProtocolLine(h))
-					})
-				})
-			case 1:
-				ui.Text(valueOr(h.Group, "—")).Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
-			case 2:
-				ui.Row().Style(s.Padding(2, 0)).Children(func() {
-					pill(hostdisplay.AuthShort(h), s.Palette.Accent)
-				})
-			case 3:
-				ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
-					hostPresenceDot(st)
-					color := hostPresenceColor(st)
-					ui.Text(statusText(st)).Style(s.FontSize(11), s.TextColor(color))
-				})
-			case 4:
-				fp := "—"
-				if hostproto.ProtocolOf(h) == ProtocolSSH {
-					fp = hostdisplay.ShortFingerprint(h.Fingerprint)
-				}
-				ui.Text(fp).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(mutedColor), s.SingleLine(true))
-			case 5:
-				ui.Row().Style(s.Gap(3), s.Align(s.Center)).Children(func() {
-					openLabel := L("连接")
-					if hostproto.IsFTP(h.Protocol) {
-						openLabel = L("打开")
-					}
-					ui.Button(openLabel).OnClick(func() {
-						d.openHostPrimary(h)
-					})
-					deleteIcon, deleteLabel := iconTrash, L("删除主机")
-					if hostproto.IsAgent(h.Protocol) {
-						deleteIcon, deleteLabel = iconEyeOff, L("隐藏 Agent")
-					}
-					iconButton(deleteIcon, deleteLabel).OnClick(func() {
-						d.confirmDeleteHosts([]string{h.ID})
-					})
-				})
-			}
+		visible = append(visible, i)
+		nativeCols = append(nativeCols, ui.TableColumn{
+			Title: col.title, Width: col.width, Align: col.align, Fixed: true,
 		})
+	}
+	table := ui.Table(hosts, func(h HostSummary) string { return h.ID }, nativeCols, func(h HostSummary, vcol int) {
+		d.withViewLock(func() { d.hostTableCell(hosts, visible, h, vcol) })
 	})
-	tableHeight := float32(36 + d.hostTable.RowHeight*float32(len(hosts)))
+	d.hostTableEl = table.Element
+	table.Select(d.hostTableSelection()).
+		RowHeight(rowH).
+		RoundRows().
+		RowLabel(func(h HostSummary) string { return h.Name })
+	table.Rows.KeepAccent().
+		SelectionColor(s.Palette.Accent.Alpha(0.18)).
+		SelectionTextColor(s.Palette.Text)
+	table.OnActivate(func(h HostSummary) {
+		d.rowActivated = true
+		d.openHostDoubleClick(h)
+	})
+	tableHeight := float32(36 + rowH*float32(len(hosts)))
 	if tableHeight < 150 {
 		tableHeight = 150
 	}
@@ -292,9 +260,60 @@ func (d *desk) overviewHostsTable() {
 		tableHeight = 250
 	}
 	table.Style(s.Height(tableHeight))
-	if false && d.overviewAt >= 0 && d.overviewAt < len(hosts) {
-		d.openHostPrimary(hosts[d.overviewAt])
-	}
+}
+
+func (d *desk) hostTableCell(hosts []HostSummary, visible []int, h HostSummary, vcol int) {
+	col := visible[vcol]
+	st := d.status[h.ID]
+	textColor, mutedColor := s.Palette.Text, s.Palette.TextMuted
+	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		switch col {
+		case 0:
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(5, 5)).Children(func() {
+				hostProtocolTile(hostproto.ProtocolOf(h), st, false)
+				ui.Column().Style(s.Gap(1)).Children(func() {
+					ui.Text(h.Name).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(textColor), s.SingleLine(true))
+					ui.Text(hostTileDetail(h)).Style(s.FontSize(10), s.TextColor(mutedColor), s.SingleLine(true)).
+						Tooltip(hostdisplay.ProtocolLine(h))
+				})
+			})
+		case 1:
+			ui.Text(valueOr(h.Group, "—")).Style(s.FontSize(11), s.TextColor(mutedColor), s.SingleLine(true))
+		case 2:
+			ui.Row().Style(s.Padding(2, 0)).Children(func() {
+				pill(hostdisplay.AuthShort(h), s.Palette.Accent)
+			})
+		case 3:
+			ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+				hostPresenceDot(st)
+				color := hostPresenceColor(st)
+				ui.Text(statusText(st)).Style(s.FontSize(11), s.TextColor(color))
+			})
+		case 4:
+			fp := "—"
+			if hostproto.ProtocolOf(h) == ProtocolSSH {
+				fp = hostdisplay.ShortFingerprint(h.Fingerprint)
+			}
+			ui.Text(fp).Style(s.Font("monospace"), s.FontSize(10), s.TextColor(mutedColor), s.SingleLine(true))
+		case 5:
+			ui.Row().Style(s.Gap(3), s.Align(s.Center)).Children(func() {
+				openLabel := L("连接")
+				if hostproto.IsFTP(h.Protocol) {
+					openLabel = L("打开")
+				}
+				ui.Button(openLabel).OnClick(func() {
+					d.openHostPrimary(h)
+				})
+				deleteIcon, deleteLabel := iconTrash, L("删除主机")
+				if hostproto.IsAgent(h.Protocol) {
+					deleteIcon, deleteLabel = iconEyeOff, L("隐藏 Agent")
+				}
+				iconButton(deleteIcon, deleteLabel).OnClick(func() {
+					d.confirmDeleteHosts([]string{h.ID})
+				})
+			})
+		}
+	})
 }
 
 func statusText(st string) string {
