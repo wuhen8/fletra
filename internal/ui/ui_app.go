@@ -204,11 +204,11 @@ type desk struct {
 	sidePanelWidth     float32
 	ver                *ui.Signal[int]
 	themeKey           string
-	modalSignals       map[*bool]modalBinding
+	modalOpens         map[*bool]*ui.Signal[bool]
+	modalCloses        map[*bool]func()
+	modalWatched       map[*bool]bool
 	modalSlots         map[*bool]*modalSlot
-	modalVers          map[*bool]*ui.Signal[int]
 	alertSlots         map[*bool]*alertSlot
-	modalSeq           int
 	dialogSyncPosted   bool
 	navVer             *ui.Signal[int]
 	navListVer         *ui.Signal[int]

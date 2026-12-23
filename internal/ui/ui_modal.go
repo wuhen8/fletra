@@ -23,18 +23,9 @@ type modalOptions struct {
 
 const modalDefaultWidth float32 = 560
 
-// modalBinding is one open form dialog's layer signal and the cleanup its
-// caller wants when the layer is dismissed from outside its footer.
-type modalBinding struct {
-	open    *ui.Signal[bool]
-	onClose func()
-}
-
-// modalCard draws the shared form dialog and records the signal that hides
-// it. Dialogs closed by a footer button or by a background save write only
-// the caller's open flag; the frame's visibility signal would stay true, so
-// the card remained on screen until the next input rebuilt the view. Keeping
-// every signal here lets viewContent close the layers whose flag turned off.
+// modalCard registers the latest content of a form dialog. The main window's
+// persistent DialogBase layers read it from modalSlots, so rebuilding the
+// page behind a dialog never remounts the dialog or drops field focus.
 func (d *desk) modalCard(o modalOptions, body func(), footer func()) {
 	if !*o.Open {
 		return
@@ -63,24 +54,17 @@ func (d *desk) modalCard(o modalOptions, body func(), footer func()) {
 		})
 		return
 	}
-	if d.modalSignals == nil {
-		d.modalSignals = make(map[*bool]modalBinding)
-	}
-	if d.modalSlots == nil {
-		d.modalSlots = make(map[*bool]*modalSlot)
-	}
-	slot, ok := d.modalSlots[o.Open]
-	if !ok || !slot.open.Get() {
-		// Each opening starts with a fresh signal: a layer declares its
-		// visibility once, and remaking it every build would close and
-		// reopen the dialog (and drop the focus) on each keystroke.
-		slot = &modalSlot{open: bindBool(o.Open), seq: d.modalSeq}
-		d.modalSeq++
+	d.ensureModalHost()
+	slot := d.modalSlots[o.Open]
+	if slot == nil {
+		slot = &modalSlot{}
 		d.modalSlots[o.Open] = slot
-		d.requestDialogSync()
 	}
 	slot.opts, slot.body, slot.footer = o, body, footer
-	d.modalSignals[o.Open] = modalBinding{open: slot.open, onClose: o.OnClose}
+	d.modalCloses[o.Open] = o.OnClose
+	if sig := d.modalOpens[o.Open]; sig == nil || !sig.Peek() {
+		d.requestDialogSync()
+	}
 }
 
 // closeModal turns a dialog's flag off and closes its layer in the same
@@ -92,33 +76,25 @@ func (d *desk) closeModal(p *bool) {
 	}
 	d.closeSelectPopups()
 	*p = false
-	if b, ok := d.modalSignals[p]; ok {
-		b.open.Set(false)
-		delete(d.modalSignals, p)
+	if sig := d.modalOpens[p]; sig != nil && sig.Peek() {
+		sig.Set(false)
 	}
+	delete(d.modalSlots, p)
+	delete(d.alertSlots, p)
 }
 
-// syncModalSignals hides the layers whose dialog flag was turned off since
-// the previous build, including flags changed from a background callback.
+// syncModalSignals closes layers whose dialog flag was turned off outside
+// closeModal, such as a footer button writing its pointer directly.
 func (d *desk) syncModalSignals() {
-	for p, b := range d.modalSignals {
+	for p, sig := range d.modalOpens {
 		if *p {
-			// Escape and a press on the backdrop close the DialogBase layer
-			// by clearing its signal only. Mirror that into the caller's flag
-			// or the next build would see the flag still set and reopen it.
-			if !b.open.Get() {
-				*p = false
-				if b.onClose != nil {
-					b.onClose()
-				}
-				delete(d.modalSignals, p)
-			}
 			continue
 		}
-		if b.open.Get() {
-			b.open.Set(false)
+		if sig.Peek() {
+			sig.Set(false)
 		}
-		delete(d.modalSignals, p)
+		delete(d.modalSlots, p)
+		delete(d.alertSlots, p)
 	}
 }
 
@@ -127,6 +103,12 @@ func (d *desk) syncModalSignals() {
 // has a hint line adds a growing text first and then the buttons; without
 // one, add a growing spacer so the buttons stay right aligned.
 func modalCardFrame(o modalOptions, open *ui.Signal[bool], scroll *ui.ScrollState, body func(), footer func()) {
+	ui.DialogBase(open, func(backdrop, panel ui.Element) {
+		modalCardLayer(o, open, scroll, body, footer, backdrop, panel)
+	})
+}
+
+func modalCardLayer(o modalOptions, open *ui.Signal[bool], scroll *ui.ScrollState, body func(), footer func(), backdrop, panel ui.Element) {
 	w := o.Width
 	if w <= 0 {
 		w = modalDefaultWidth
@@ -139,43 +121,41 @@ func modalCardFrame(o modalOptions, open *ui.Signal[bool], scroll *ui.ScrollStat
 	if bodyMax < 72 {
 		bodyMax = 72
 	}
-	ui.DialogBase(open, func(backdrop, panel ui.Element) {
-		backdrop.Style(s.Background(s.RGBA(8, 9, 12, 0.54)))
-		panel.Style(
-			s.Width(w), s.MaxWidth(s.Percent(94)), s.MaxHeight(s.Percent(94)), s.Radius(16),
-			s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
-			s.Shadow(s.BoxShadow{Y: 22, Blur: 60, Color: s.RGBA(12, 10, 16, 0.30)}),
-		).Role(ui.RoleDialog).Label(o.Title)
-		if o.Description != "" {
-			panel.Description(o.Description)
-		}
-		panel.Children(func() {
-			ui.Column().Style(s.Width(s.Fill)).Children(func() {
-				ui.Row().Style(s.Width(s.Fill), s.Padding(22, 22, 14, 22), s.Gap(10), s.Align(s.Center)).Children(func() {
-					ui.Column().Style(s.Gap(3), s.Grow(1)).Children(func() {
-						ui.Text(o.Title).Style(s.FontSize(18), s.FontWeight(s.Bold))
-						if o.Subtitle != "" {
-							subAttrs := []s.Attr{s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.MaxLines(2)}
-							if o.SubtitleMono {
-								subAttrs = append(subAttrs, s.Font("monospace"))
-							}
-							ui.Text(o.Subtitle).Style(subAttrs...)
+	backdrop.Style(s.Background(s.RGBA(8, 9, 12, 0.54)))
+	panel.Style(
+		s.Width(w), s.MaxWidth(s.Percent(94)), s.MaxHeight(s.Percent(94)), s.Radius(16),
+		s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+		s.Shadow(s.BoxShadow{Y: 22, Blur: 60, Color: s.RGBA(12, 10, 16, 0.30)}),
+	).Role(ui.RoleDialog).Label(o.Title)
+	if o.Description != "" {
+		panel.Description(o.Description)
+	}
+	panel.Children(func() {
+		ui.Column().Style(s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(22, 22, 14, 22), s.Gap(10), s.Align(s.Center)).Children(func() {
+				ui.Column().Style(s.Gap(3), s.Grow(1)).Children(func() {
+					ui.Text(o.Title).Style(s.FontSize(18), s.FontWeight(s.Bold))
+					if o.Subtitle != "" {
+						subAttrs := []s.Attr{s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.MaxLines(2)}
+						if o.SubtitleMono {
+							subAttrs = append(subAttrs, s.Font("monospace"))
 						}
-					})
-					iconButton(iconX, L("关闭")).OnClick(func() {
-						*o.Open = false
-						if o.OnClose != nil {
-							o.OnClose()
-						}
-						open.Set(false)
-					})
+						ui.Text(o.Subtitle).Style(subAttrs...)
+					}
 				})
-				ui.ScrollView().TrackScroll(scroll).Style(s.Width(s.Fill), s.MaxHeight(bodyMax), s.Shrink(1), s.MinHeight(0)).Children(func() {
-					ui.Column().Style(s.Width(s.Fill), s.Padding(22, 22, 18, 22), s.Gap(12)).Children(body)
+				iconButton(iconX, L("关闭")).OnClick(func() {
+					*o.Open = false
+					if o.OnClose != nil {
+						o.OnClose()
+					}
+					open.Set(false)
 				})
-				divider()
-				ui.Row().Style(s.Width(s.Fill), s.Padding(16, 22, 18, 22), s.Gap(8), s.Align(s.Center)).Children(footer)
 			})
+			ui.ScrollView().TrackScroll(scroll).Style(s.Width(s.Fill), s.MaxHeight(bodyMax), s.Shrink(1), s.MinHeight(0)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Padding(22, 22, 18, 22), s.Gap(12)).Children(body)
+			})
+			divider()
+			ui.Row().Style(s.Width(s.Fill), s.Padding(16, 22, 18, 22), s.Gap(8), s.Align(s.Center)).Children(footer)
 		})
 	})
 }
@@ -230,45 +210,48 @@ func (d *desk) alertCard(o alertOptions) bool {
 		d.alertCardFrame(o, bindBool(o.Open), true)
 		return false
 	}
-	if d.modalSignals == nil {
-		d.modalSignals = make(map[*bool]modalBinding)
-	}
-	if d.alertSlots == nil {
-		d.alertSlots = make(map[*bool]*alertSlot)
-	}
-	slot, ok := d.alertSlots[o.Open]
-	if !ok || !slot.open.Get() {
-		slot = &alertSlot{open: bindBool(o.Open), seq: d.modalSeq}
-		d.modalSeq++
+	d.ensureModalHost()
+	slot := d.alertSlots[o.Open]
+	if slot == nil {
+		slot = &alertSlot{}
 		d.alertSlots[o.Open] = slot
-		d.requestDialogSync()
 	}
 	slot.opts = o
-	d.modalSignals[o.Open] = modalBinding{open: slot.open, onClose: o.OnCancel}
+	d.modalCloses[o.Open] = o.OnCancel
+	if sig := d.modalOpens[o.Open]; sig == nil || !sig.Peek() {
+		d.requestDialogSync()
+	}
 	return false
 }
 
-// alertCardFrame draws the alert variant in the layer the host declared.
+// alertCardFrame draws the alert variant in a layer declared by its caller.
 func (d *desk) alertCardFrame(o alertOptions, open *ui.Signal[bool], direct bool) {
-	resolved := false
+	var resolved bool
 	if direct {
 		// In a window without the main dialog host, Escape or a backdrop
 		// press only clears this local signal. Mirror it into the caller's
 		// flag and run the cancel path so stale actions do not survive.
-		ui.Watch(func() bool { return open.Get() }, func(v, _ bool) {
-			if v {
-				return
-			}
-			*o.Open = false
-			if resolved {
+		ui.Watch(func() bool { return open.Get() }, func(v, old bool) {
+			if v || old == v || resolved {
 				return
 			}
 			resolved = true
+			*o.Open = false
 			if o.OnCancel != nil {
 				o.OnCancel()
 			}
 		})
 	}
+	ui.DialogBase(open, func(backdrop, panel ui.Element) {
+		if direct {
+			d.alertCardLayer(o, open, &resolved, backdrop, panel)
+			return
+		}
+		d.alertCardLayer(o, open, nil, backdrop, panel)
+	})
+}
+
+func (d *desk) alertCardLayer(o alertOptions, open *ui.Signal[bool], resolved *bool, backdrop, panel ui.Element) {
 	w := o.Width
 	if w <= 0 {
 		w = 480
@@ -281,72 +264,74 @@ func (d *desk) alertCardFrame(o alertOptions, open *ui.Signal[bool], direct bool
 	if cancelLabel == "" {
 		cancelLabel = L("取消")
 	}
-	ui.DialogBase(open, func(backdrop, panel ui.Element) {
-		backdrop.Style(s.Background(s.RGBA(7, 8, 11, 0.64)))
-		panel.Style(
-			s.Width(w), s.MaxWidth(s.Percent(94)), s.MaxHeight(s.Percent(94)), s.Radius(24),
-			s.Background(s.Palette.Surface.Alpha(0.88)), s.BorderWidth(1), s.BorderColor(s.Palette.Border.Alpha(0.75)),
-			s.Shadow(s.BoxShadow{Y: 28, Blur: 72, Color: s.RGBA(12, 10, 16, 0.38)}),
-		).Role(ui.RoleDialog).Label(o.Title).Description(o.Message)
-		panel.Children(func() {
-			ui.Column().Style(s.Width(s.Fill)).Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Padding(30, 28, 24, 28), s.Gap(12), s.Align(s.Center)).Children(func() {
-					ui.Row().Style(s.Width(54), s.Height(54), s.Radius(27), s.Background(o.BadgeColor.Alpha(0.12)), s.BorderWidth(1), s.BorderColor(o.BadgeColor.Alpha(0.34)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						ui.Icon(iconAlert).Style(s.Width(24), s.Height(24), s.TextColor(o.BadgeColor))
+	backdrop.Style(s.Background(s.RGBA(7, 8, 11, 0.64)))
+	panel.Style(
+		s.Width(w), s.MaxWidth(s.Percent(94)), s.MaxHeight(s.Percent(94)), s.Radius(24),
+		s.Background(s.Palette.Surface.Alpha(0.88)), s.BorderWidth(1), s.BorderColor(s.Palette.Border.Alpha(0.75)),
+		s.Shadow(s.BoxShadow{Y: 28, Blur: 72, Color: s.RGBA(12, 10, 16, 0.38)}),
+	).Role(ui.RoleDialog).Label(o.Title).Description(o.Message)
+	panel.Children(func() {
+		ui.Column().Style(s.Width(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(30, 28, 24, 28), s.Gap(12), s.Align(s.Center)).Children(func() {
+				ui.Row().Style(s.Width(54), s.Height(54), s.Radius(27), s.Background(o.BadgeColor.Alpha(0.12)), s.BorderWidth(1), s.BorderColor(o.BadgeColor.Alpha(0.34)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Icon(iconAlert).Style(s.Width(24), s.Height(24), s.TextColor(o.BadgeColor))
+				})
+				ui.Text(o.Title).Style(s.FontSize(20), s.FontWeight(s.Bold), s.TextAlign(s.Center), s.MaxWidth(392), s.MaxLines(3))
+				if o.Message != "" {
+					ui.Text(o.Message).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center), s.MaxWidth(420), s.MaxLines(4))
+				}
+				if o.Body != nil {
+					ui.Dynamic(func() {
+						d.buildRegion(func() {
+							d.ver.Get()
+							o.Body()
+						})
 					})
-					ui.Text(o.Title).Style(s.FontSize(20), s.FontWeight(s.Bold), s.TextAlign(s.Center), s.MaxWidth(392), s.MaxLines(3))
-					if o.Message != "" {
-						ui.Text(o.Message).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center), s.MaxWidth(420), s.MaxLines(4))
+				}
+				if o.CheckboxLabel != "" && o.Checkbox != nil {
+					ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(2, 0, 0, 0)).Children(func() {
+						ui.Checkbox(bindBool(o.Checkbox), o.CheckboxLabel)
+					})
+				}
+			})
+			divider()
+			ui.Row().Style(s.Width(s.Fill), s.Height(52)).Children(func() {
+				// The footer buttons each fill half the card, so focus
+				// drawn on open reads as a stray border around one half
+				// of the split footer. AutoFocus with NoRing keeps the
+				// keyboard focus and Enter/Space handling without the
+				// ring; Tab still shows where the keyboard focus moved.
+				cancel := ui.Button(cancelLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(s.Palette.
+					TextMuted), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 0, 24))
+				if o.FocusCancel {
+					cancel.AutoFocus(ui.FocusOptions{NoRing: true})
+				}
+				cancel.Style(s.Hover(s.Background(s.Palette.SurfaceHover.Alpha(0.62))))
+				cancel.OnClick(func() {
+					if resolved != nil {
+						*resolved = true
 					}
-					if o.Body != nil {
-						ui.Dynamic(func() {
-							d.buildRegion(func() {
-								d.ver.Get()
-								o.Body()
-							})
-						})
-					}
-					if o.CheckboxLabel != "" && o.Checkbox != nil {
-						ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(2, 0, 0, 0)).Children(func() {
-							ui.Checkbox(bindBool(o.Checkbox), o.CheckboxLabel)
-						})
+					*o.Open = false
+					open.Set(false)
+					if o.OnCancel != nil {
+						o.OnCancel()
 					}
 				})
-				divider()
-				ui.Row().Style(s.Width(s.Fill), s.Height(52)).Children(func() {
-					// The footer buttons each fill half the card, so focus
-					// drawn on open reads as a stray border around one half
-					// of the split footer. AutoFocus with NoRing keeps the
-					// keyboard focus and Enter/Space handling without the
-					// ring; Tab still shows where the keyboard focus moved.
-					cancel := ui.Button(cancelLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(s.Palette.
-						TextMuted), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 0, 24))
-					if o.FocusCancel {
-						cancel.AutoFocus(ui.FocusOptions{NoRing: true})
+				ui.Box().Style(s.Width(1), s.Height(52), s.Background(s.Palette.Border.Alpha(0.9)))
+				confirm := ui.Button(o.ConfirmLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(accent), s.FontWeight(s.Bold), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 24, 0))
+				if !o.FocusCancel {
+					confirm.AutoFocus(ui.FocusOptions{NoRing: true})
+				}
+				confirm.Style(s.Hover(s.Background(accent.Alpha(0.09))))
+				confirm.OnClick(func() {
+					if resolved != nil {
+						*resolved = true
 					}
-					cancel.Style(s.Hover(s.Background(s.Palette.SurfaceHover.Alpha(0.62))))
-					cancel.OnClick(func() {
-						resolved = true
-						*o.Open = false
-						open.Set(false)
-						if o.OnCancel != nil {
-							o.OnCancel()
-						}
-					})
-					ui.Box().Style(s.Width(1), s.Height(52), s.Background(s.Palette.Border.Alpha(0.9)))
-					confirm := ui.Button(o.ConfirmLabel).Style(s.Grow(1), s.Height(52), s.Padding(0), s.Background(s.Transparent), s.BorderWidth(0), s.BorderColor(s.Transparent), s.TextColor(accent), s.FontWeight(s.Bold), s.Align(s.Center), s.Justify(s.Center), s.Radius(0, 0, 24, 0))
-					if !o.FocusCancel {
-						confirm.AutoFocus(ui.FocusOptions{NoRing: true})
+					*o.Open = false
+					open.Set(false)
+					if o.OnConfirm != nil {
+						o.OnConfirm()
 					}
-					confirm.Style(s.Hover(s.Background(accent.Alpha(0.09))))
-					confirm.OnClick(func() {
-						resolved = true
-						*o.Open = false
-						open.Set(false)
-						if o.OnConfirm != nil {
-							o.OnConfirm()
-						}
-					})
 				})
 			})
 		})

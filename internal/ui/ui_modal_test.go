@@ -14,18 +14,24 @@ import (
 func TestModalLayerDismissalMirrorsCallerFlag(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	openFlag := true
-	layer := ui.NewSignal(true)
-	d.modalSignals = map[*bool]modalBinding{
-		&openFlag: {open: layer},
+	tt := ui.NewTester(d.rootView, 1000, 700)
+	frameT(d, tt)
+	frameT(d, tt)
+	d.openNewHost()
+	frameT(d, tt)
+	frameT(d, tt)
+	layer := d.modalOpens[&d.hostModal]
+	if layer == nil || !layer.Peek() {
+		t.Fatal("the host dialog did not open")
 	}
+	// What Escape or a backdrop press does to the native DialogBase.
 	layer.Set(false)
-	d.bumpView()
-	if openFlag {
+	tt.Frame()
+	if d.hostModal {
 		t.Fatal("a layer closed from outside left the caller's flag set")
 	}
-	if len(d.modalSignals) != 0 {
-		t.Fatal("the closed layer was not released")
+	if d.modalSlots[&d.hostModal] != nil {
+		t.Fatal("the closed dialog kept its registered content")
 	}
 }
 
@@ -92,5 +98,27 @@ func TestPickerResultDoesNotLeakIntoReopenedHostForm(t *testing.T) {
 	d.uiMu.Unlock()
 	if keyPath != "" {
 		t.Fatalf("stale picker wrote %q into the reopened form", keyPath)
+	}
+}
+
+func TestHostDialogEscapeClosesCallerFlag(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	tt := ui.NewTester(d.rootView, 1200, 800)
+	frameT(d, tt)
+	frameT(d, tt)
+	d.openNewHost()
+	frameT(d, tt)
+	frameT(d, tt)
+	if !tt.HasText("新建主机") {
+		t.Fatalf("host dialog did not render: %v", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if d.hostModal {
+		t.Fatal("Escape left the host dialog flag set")
+	}
+	if sig := d.modalOpens[&d.hostModal]; sig != nil && sig.Peek() {
+		t.Fatal("Escape left the persistent DialogBase signal open")
 	}
 }

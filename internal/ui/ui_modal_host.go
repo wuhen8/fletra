@@ -6,32 +6,19 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// modalSlot is one form dialog declared by a view build. The layer of a
-// dialog must be declared once per opening: declaring it again on each
-// build of the view closed and reopened it, and a text field inside lost
-// the focus after its first character. The frame is declared here, on the
-// dialog host outside the view's dynamic, and its content is a dynamic
-// that follows the view: the layer stays, the fields keep the focus.
+// modalSlot is one form dialog's latest content, declared by a view build.
+// The dialog layer itself is a persistent MyGo DialogBase whose open signal
+// lives for the life of the window; view rebuilds only refresh the content
+// closures the layer draws, so fields keep their focus while the page behind
+// the dialog changes.
 type modalSlot struct {
-	open         *ui.Signal[bool]
 	opts         modalOptions
 	body, footer func()
-	seq          int
-	// declared is set once the host has picked the slot up. A dialog that
-	// opens asks only its own slot to declare its layer, never the layers
-	// of the dialogs already on screen.
-	declared bool
 }
 
-// alertSlot is the alert variant of the same idea. Confirmations used to
-// declare their layer inside the view, so every build of the view remade
-// the frame; registering here keeps an open confirmation in place while
-// the page behind it changes.
+// alertSlot is the alert variant of the same idea.
 type alertSlot struct {
-	open     *ui.Signal[bool]
-	opts     alertOptions
-	seq      int
-	declared bool
+	opts alertOptions
 }
 
 // modalOpenPointers is the fixed set of dialog flags the main window can
@@ -54,71 +41,100 @@ func (d *desk) modalOpenPointers() []*bool {
 	}
 }
 
-func (d *desk) ensureDialogSignals() {
-	if d.modalVers == nil {
-		d.modalVers = make(map[*bool]*ui.Signal[int], len(d.modalOpenPointers()))
+func (d *desk) ensureModalHost() {
+	if d.modalOpens == nil {
+		d.modalOpens = make(map[*bool]*ui.Signal[bool])
 	}
-	for _, p := range d.modalOpenPointers() {
-		if d.modalVers[p] == nil {
-			d.modalVers[p] = ui.NewSignal(0)
-		}
+	if d.modalCloses == nil {
+		d.modalCloses = make(map[*bool]func())
+	}
+	if d.modalWatched == nil {
+		d.modalWatched = make(map[*bool]bool)
+	}
+	if d.modalSlots == nil {
+		d.modalSlots = make(map[*bool]*modalSlot)
+	}
+	if d.alertSlots == nil {
+		d.alertSlots = make(map[*bool]*alertSlot)
 	}
 }
 
-func (d *desk) modalVer(p *bool) *ui.Signal[int] {
-	d.ensureDialogSignals()
-	return d.modalVers[p]
+func (d *desk) modalOpenSignal(p *bool) *ui.Signal[bool] {
+	d.ensureModalHost()
+	sig := d.modalOpens[p]
+	if sig == nil {
+		sig = ui.NewSignal(*p)
+		d.modalOpens[p] = sig
+	}
+	return sig
 }
 
-func (d *desk) bumpModal(p *bool) {
-	d.modalVer(p).Set(d.modalVer(p).Get() + 1)
-}
-
-// renderModalHost declares one fixed dynamic per dialog flag. A dialog's
-// layer is built when its own version moves, so opening a second dialog
-// does not tear down the first one and drop the focus in its fields.
+// renderModalHost declares every dialog once as a native MyGo DialogBase on
+// the stable window shell. Opening a dialog only moves its persistent open
+// signal, so another dialog opening or the page rebuilding never tears down
+// an open layer.
 func (d *desk) renderModalHost() {
-	d.ensureDialogSignals()
+	d.ensureModalHost()
 	for _, p := range d.modalOpenPointers() {
 		p := p
-		ui.Dynamic(func() {
-			d.buildRegion(func() {
-				d.modalVer(p).Get()
-				if slot, ok := d.modalSlots[p]; ok && slot.open.Get() && slot.body != nil {
-					slot := slot
-					modalCardFrame(slot.opts, slot.open, d.scrollState(fmt.Sprintf("modal:%p", slot.opts.Open)), func() {
-						ui.Dynamic(func() {
-							d.buildRegion(func() {
-								d.ver.Get()
-								d.modalBodyVer.Get()
-								slot.body()
-							})
-						})
-					}, func() {
-						ui.Dynamic(func() {
-							d.buildRegion(func() {
-								d.ver.Get()
-								if slot.footer != nil {
-									slot.footer()
-								}
-							})
-						})
-					})
+		sig := d.modalOpenSignal(p)
+		if !d.modalWatched[p] {
+			d.modalWatched[p] = true
+			// Escape or a backdrop press clears the DialogBase signal only.
+			// Mirror that back into the caller's flag and close callback so
+			// the next view build does not reopen the dialog.
+			ui.Watch(func() bool { return sig.Get() }, func(v, old bool) {
+				if v || old == v {
 					return
 				}
-				if slot, ok := d.alertSlots[p]; ok && slot.open.Get() {
-					d.alertCardFrame(slot.opts, slot.open, false)
+				if *p {
+					*p = false
+					if cb := d.modalCloses[p]; cb != nil {
+						cb()
+					}
 				}
+				delete(d.modalSlots, p)
+				delete(d.alertSlots, p)
 			})
+		}
+		ui.DialogBase(sig, func(backdrop, panel ui.Element) {
+			d.modalHostLayer(p, sig, backdrop, panel)
 		})
 	}
 }
 
-// requestDialogSync asks the host to pick up a slot that the view build just
-// registered. Signals cannot be written while a component body builds, so the
-// check is posted to the window loop: it runs after the build and requests the
-// frame that shows the dialog, instead of leaving the click with no visible
-// result until some later input happens to produce one.
+func (d *desk) modalHostLayer(p *bool, open *ui.Signal[bool], backdrop, panel ui.Element) {
+	if slot := d.modalSlots[p]; slot != nil && slot.body != nil {
+		modalCardLayer(slot.opts, open, d.scrollState(fmt.Sprintf("modal:%p", p)), func() {
+			ui.Dynamic(func() {
+				d.buildRegion(func() {
+					d.ver.Get()
+					d.modalBodyVer.Get()
+					if s := d.modalSlots[p]; s != nil && s.body != nil {
+						s.body()
+					}
+				})
+			})
+		}, func() {
+			ui.Dynamic(func() {
+				d.buildRegion(func() {
+					d.ver.Get()
+					if s := d.modalSlots[p]; s != nil && s.footer != nil {
+						s.footer()
+					}
+				})
+			})
+		}, backdrop, panel)
+		return
+	}
+	if slot := d.alertSlots[p]; slot != nil {
+		d.alertCardLayer(slot.opts, open, nil, backdrop, panel)
+	}
+}
+
+// requestDialogSync asks the window loop to open dialogs whose content was
+// just registered by the view build. Signals cannot be written while a
+// component body builds, so the check is posted to run after the build.
 func (d *desk) requestDialogSync() {
 	if d.dialogSyncPosted {
 		return
@@ -130,7 +146,7 @@ func (d *desk) requestDialogSync() {
 			if d.shuttingDown.Load() {
 				return
 			}
-			d.syncDialogSlots()
+			d.syncModalOpens()
 		})
 		return
 	}
@@ -139,27 +155,19 @@ func (d *desk) requestDialogSync() {
 	}
 }
 
-// syncDialogSlots asks the host to declare the dialogs whose slot is new
-// since the last frame. A dialog that opens is declared on the frame after
-// the view build that registered it; its own version moves, not the whole
-// host's.
-func (d *desk) syncDialogSlots() {
+// syncModalOpens raises the persistent open signal of every registered
+// dialog whose caller flag is set. It runs after the view build refreshed
+// the dialog slots, never during the build itself.
+func (d *desk) syncModalOpens() {
 	for _, p := range d.modalOpenPointers() {
-		if slot := d.modalSlots[p]; slot != nil {
-			if slot.open.Get() && !slot.declared {
-				slot.declared = true
-				d.bumpModal(p)
-			} else if !slot.open.Get() {
-				slot.declared = false
-			}
+		if !*p {
+			continue
 		}
-		if slot := d.alertSlots[p]; slot != nil {
-			if slot.open.Get() && !slot.declared {
-				slot.declared = true
-				d.bumpModal(p)
-			} else if !slot.open.Get() {
-				slot.declared = false
-			}
+		if d.modalSlots[p] == nil && d.alertSlots[p] == nil {
+			continue
+		}
+		if sig := d.modalOpens[p]; sig != nil && !sig.Peek() {
+			sig.Set(true)
 		}
 	}
 }

@@ -47,4 +47,4 @@
 
 每个内部包在 `doc.go` 中声明职责说明。依赖保持单向：`ui → service/core → store/model`，底层协议与工具包（`term`、`textenc`、`atomicfile`、`i18n` 等）不反向依赖界面或服务层。单元测试优先放在实现所在包内，跨层集成与原生界面测试放在 `internal/ui`；测试不通过生产桥接导出反向侵入其他包。
 
-界面框架是 MyGo `v1.0.0-beta.15`（GTK 4 原生渲染，无 WebView）。视图只在结构变化时构建，输入框和终端直接写 signal；窗口壳常驻，侧栏、主区头部与页面正文、弹窗各自按区域版本重建。桥接边界见 [MYGO-1.0-PORT.md](MYGO-1.0-PORT.md)。
+界面框架是 MyGo `v1.0.0-beta.15`（GTK 4 原生渲染，无 WebView）。视图只在结构变化时构建，输入框和终端直接写 signal；窗口壳常驻，侧栏、主区头部与页面正文按区域版本重建；主窗口弹窗使用常驻原生 `DialogBase` 与稳定打开信号，只刷新内容槽位。桥接边界见 [MYGO-1.0-PORT.md](MYGO-1.0-PORT.md)。

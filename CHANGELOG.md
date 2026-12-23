@@ -2,6 +2,8 @@
 
 按版本倒序排列。
 
+0.3.58 按 MyGo-first 把主窗口弹窗宿主迁回 MyGo 原生信号驱动的常驻 `ui.DialogBase`。12 个弹窗打开标志各自对应一个窗口生命周期内稳定的 `ui.Signal[bool]`，窗口壳只声明一次 DialogBase 图层；视图重建只刷新 `modalSlots`/`alertSlots` 的内容闭包，不再为每个弹窗维护 `modalVer`、`modalSignals`、`modalBinding`、`modalSeq` 和逐项 Dynamic 版本号。Escape 或点击遮罩由原生信号清理后通过 `ui.Watch` 回写调用方标志、触发关闭回调并释放槽位；关闭按钮、直接写标志和重复打开走同一套同步，打开第二层或输入时不会重建第一层。独立编辑器窗口继续使用本地弹窗层，确认框按钮与 Escape 共享同一次取消状态，避免重复回调。同步更新 `docs/STRUCTURE.md` 与 `docs/MYGO-1.0-PORT.md`，新增主窗口原生弹窗 Escape 回写回归测试；`gofmt`、全量 `go test ./...`、全量 `go test -race ./internal/...`、Agent 测试、`go vet`、`staticcheck` 与三平台构建均通过。
+
 0.3.57 修复 CI 暴露的一处测试时序竞争：窗口无关模式下 `runOnUI` 会在后台 SFTP 线程直接执行回调，上一测试结束后未完成的文件创建回调可能和下一测试的 MyGo 视图构建同时驱动进程级响应式调度器，导致 `-race` 报竞争。现在 `runOnUI` 在拿到 `uiMu` 后再次检查 `shuttingDown`，测试清理时先置关闭标记并等待已进入的回调退出后再关闭应用，确保窗口无关测试之间不再并发重叠；重复 30 轮目标竞态测试与全量 `-race` 均通过。
 
 0.3.56 把 MyGo 从 `v1.0.0-beta.14` 升级到 `v1.0.0-beta.15`。Breaking 变更（自定义协议迁到 `protocol`、公开无障碍接口改名、视频引擎参数、Markdown 链接回调和树/数字输入签名）均未涉及 Fletra 当前用法，编译无需适配；同时恢复了此前遗漏的终端「关闭输入法组合」设置，通过 MyGo 的 `RefusesComposition` 钩子让终端在设置开启时拒绝输入法组合。逐项核对 beta.15 更新日志：原生修复直接受益、无需 Fletra 改动或补丁的部分包括文本框失焦时提交输入法组合、Windows/Linux 文本框 CUA 剪贴板快捷键、Linux 输入上下文仅随文本输入聚焦、Linux 文本无 hinting 排版与 Pango 下划线、Wayland 触控板 2.5 倍滚动与惯性和 macOS/Windows/Linux 多类焦点/滚动/覆盖层/透明层/画布重绘修复、Windows 恢复窗口适配工作区与尺寸限制、单实例 socket 与共享字形/文本缓存回收；Fletra 仍然保留的自建逻辑是自有整页重建架构所需（稳定 Select 展开信号、常驻弹窗宿主、按压期间延迟重建、终端选区/滚动与行画布缓存、最小尺寸延后应用），均不属于上游已修复的范围。同步更新 `docs/STRUCTURE.md` 与 `docs/MYGO-1.0-PORT.md` 的版本说明；全量测试、race、静态检查与三平台构建通过。

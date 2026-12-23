@@ -90,19 +90,29 @@ func TestOpeningOneDialogKeepsAnotherDialogLayer(t *testing.T) {
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
 	frameT(d, tt)
-	hostVer := d.modalVer(&d.hostModal).Get()
-	commandVer := d.modalVer(&d.commandsModal).Get()
-	pickerVer := d.modalVer(&d.blockSecretPicker).Get()
+	hostOpen := d.modalOpens[&d.hostModal]
+	commandOpen := d.modalOpens[&d.commandsModal]
+	pickerOpen := d.modalOpens[&d.blockSecretPicker]
+	if hostOpen == nil || !hostOpen.Peek() {
+		t.Fatal("host dialog did not open")
+	}
+	if commandOpen == nil || !commandOpen.Peek() {
+		t.Fatal("command dialog did not open")
+	}
+	if pickerOpen == nil || pickerOpen.Peek() {
+		t.Fatal("picker dialog opened early")
+	}
 	d.blockSecretPicker = true
 	d.bumpView()
 	tt.Frame()
-	if got := d.modalVer(&d.hostModal).Get(); got != hostVer {
-		t.Fatalf("opening the picker re-declared the host dialog layer: %d -> %d", hostVer, got)
+	tt.Frame()
+	if d.modalOpens[&d.hostModal] != hostOpen || !hostOpen.Peek() {
+		t.Fatal("opening the picker replaced or closed the host dialog layer")
 	}
-	if got := d.modalVer(&d.blockSecretPicker).Get(); got == pickerVer {
-		t.Fatalf("opening the picker did not declare its own layer: %d -> %d", pickerVer, got)
+	if d.modalOpens[&d.commandsModal] != commandOpen || !commandOpen.Peek() {
+		t.Fatal("opening the picker replaced or closed the command dialog layer")
 	}
-	if got := d.modalVer(&d.commandsModal).Get(); got != commandVer {
-		t.Fatalf("opening the picker re-declared the command dialog layer: %d -> %d", commandVer, got)
+	if d.modalOpens[&d.blockSecretPicker] != pickerOpen || !pickerOpen.Peek() {
+		t.Fatal("opening the picker did not open its persistent layer")
 	}
 }

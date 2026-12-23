@@ -73,7 +73,7 @@ func (d *desk) viewContent() {
 		} else {
 			d.keepTerminalKeyboardFocus()
 		}
-		d.syncDialogSlots()
+		d.syncModalOpens()
 		if d.tipHold {
 			return true
 		}
@@ -85,8 +85,7 @@ func (d *desk) viewContent() {
 		}
 		return true
 	})
-	// The forms register their dialogs here, following the main area: an
-	// opening brings a new slot, and the host declares its layer.
+	// The forms refresh their dialog content here, following the view.
 	ui.Dynamic(func() {
 		d.buildRegion(func() {
 			d.ver.Get()
@@ -100,11 +99,11 @@ func (d *desk) viewContent() {
 			d.fileEditorView()
 		})
 	})
-	// Form dialogs live in their own layers, declared once per opening by
-	// the host below: declaring them again on every build of the view
-	// closed and reopened the layer on each keystroke, so a dialog field
-	// could take one character before losing the focus. Their content
-	// still follows the view through the dynamic inside the frame.
+	// Every dialog layer is declared once here as a persistent native
+	// MyGo DialogBase driven by its own signal. View builds only refresh
+	// the content closures the layer draws, so a keystroke in a dialog
+	// field or opening another dialog cannot remount the layer and steal
+	// focus.
 	d.renderModalHost()
 }
 
@@ -112,6 +111,12 @@ func (d *desk) viewContent() {
 // host declares the layers from those slots; this function only updates
 // what the host would draw.
 func (d *desk) declareModals() {
+	for _, p := range d.modalOpenPointers() {
+		if !*p {
+			delete(d.modalSlots, p)
+			delete(d.alertSlots, p)
+		}
+	}
 	d.hostModalView()
 	d.csvImportView()
 	d.credentialModalView()
