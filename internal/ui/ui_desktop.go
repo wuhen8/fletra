@@ -467,6 +467,20 @@ func (d *desk) bumpHostStatus() {
 	}
 }
 
+// updateHostSignals applies a host-state change on the UI thread and
+// refreshes only the views that render host status. It skips the terminal
+// repaint that updateHostStatus adds for terminal callbacks.
+func (d *desk) updateHostSignals(fn func()) {
+	if d.win == nil {
+		d.update(fn)
+		return
+	}
+	d.runOnUI(func() {
+		fn()
+		d.bumpHostStatus()
+	}, false)
+}
+
 // updateHostStatus applies a host connection-state change on the UI thread
 // and repaints existing terminal canvases without replacing the page.
 func (d *desk) updateHostStatus(fn func()) {

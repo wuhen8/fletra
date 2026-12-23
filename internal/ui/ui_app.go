@@ -485,13 +485,11 @@ func newDesk(dir string) (*desk, error) {
 	d.uploadDir = "."
 	d.restoreTransferQueue()
 	app.Agents.SetNotify(func(ev agentproto.AgentEvent) {
-		d.update(func() {
-			if ev.Kind == "host" || ev.NewHost {
-				d.reloadHosts()
-			} else {
-				d.syncAgentStatuses()
-			}
-		})
+		if ev.Kind == "host" || ev.NewHost {
+			d.update(func() { d.reloadHosts() })
+			return
+		}
+		d.updateHostSignals(func() { d.syncAgentStatuses() })
 	})
 	app.Agents.Start()
 	d.syncAgentStatuses()

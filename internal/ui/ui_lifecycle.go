@@ -602,12 +602,13 @@ func (d *desk) updateBatchRun(fn func()) {
 }
 
 // updateBatchStatus is for events that also change a host's connection
-// status, which the sidebar shows.
+// status: the result card follows batchRunVer and the sidebar/overview follow
+// the host status signals instead of rebuilding the whole sidebar.
 func (d *desk) updateBatchStatus(fn func()) {
 	d.runOnUI(func() {
 		fn()
 		d.bumpBatchRun()
-		d.bumpNavKeepingCaret()
+		d.bumpHostStatus()
 	}, false)
 }
 

@@ -169,3 +169,19 @@ func TestOverviewHostStatusRefreshKeepsPage(t *testing.T) {
 		t.Fatal("overview host status was not refreshed")
 	}
 }
+
+// TestBatchStatusUsesHostSignals guards batch connection events: they update
+// the run card and host status signals, not the whole view/page versions.
+func TestBatchStatusUsesHostSignals(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	d.ensureViewSignals()
+	ver, pageVer, hostVer, navListVer := d.ver.Peek(), d.pageVer.Peek(), d.hostStatusVer.Peek(), d.navListVer.Peek()
+	d.updateBatchStatus(func() { d.batchRunning = false })
+	if d.ver.Peek() != ver || d.pageVer.Peek() != pageVer {
+		t.Fatalf("batch status rebuilt view/page: ver %d->%d page %d->%d", ver, d.ver.Peek(), pageVer, d.pageVer.Peek())
+	}
+	if d.hostStatusVer.Peek() <= hostVer || d.navListVer.Peek() <= navListVer {
+		t.Fatalf("batch status did not refresh host signals: host %d->%d list %d->%d", hostVer, d.hostStatusVer.Peek(), navListVer, d.navListVer.Peek())
+	}
+}
