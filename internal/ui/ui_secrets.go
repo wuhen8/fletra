@@ -230,7 +230,7 @@ func (d *desk) submitSecretForm() {
 		f.Revealed = d.app.SecretVariableValue(f.Name)
 		f.Password = ""
 		f.Err = ""
-		d.invalidate()
+		d.invalidateModalBody()
 		return
 	case "add", "overwrite":
 		if f.Mode == "overwrite" && !d.app.VerifySecretProtection(f.Password) {

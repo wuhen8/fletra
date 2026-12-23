@@ -62,7 +62,7 @@ func (d *desk) batchView() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			seg := ui.Segmented(bindInt(&d.batchTab), L("批量登录"), L("批量执行"), L("批量上传")).Label(L("批量操作"))
 			seg.Disabled(d.batchRunning)
-			seg.OnChange(onBoundChange(func() { d.invalidate() }))
+			seg.OnChange(onBoundChange(func() { d.invalidatePage() }))
 			d.batchGroupPicker(180)
 			ui.Row().Style(style.Grow(1))
 			ui.Textf(L("%d 台主机"), len(d.batchOrder)).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
@@ -159,7 +159,7 @@ func (d *desk) batchGroupPicker(width float32) {
 		n := d.selectGroup(choice)
 		if n == 0 {
 			d.toastErr(L("该分组没有主机"))
-			d.invalidate()
+			d.invalidatePageAndHeader()
 			return
 		}
 		d.toast(fmt.Sprintf(L("已加入分组「%s」的 %d 台主机"), choice, n))
@@ -168,7 +168,7 @@ func (d *desk) batchGroupPicker(width float32) {
 			kind = "login"
 		}
 		d.prepareBatch(d.selectedIDs(), kind)
-		d.invalidate()
+		d.invalidatePageAndHeader()
 	}).Label(L("分组")).Style(style.Width(width)).Disabled(d.batchRunning)
 }
 
@@ -293,14 +293,14 @@ func (d *desk) batchExecForm() {
 					opt = v
 					if opt == placeholder {
 						d.groupPick = ""
-						d.invalidate()
+						d.invalidatePageAndHeader()
 						return
 					}
 					d.groupPick = opt
 					d.selectGroup(opt)
 					d.prepareBatch(d.selectedIDs(), "exec")
 					d.toast(fmt.Sprintf(L("已选中分组「%s」，可直接运行"), opt))
-					d.invalidate()
+					d.invalidatePageAndHeader()
 				}).Label(L("按分组选择")).Style(style.Width(180))
 				ui.Button(L("选中整组")).OnClick(func() {
 					if d.groupPick == "" {

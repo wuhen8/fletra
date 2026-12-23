@@ -101,7 +101,7 @@ func (d *desk) hostModalView() {
 							d.hostForm.Port = ""
 						}
 					}
-					d.invalidate()
+					d.invalidateModalBody()
 				}).Label(L("协议"))
 			}).Description(d.protocolDescription())
 			if d.hostForm.Protocol == ProtocolSSH {
@@ -130,7 +130,7 @@ func (d *desk) hostModalView() {
 								break
 							}
 						}
-						d.invalidate()
+						d.invalidateModalBody()
 					}).Label(L("登录凭据"))
 				}).Description(L("选择凭据后，登录用户名、密码和私钥都使用该凭据；下面的主机字段不会生效。"))
 				if d.hostForm.CredentialID != "" {
@@ -168,7 +168,7 @@ func (d *desk) hostModalView() {
 						d.selectValue("host.auth", authOpt, []string{L("自动（已配置凭据）"), L("仅密码"), L("仅密钥")}, func(v string) {
 							authOpt = v
 							d.hostForm.AuthMode = authModeFromLabel(authOpt)
-							d.invalidate()
+							d.invalidateModalBody()
 						}).Label(L("认证方式"))
 					}).Description(L("自动模式只使用已配置的私钥和密码，不会探测系统默认身份。"))
 
@@ -243,7 +243,7 @@ func (d *desk) hostModalView() {
 								break
 							}
 						}
-						d.invalidate()
+						d.invalidateModalBody()
 					}).Label(L("代理类型"))
 				}).Description(L("SSH 可经 SOCKS5 或 HTTP CONNECT 代理连接；留空为直连。代理与跳板机同时填写时，先连代理，再由第一级跳板机转发。"))
 				if d.hostForm.ProxyType != "" {

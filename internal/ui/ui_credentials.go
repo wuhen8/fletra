@@ -169,7 +169,7 @@ func (d *desk) credentialModalView() {
 			d.selectValue("credential.auth", authOpt, []string{L("仅密码"), L("仅密钥")}, func(v string) {
 				authOpt = v
 				f.AuthMode = authModeFromLabel(authOpt)
-				d.invalidate()
+				d.invalidateModalBody()
 			}).Label(L("认证方式"))
 		}).Description(L("凭据只保存一种认证方式；密钥登录可再填可选密钥口令。"))
 

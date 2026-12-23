@@ -454,6 +454,44 @@ func (d *desk) bumpNavList() {
 	d.navListVer.Set(d.navListVer.Get() + 1)
 }
 
+// bumpHostStatus refreshes the views that render a host's connection state:
+// the sidebar list, the overview status cards/table and the open stats drawer.
+// Connection callbacks use it instead of rebuilding the whole terminal page.
+func (d *desk) bumpHostStatus() {
+	d.ensureViewSignals()
+	d.syncTextSignals()
+	d.hostStatusVer.Set(d.hostStatusVer.Get() + 1)
+	d.bumpNavList()
+	if d.sidePanel != "" {
+		d.bumpSidePanel()
+	}
+}
+
+// updateHostStatus applies a host connection-state change on the UI thread
+// and repaints existing terminal canvases without replacing the page.
+func (d *desk) updateHostStatus(fn func()) {
+	if d.win == nil {
+		d.update(fn)
+		return
+	}
+	d.runOnUI(func() {
+		fn()
+		d.bumpHostStatus()
+		for _, ts := range d.allTermStates() {
+			if ts != nil && ts.handle.Valid() {
+				ts.handle.Repaint()
+			}
+		}
+	}, false)
+}
+
+// invalidatePageAndHeader refreshes the current page and the header subtitle
+// that summarizes it (draft flow, task flow or selected host count).
+func (d *desk) invalidatePageAndHeader() {
+	d.bumpHeader()
+	d.invalidatePage()
+}
+
 // bumpHeader refreshes only the page header (for example the live draft name
 // while typing). The page below keeps its focused input alive.
 func (d *desk) bumpHeader() {

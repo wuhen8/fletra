@@ -315,7 +315,7 @@ func (d *desk) taskFlowCard() {
 		sel := d.selectValue("task.flow", label, labels, func(v string) {
 			label = v
 			d.taskDraft.FlowID = ids[label]
-			d.invalidate()
+			d.invalidatePageAndHeader()
 		}).Label(L("选择编排包"))
 		sel.Disabled(d.taskRunning)
 		flow, ok := d.flowByID(d.taskDraft.FlowID)

@@ -141,3 +141,31 @@ func TestFTPTableSelectionDoesNotRebuild(t *testing.T) {
 		t.Fatalf("FTP selection = %q, want /logs", got)
 	}
 }
+
+// TestOverviewHostStatusRefreshKeepsPage guards host connection callbacks:
+// status changes refresh the overview cards/table and sidebar through the
+// status signal instead of rebuilding the page (and replacing the terminal).
+func TestOverviewHostStatusRefreshKeepsPage(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	h := saveHost(t, d.app, HostInput{Name: "status-host", Address: "10.0.0.24", Port: 22})
+	d.reloadHosts()
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	if got := d.connectedCount(); got != 0 {
+		t.Fatalf("connected count = %d, want 0", got)
+	}
+	pageVer := d.pageVer.Peek()
+	d.status[h.ID] = "connected"
+	d.bumpHostStatus()
+	tt.Frame()
+	if got := d.pageVer.Peek(); got != pageVer {
+		t.Fatalf("host status refresh rebuilt the page: version %d -> %d", pageVer, got)
+	}
+	if got := d.connectedCount(); got != 1 {
+		t.Fatalf("connected count = %d, want 1", got)
+	}
+	if _, ok := tt.Find("已连接"); !ok {
+		t.Fatal("overview host status was not refreshed")
+	}
+}

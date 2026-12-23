@@ -460,6 +460,9 @@ func (d *desk) ensureViewSignals() {
 	if d.pageVer == nil {
 		d.pageVer = ui.NewSignal(0)
 	}
+	if d.hostStatusVer == nil {
+		d.hostStatusVer = ui.NewSignal(0)
+	}
 	if d.sidePanelVer == nil {
 		d.sidePanelVer = ui.NewSignal(0)
 	}

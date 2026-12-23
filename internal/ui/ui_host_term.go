@@ -219,7 +219,7 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 		}()
 		sh, err := d.openTerminalSession(ctx, hostID, ts.connKey, host)
 		if err != nil {
-			d.update(func() {
+			d.updateHostStatus(func() {
 				defer ts.attemptSettled.Store(true)
 				if !ts.currentAttempt(attempt) {
 					return
@@ -236,7 +236,7 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 			return
 		}
 		if sh == nil {
-			d.update(func() {
+			d.updateHostStatus(func() {
 				defer ts.attemptSettled.Store(true)
 				if !ts.currentAttempt(attempt) {
 					return
@@ -290,7 +290,7 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 			})
 		})
 		sh.SetClosed(func(reason string) {
-			d.update(func() {
+			d.updateHostStatus(func() {
 				if !ts.currentAttempt(attempt) {
 					return
 				}
@@ -320,7 +320,7 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 		} else if st := d.app.Hub.StatusKey(hostID, ts.connKey); st.Connected {
 			connRes = ConnectResult{Ok: true, Auth: st.Auth, AuthSource: st.AuthSource, LatencyMs: st.LatencyMs, ServerVersion: st.ServerVersion}
 		}
-		d.update(func() {
+		d.updateHostStatus(func() {
 			defer ts.attemptSettled.Store(true)
 			if !ts.currentAttempt(attempt) {
 				go sh.Close()

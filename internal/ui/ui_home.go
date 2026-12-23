@@ -85,15 +85,18 @@ func (d *desk) overviewView() {
 		})
 		_ = hero
 
-		ui.Row().Style(s.Gap(12)).Children(func() {
-			d.statCard(L("主机"), fmt.Sprintf("%d", len(d.hosts)), L("已纳管"))
-			d.statCard(L("已连接"), fmt.Sprintf("%d", d.connectedCount()), L("当前会话"))
-			d.statCard(L("任务"), fmt.Sprintf("%d", len(d.tasks)), L("可重复运行"))
-			if d.settings.LogEnabled {
-				d.statCard(L("执行日志"), L("已开启"), L("设置中管理"))
-			} else {
-				d.statCard(L("执行日志"), L("已关闭"), L("设置中可开启"))
-			}
+		ui.Dynamic(func() {
+			d.hostStatusVer.Get()
+			ui.Row().Style(s.Gap(12)).Children(func() {
+				d.statCard(L("主机"), fmt.Sprintf("%d", len(d.hosts)), L("已纳管"))
+				d.statCard(L("已连接"), fmt.Sprintf("%d", d.connectedCount()), L("当前会话"))
+				d.statCard(L("任务"), fmt.Sprintf("%d", len(d.tasks)), L("可重复运行"))
+				if d.settings.LogEnabled {
+					d.statCard(L("执行日志"), L("已开启"), L("设置中管理"))
+				} else {
+					d.statCard(L("执行日志"), L("已关闭"), L("设置中可开启"))
+				}
+			})
 		})
 
 		// Hosts
@@ -117,7 +120,10 @@ func (d *desk) overviewView() {
 				d.emptyHosts()
 				return
 			}
-			d.overviewHostsTable()
+			ui.Dynamic(func() {
+				d.hostStatusVer.Get()
+				d.overviewHostsTable()
+			})
 		})
 
 		ui.Row().Style(s.Gap(12)).Children(func() {
