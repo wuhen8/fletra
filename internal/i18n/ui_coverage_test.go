@@ -25,9 +25,11 @@ func formatVerbs(s string) []string {
 }
 
 func TestEnglishDictionaryCoversAllUIStrings(t *testing.T) {
-	files, _ := filepath.Glob("../ui/*.go")
-	commandFiles, _ := filepath.Glob("../commandblock/*.go")
-	files = append(files, commandFiles...)
+	var files []string
+	for _, dir := range []string{"../ui", "../commandblock", "../inputqueue", "../transferfmt"} {
+		matched, _ := filepath.Glob(dir + "/*.go")
+		files = append(files, matched...)
+	}
 	for _, path := range files {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
@@ -41,8 +43,7 @@ func TestEnglishDictionaryCoversAllUIStrings(t *testing.T) {
 			if !ok || len(call.Args) < 1 {
 				return true
 			}
-			id, ok := call.Fun.(*ast.Ident)
-			if !ok || id.Name != "L" {
+			if !isLocalizeCall(call.Fun) {
 				return true
 			}
 			lit, ok := call.Args[0].(*ast.BasicLit)
@@ -70,5 +71,17 @@ func TestEnglishDictionaryCoversAllUIStrings(t *testing.T) {
 			}
 			return true
 		})
+	}
+}
+
+func isLocalizeCall(fun ast.Expr) bool {
+	switch fn := fun.(type) {
+	case *ast.Ident:
+		return fn.Name == "L"
+	case *ast.SelectorExpr:
+		id, ok := fn.X.(*ast.Ident)
+		return ok && id.Name == "i18n" && fn.Sel.Name == "L"
+	default:
+		return false
 	}
 }

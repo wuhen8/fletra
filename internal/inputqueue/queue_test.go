@@ -1,4 +1,4 @@
-package ui
+package inputqueue
 
 import (
 	"bytes"
@@ -46,14 +46,14 @@ func (w *blockingWriter) data() string {
 
 func TestTerminalInputQueueDoesNotBlockCaller(t *testing.T) {
 	w := newBlockingWriter()
-	q := &terminalInputQueue{}
-	q.bind(func() termWriter { return w }, nil)
+	q := &Queue{}
+	q.Bind(func() Writer { return w }, nil)
 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		for i := 0; i < 3; i++ {
-			if err := q.push([]byte{'a' + byte(i)}); err != nil {
+			if err := q.Push([]byte{'a' + byte(i)}); err != nil {
 				t.Errorf("push %d: %v", i, err)
 			}
 		}
@@ -80,13 +80,13 @@ func TestTerminalInputQueueDoesNotBlockCaller(t *testing.T) {
 
 func TestTerminalInputQueueReportsBacklogOnce(t *testing.T) {
 	w := newBlockingWriter()
-	q := &terminalInputQueue{}
-	q.bind(func() termWriter { return w }, nil)
+	q := &Queue{}
+	q.Bind(func() Writer { return w }, nil)
 
 	chunk := make([]byte, 64<<10)
 	errs := 0
 	for i := 0; i < 40; i++ {
-		if err := q.push(chunk); err != nil {
+		if err := q.Push(chunk); err != nil {
 			errs++
 		}
 	}
@@ -98,9 +98,9 @@ func TestTerminalInputQueueReportsBacklogOnce(t *testing.T) {
 
 func TestTerminalInputQueueResetDropsQueuedBytes(t *testing.T) {
 	w := newBlockingWriter()
-	q := &terminalInputQueue{}
-	q.bind(func() termWriter { return w }, nil)
-	if err := q.push([]byte("old")); err != nil {
+	q := &Queue{}
+	q.Bind(func() Writer { return w }, nil)
+	if err := q.Push([]byte("old")); err != nil {
 		t.Fatalf("push: %v", err)
 	}
 	select {
@@ -108,10 +108,10 @@ func TestTerminalInputQueueResetDropsQueuedBytes(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("writer never started")
 	}
-	if err := q.push([]byte("new")); err != nil {
+	if err := q.Push([]byte("new")); err != nil {
 		t.Fatalf("push: %v", err)
 	}
-	q.reset()
+	q.Reset()
 	close(w.release)
 	time.Sleep(150 * time.Millisecond)
 	if got := w.data(); got != "old" {
@@ -123,10 +123,10 @@ func TestTerminalInputQueueReportsWriteError(t *testing.T) {
 	w := &blockingWriter{started: make(chan struct{}), release: make(chan struct{})}
 	w.fail = errors.New("broken pipe")
 	close(w.release)
-	q := &terminalInputQueue{}
+	q := &Queue{}
 	gotErr := make(chan error, 1)
-	q.bind(func() termWriter { return w }, func(err error) { gotErr <- err })
-	if err := q.push([]byte("x")); err != nil {
+	q.Bind(func() Writer { return w }, func(err error) { gotErr <- err })
+	if err := q.Push([]byte("x")); err != nil {
 		t.Fatalf("push: %v", err)
 	}
 	select {
@@ -138,29 +138,18 @@ func TestTerminalInputQueueReportsWriteError(t *testing.T) {
 		t.Fatal("write error not reported")
 	}
 }
-func TestTermStateCloseIsIdempotent(t *testing.T) {
-	ts := newTermState()
-	ts.close()
-	ts.close()
-	if err := ts.pushInput([]byte("x")); err != nil {
-		t.Fatalf("push after close: %v", err)
-	}
-	if _, err := ts.emu.Read(make([]byte, 8)); err == nil {
-		t.Fatal("emulator still open after terminal close")
-	}
-}
 
 // TestTerminalInputQueueReportsAgainAfterDrain: once the jam clears the next
 // one must warn again, otherwise the user never hears about a second stall.
 func TestTerminalInputQueueReportsAgainAfterDrain(t *testing.T) {
 	first := newBlockingWriter()
-	q := &terminalInputQueue{}
-	q.bind(func() termWriter { return first }, nil)
+	q := &Queue{}
+	q.Bind(func() Writer { return first }, nil)
 
 	chunk := make([]byte, 64<<10)
 	errs := 0
 	for i := 0; i < 40; i++ {
-		if err := q.push(chunk); err != nil {
+		if err := q.Push(chunk); err != nil {
 			errs++
 		}
 	}
@@ -184,10 +173,10 @@ func TestTerminalInputQueueReportsAgainAfterDrain(t *testing.T) {
 	}
 
 	second := newBlockingWriter()
-	q.bind(func() termWriter { return second }, nil)
+	q.Bind(func() Writer { return second }, nil)
 	errs = 0
 	for i := 0; i < 40; i++ {
-		if err := q.push(chunk); err != nil {
+		if err := q.Push(chunk); err != nil {
 			errs++
 		}
 	}
@@ -205,10 +194,10 @@ func TestTerminalInputQueueStaleInputStaysOnDeadWriter(t *testing.T) {
 	dead.fail = errors.New("broken pipe")
 	close(dead.release)
 	gotErr := make(chan error, 1)
-	q := &terminalInputQueue{}
-	q.bind(func() termWriter { return dead }, func(err error) { gotErr <- err })
+	q := &Queue{}
+	q.Bind(func() Writer { return dead }, func(err error) { gotErr <- err })
 	for i := 0; i < 8; i++ {
-		if err := q.push([]byte("stale")); err != nil {
+		if err := q.Push([]byte("stale")); err != nil {
 			t.Fatalf("push %d: %v", i, err)
 		}
 	}
@@ -234,7 +223,7 @@ func TestTerminalInputQueueStaleInputStaysOnDeadWriter(t *testing.T) {
 	}
 
 	live := newBlockingWriter()
-	q.bind(func() termWriter { return live }, nil)
+	q.Bind(func() Writer { return live }, nil)
 	time.Sleep(100 * time.Millisecond)
 	if got := live.data(); got != "" {
 		t.Fatalf("stale input reached the next shell: %q", got)
@@ -246,14 +235,14 @@ func TestTerminalInputQueueStaleInputStaysOnDeadWriter(t *testing.T) {
 // its own write, so bytes typed just before it cannot land after it.
 func TestTerminalInputQueueSyncWritePreservesOrder(t *testing.T) {
 	w := newBlockingWriter()
-	q := &terminalInputQueue{}
-	q.bind(func() termWriter { return w }, nil)
+	q := &Queue{}
+	q.Bind(func() Writer { return w }, nil)
 
-	if err := q.push([]byte("a")); err != nil {
+	if err := q.Push([]byte("a")); err != nil {
 		t.Fatalf("push: %v", err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- q.pushToSync(nil, []byte("b")) }()
+	go func() { done <- q.PushToSync(nil, []byte("b")) }()
 	select {
 	case err := <-done:
 		t.Fatalf("sync write returned before the writer drained: %v", err)
@@ -279,9 +268,9 @@ func TestTerminalInputQueueSyncWriteReportsWriterError(t *testing.T) {
 	w := &blockingWriter{started: make(chan struct{}), release: make(chan struct{})}
 	w.fail = errors.New("broken pipe")
 	close(w.release)
-	q := &terminalInputQueue{}
-	q.bind(func() termWriter { return w }, nil)
-	if err := q.pushToSync(nil, []byte("x")); err == nil {
+	q := &Queue{}
+	q.Bind(func() Writer { return w }, nil)
+	if err := q.PushToSync(nil, []byte("x")); err == nil {
 		t.Fatal("sync write hid a writer error")
 	}
 }
@@ -290,13 +279,13 @@ func TestTerminalInputQueueSyncWriteReportsWriterError(t *testing.T) {
 // step, not pretend the command was sent.
 func TestTerminalInputQueueSyncWriteReportsBacklog(t *testing.T) {
 	w := newBlockingWriter()
-	q := &terminalInputQueue{}
-	q.bind(func() termWriter { return w }, nil)
+	q := &Queue{}
+	q.Bind(func() Writer { return w }, nil)
 	chunk := make([]byte, 64<<10)
 	for i := 0; i < 40; i++ {
-		_ = q.push(chunk)
+		_ = q.Push(chunk)
 	}
-	if err := q.pushToSync(nil, []byte("late")); err == nil {
+	if err := q.PushToSync(nil, []byte("late")); err == nil {
 		t.Fatal("sync write accepted bytes into a jammed queue")
 	}
 	close(w.release)

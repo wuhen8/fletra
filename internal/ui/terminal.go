@@ -11,6 +11,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/inputqueue"
 	"github.com/wuhen8/fletra/internal/secretmask"
 	"github.com/wuhen8/fletra/internal/term"
 )
@@ -198,7 +199,7 @@ type termState struct {
 	// input serializes bytes written to the shell off the UI thread. A SSH or
 	// PTY write blocks when the peer stops reading, so the key handler only
 	// enqueues.
-	input           terminalInputQueue
+	input           inputqueue.Queue
 	title           string
 	cwd             string
 	progressState   int
@@ -483,7 +484,7 @@ func (ts *termState) close() {
 	ts.closeOnce.Do(func() {
 		close(ts.closed)
 		ts.clearShell()
-		ts.input.reset()
+		ts.input.Reset()
 		if ts.emu != nil {
 			ts.emu.Close()
 		}

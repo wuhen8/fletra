@@ -37,7 +37,7 @@ func (ts *termState) clearShell() {
 	ts.shell = nil
 	ts.replyMu.Unlock()
 	// Bytes queued for the session that just ended must not reach the next one.
-	ts.input.reset()
+	ts.input.Reset()
 }
 
 // terminalInputInline writes terminal input on the calling goroutine. Only the
@@ -63,7 +63,7 @@ func (ts *termState) pushInput(b []byte) error {
 	if w == nil {
 		return nil
 	}
-	if err := ts.input.pushTo(w, b); err != nil {
+	if err := ts.input.PushTo(w, b); err != nil {
 		ts.noteBacklog(err)
 		return err
 	}
@@ -81,7 +81,7 @@ func (ts *termState) pushInputSync(w termWriter, b []byte) error {
 	if terminalInputInline {
 		return w.Write(b)
 	}
-	if err := ts.input.pushToSync(w, b); err != nil {
+	if err := ts.input.PushToSync(w, b); err != nil {
 		ts.noteBacklog(err)
 		return err
 	}

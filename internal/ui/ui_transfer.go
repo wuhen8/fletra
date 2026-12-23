@@ -12,6 +12,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
+	"github.com/wuhen8/fletra/internal/transferfmt"
 )
 
 const (
@@ -730,12 +731,12 @@ func (d *desk) transferQueueRow(task *transferTask, current HostSummary) {
 
 func transferProgressLabel(task *transferTask) string {
 	if task.Total > 0 {
-		line := fmt.Sprintf("%s / %s", humanBytes(task.Done), humanBytes(task.Total))
+		line := fmt.Sprintf("%s / %s", transferfmt.HumanBytes(task.Done), transferfmt.HumanBytes(task.Total))
 		if task.Status == transferRunning || task.Status == transferPausing {
-			if speed := transferSpeedLabel(task.SpeedBPS); speed != "" {
+			if speed := transferfmt.SpeedLabel(task.SpeedBPS); speed != "" {
 				line += " · " + speed
 			}
-			if eta := transferETALabel(task.Total-task.Done, task.SpeedBPS); eta != "" {
+			if eta := transferfmt.ETALabel(task.Total-task.Done, task.SpeedBPS); eta != "" {
 				line += " · " + eta
 			}
 		}
@@ -744,7 +745,7 @@ func transferProgressLabel(task *transferTask) string {
 		}
 		return line
 	}
-	line := humanBytes(task.Done)
+	line := transferfmt.HumanBytes(task.Done)
 	if task.Done > 0 {
 		line += " " + L("已处理")
 	}

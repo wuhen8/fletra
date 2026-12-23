@@ -2,6 +2,8 @@
 
 按版本倒序排列。
 
+0.3.51 继续从 `internal/ui` 抽离低耦合纯逻辑包，不改运行行为：`terminal_input.go` 迁到 `internal/inputqueue`，终端写入队列与有界积压逻辑不再依赖界面状态，相关队列测试一并迁移并保留 `termState` 关闭幂等测试；传输大小/速率/剩余时间格式化抽到 `internal/transferfmt`，`ui_transfer.go` 直接调用并删除 UI 转发包装；终端行内 URL 定位抽到 `internal/termlink`，保留 OSC 8 链接读取在界面侧。英文词典覆盖测试扩展到新包并同时识别 `i18n.L` 调用方式，架构分层表与 `docs/STRUCTURE.md` 同步更新。
+
 0.3.50 继续把界面里的纯业务逻辑抽成独立内部包。新增 `internal/secretname` 统一加密变量命名正则、引用正则与规范化规则，`core` 与命令块共用同一份实现，删除 `core` 和 UI 中的重复/转发导出；新增 `internal/secretmask` 承载终端输出流式密钥掩码，`internal/ui` 只保留对 `termState` 的加锁适配；新增 `internal/commandblock` 承载交互式代码块解析、动作校验、密钥展开、文本转义和编辑器预览，命令块执行与校验改为通过该包调用，并补充 `commandblock`、`secretname`、`secretmask` 的直接单元测试，重复的 UI 解析测试已收敛。同步更新架构分层测试、词典覆盖测试范围与 `docs/STRUCTURE.md`。已通过全量 `go test ./...`、主模块与 Agent `-race`、`go vet`、`staticcheck`、`govulncheck`、`deadcode -test` 与三平台构建。
 
 0.3.49 继续做工程结构优化，不改变运行行为。把 `internal/ui` 中最大的六个业务文件按职责拆成可独立定位的文件：`terminal.go`（3965 行）拆为状态、渲染、会话、Win32 键表、键序列、事件和指针 7 个文件；`ui_app.go`（3052 行）拆为应用状态、桌面操作、生命周期、视图、侧栏、主区和总览 7 个文件；`ui_files.go`、`ui_host.go`、`ui_tabs.go` 和 `orchestration.go` 也分别拆为浏览/导航/编辑器/操作、终端/弹窗/表单/删除、状态/操作/渲染/分组以及流程/运行/远端/报告文件，拆分后非测试界面文件最大约 800 行。根目录新增 `architecture_test.go`，用分层 DAG 约束 `internal/` 的单向依赖（基础工具 → model/i18n → store/auth → core → service → ui），禁止 UI 依赖独立的 Agent 代码，并要求每个内部包保留带说明的 `doc.go`；同步更新 `docs/STRUCTURE.md` 的目录约定。已通过 `gofmt`、全量 `go test ./...`、`go test -race ./internal/...` 与 Agent `-race`、`go vet`、`staticcheck`、`deadcode -test`、`govulncheck` 与三平台构建。

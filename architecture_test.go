@@ -16,10 +16,11 @@ const internalPrefix = "github.com/wuhen8/fletra/internal/"
 // packages. A package may only import packages on a lower layer, plus any
 // same-layer leaf dependency already covered by the explicit exceptions.
 var packageLayers = map[string]int{
-	"i18n": 0, "model": 0, "term": 0, "agentproto": 0, "secretname": 0, "secretmask": 0,
+	"i18n": 0, "model": 0, "term": 0, "agentproto": 0, "secretname": 0, "secretmask": 0, "termlink": 0,
 	"theme": 1, "textenc": 1, "hostproto": 1, "hostimport": 1,
 	"hoststats": 1, "atomicfile": 1, "localshell": 1, "localssh": 1,
 	"sshconfig": 1, "sshexec": 1, "serialport": 1, "commandblock": 1,
+	"inputqueue": 1, "transferfmt": 1,
 	"store": 2, "migrate": 2,
 	"auth": 3, "agent": 3,
 	"core": 4, "service": 5, "ui": 6,
