@@ -49,72 +49,129 @@ func settingsTabMeta(tab string) (string, string) {
 
 func (d *desk) settingsView() {
 	if !validSettingsTab(d.settingsTab) {
-		d.settingsTab = "terminal"
+		d.setSettingsTab("terminal")
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0), s.Padding(16, 20, 16, 20), s.Gap(16)).Children(func() {
 		d.settingsNav()
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0)).Children(func() {
-			d.scrollPane("ui_settings_pages.go:1").Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0)).Children(func() {
-				ui.Column().Style(s.Gap(14), s.Padding(0, 0, 8, 0)).Children(func() {
-					title, subtitle := settingsTabMeta(d.settingsTab)
-					ui.Column().Style(s.Gap(3)).Children(func() {
-						ui.Text(title).Style(s.FontSize(20), s.FontWeight(s.Bold))
-						ui.Text(subtitle).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-					})
-					switch d.settingsTab {
-					case "appearance":
-						d.settingsAppearancePanel()
-					case "language":
-						d.settingsLanguagePanel()
-					case "ssh":
-						d.settingsSSHPanel()
-					case "agent":
-						d.settingsAgentPanel()
-					case "credentials":
-						d.settingsCredentialsPanel()
-					case "secrets":
-						d.settingsSecretsPanel()
-					case "logs":
-						d.settingsLogPanel()
-					case "shortcuts":
-						d.settingsShortcutsPanel()
-					default:
-						d.settingsTerminalPanel()
-					}
+			ui.Dynamic(func() {
+				d.buildRegion(func() {
+					d.settingsContentVer.Get()
+					d.settingsContent()
 				})
 			})
-			d.settingsActions()
 		})
 	})
 }
 
+func (d *desk) settingsContent() {
+	d.scrollPane("ui_settings_pages.go:1").Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0)).Children(func() {
+		ui.Column().Style(s.Gap(14), s.Padding(0, 0, 8, 0)).Children(func() {
+			title, subtitle := settingsTabMeta(d.settingsTab)
+			ui.Column().Style(s.Gap(3)).Children(func() {
+				ui.Text(title).Style(s.FontSize(20), s.FontWeight(s.Bold))
+				ui.Text(subtitle).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+			})
+			switch d.settingsTab {
+			case "appearance":
+				d.settingsAppearancePanel()
+			case "language":
+				d.settingsLanguagePanel()
+			case "ssh":
+				d.settingsSSHPanel()
+			case "agent":
+				d.settingsAgentPanel()
+			case "credentials":
+				d.settingsCredentialsPanel()
+			case "secrets":
+				d.settingsSecretsPanel()
+			case "logs":
+				d.settingsLogPanel()
+			case "shortcuts":
+				d.settingsShortcutsPanel()
+			default:
+				d.settingsTerminalPanel()
+			}
+		})
+	})
+	d.settingsActions()
+}
+
+func (d *desk) settingsNavSignal() *ui.Signal[string] {
+	if d.settingsNavSel == nil {
+		d.settingsNavSel = ui.NewSignal(d.settingsTab)
+	}
+	return d.settingsNavSel
+}
+
+func (d *desk) setSettingsTab(tab string) {
+	if !validSettingsTab(tab) {
+		tab = "terminal"
+	}
+	d.settingsTab = tab
+	if d.settingsNavSel != nil && d.settingsNavSel.Peek() != tab {
+		d.settingsNavSel.Set(tab)
+	}
+}
+
+func (d *desk) syncSettingsNav() {
+	if d.settingsNavSel != nil && d.settingsNavSel.Peek() != d.settingsTab {
+		d.settingsNavSel.Set(d.settingsTab)
+	}
+}
+
+// installSettingsNavWatch maps the native list's selection signal onto the
+// selected settings page. Only the right content region refreshes, so the
+// navigation list keeps its focus, scroll offset and keyboard position.
+func (d *desk) installSettingsNavWatch() {
+	if d.settingsNavWatched {
+		return
+	}
+	d.settingsNavWatched = true
+	sel := d.settingsNavSignal()
+	ui.Watch(func() string { return sel.Get() }, func(v, _ string) {
+		if !validSettingsTab(v) || v == d.settingsTab {
+			return
+		}
+		d.settingsTab = v
+		d.bumpSettingsContent()
+	})
+}
+
+func (d *desk) bumpSettingsContent() {
+	d.ensureViewSignals()
+	d.syncTextSignals()
+	d.settingsContentVer.Set(d.settingsContentVer.Get() + 1)
+}
+
 func (d *desk) settingsNav() {
-	d.scrollPane("ui_settings_pages.go:2").Style(s.Width(224), s.NoShrink(true), s.Height(s.Fill), s.MinHeight(0), s.Padding(10), s.Gap(4), s.Radius(14), s.Background(s.Palette.
+	ui.Column().Style(s.Width(224), s.NoShrink(true), s.Height(s.Fill), s.MinHeight(0), s.Padding(10), s.Gap(4), s.Radius(14), s.Background(s.Palette.
 		Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Border)).Children(func() {
 		ui.Text(L("设置项")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Padding(7, 6, 7, 6))
-		for _, item := range settingsNavItems {
-			item := item
-			active := d.settingsTab == item.Key
-			row := ui.Row().Style(s.Width(s.Fill), s.Padding(9, 10, 9, 10), s.Gap(9), s.Radius(8), s.Align(s.Center))
-			if active {
-				row.Style(s.Background(s.Palette.Accent.Alpha(0.10)))
-			}
-			row.Children(func() {
-				ui.Icon(item.Icon).Style(s.Width(16), s.Height(16), s.TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)))
-				ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
-					ui.Text(L(item.Label)).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(ternary(active, s.Palette.Accent, s.Palette.Text)))
-					ui.Text(L(item.Desc)).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+		list := ui.List(settingsNavItems, func(item settingsNavItem) string { return item.Key }, func(item settingsNavItem, r ui.ListRow) {
+			ui.Dynamic(func() {
+				d.withViewLock(func() {
+					active := r.Selected()
+					row := ui.Row().Style(s.Width(s.Fill), s.Padding(9, 10, 9, 10), s.Gap(9), s.Align(s.Center), s.Hover(s.Background(s.Palette.SurfaceHover)))
+					row.Tooltip(L(item.Label))
+					row.Children(func() {
+						ui.Icon(item.Icon).Style(s.Width(16), s.Height(16), s.TextColor(ternary(active, s.Palette.Accent, s.Palette.TextMuted)))
+						ui.Column().Style(s.Gap(1), s.Grow(1)).Children(func() {
+							ui.Text(L(item.Label)).Style(s.FontSize(12), s.FontWeight(s.Bold), s.TextColor(ternary(active, s.Palette.Accent, s.Palette.Text)))
+							ui.Text(L(item.Desc)).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+						})
+					})
 				})
 			})
-			row.Tooltip(L(item.Label))
-			if !active {
-				row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
-			}
-			row.OnClick(func() {
-				d.settingsTab = item.Key
-			})
-		}
+		}).Select(d.settingsNavSignal()).
+			RowLabel(func(item settingsNavItem) string { return L(item.Label) }).
+			RowStyle(s.Radius(8)).
+			KeepAccent().
+			SelectionColor(s.Palette.Accent.Alpha(0.10)).
+			SelectionTextColor(s.Palette.Text).
+			Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0), s.Gap(2))
+		d.settingsNavEl = list.Element
 	})
 }
 

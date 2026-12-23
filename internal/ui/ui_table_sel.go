@@ -75,6 +75,12 @@ func (d *desk) tableDataHit(x, y float32) string {
 	if d.screen == screenOverview && in(d.hostTableEl) {
 		return "hosts"
 	}
+	if d.screen == screenSettings && d.settingsNavEl.Valid() {
+		r := d.settingsNavEl.Bounds()
+		if x >= r.X && x <= r.X+r.W && y >= r.Y && y <= r.Y+r.H {
+			return "settings"
+		}
+	}
 	return ""
 }
 

@@ -57,7 +57,7 @@ func (d *desk) agentStatsPanel(h HostSummary) {
 					ui.Icon(iconAlert).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Danger))
 					ui.Text(ternary(broker.State == "disabled", L("MQTT Agent 未启用。"), L("Broker 异常：")+broker.Error)).Style(s.FontSize(10), s.TextColor(s.Palette.Danger), s.Grow(1))
 					ui.Button(L("设置")).OnClick(func() {
-						d.settingsTab = "agent"
+						d.setSettingsTab("agent")
 						d.openSettings()
 					})
 				})
@@ -95,7 +95,7 @@ func (d *desk) agentStatsPanel(h HostSummary) {
 					d.editHost(h)
 				})
 				ui.Button(L("MQTT 设置")).OnClick(func() {
-					d.settingsTab = "agent"
+					d.setSettingsTab("agent")
 					d.openSettings()
 				})
 				ui.Button(L("隐藏 Agent")).OnClick(func() {

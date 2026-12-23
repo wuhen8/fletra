@@ -37,6 +37,7 @@ func (d *desk) buildRegion(fn func()) {
 func (d *desk) viewContent() {
 	d.ensureViewSignals()
 	d.installTableSelectionWatches()
+	d.installSettingsNavWatch()
 	applyModernTheme(d.settings.Theme, &d.themeKey)
 	d.syncWindowMinimum()
 	d.showPendingToast()

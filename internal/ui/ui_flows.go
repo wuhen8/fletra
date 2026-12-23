@@ -231,7 +231,7 @@ func (d *desk) flowScriptCard() {
 			ui.Text(L("运行时注入 FLETRA_WORKDIR / FLETRA_RUN_ID / FLETRA_HOST_NAME；加密变量以 FLETRA_SECRET_变量名 环境变量引用")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MaxLines(2))
 			ui.Button(L("管理加密变量")).OnClick(func() {
 				d.openSettings()
-				d.settingsTab = "secrets"
+				d.setSettingsTab("secrets")
 			})
 		})
 		ui.Text(L("加密变量只写入本次工作目录的 0600 临时文件，脚本结束后立即删除，不会进入结果物或任务日志。")).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted))

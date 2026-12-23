@@ -429,6 +429,7 @@ func (d *desk) bumpView() {
 	d.syncWindowMinimum()
 	d.ensureViewSignals()
 	d.syncTableSelections()
+	d.syncSettingsNav()
 	d.syncTextSignals()
 	if d.pointerHeld {
 		d.bumpPending = true
@@ -477,6 +478,9 @@ func (d *desk) ensureViewSignals() {
 	}
 	if d.modalBodyVer == nil {
 		d.modalBodyVer = ui.NewSignal(0)
+	}
+	if d.settingsContentVer == nil {
+		d.settingsContentVer = ui.NewSignal(0)
 	}
 	if d.authShowSig == nil {
 		d.authShowSig = ui.NewSignal(false)

@@ -184,7 +184,7 @@ func (d *desk) blockSecretPickerView() {
 			d.closeModal(&d.blockSecretPicker)
 			d.closeModal(&d.commandsModal)
 			d.openSettings()
-			d.settingsTab = "secrets"
+			d.setSettingsTab("secrets")
 		})
 		modalCancelButton(d, func() { d.closeModal(&d.blockSecretPicker) })
 	})

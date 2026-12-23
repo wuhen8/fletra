@@ -259,6 +259,10 @@ type desk struct {
 	fileSel            *ui.Signal[string]
 	hostTableEl        ui.Element
 	fileTableEl        ui.Element
+	settingsNavEl      ui.Element
+	settingsNavSel     *ui.Signal[string]
+	settingsContentVer *ui.Signal[int]
+	settingsNavWatched bool
 	tableSelWatched    bool
 	tablePointerRegion string
 	tablePointerAction bool

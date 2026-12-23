@@ -25,7 +25,7 @@ func (d *desk) openSettings() {
 	d.settings.Theme = theme.NormalizeMode(d.settings.Theme)
 	d.applyThemeSource()
 	if !validSettingsTab(d.settingsTab) {
-		d.settingsTab = "terminal"
+		d.setSettingsTab("terminal")
 	}
 	d.termViewMode = normalizeTerminalView(d.settings.TerminalView)
 	d.settingsErr = ""

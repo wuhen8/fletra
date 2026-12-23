@@ -2,6 +2,8 @@
 
 按版本倒序排列。
 
+0.3.64 第七批 MyGo-first 改造，设置页左侧分类导航从自建滚动行循环迁回 MyGo 原生 `ui.List`。每个分类通过原生选择信号与 `desk.settingsTab` 双向同步，行内图标/标题的激活态跟随 `ListRow.Selected()` 局部刷新，列表自身保留键盘导航、选中高亮与滚动位置；右侧设置正文和底部保存按钮拆到独立的 `settingsContentVer` 局部动态区域，点击分类只刷新右栏内容，不再重建整页和导航列表。根输入观察器把设置导航列表识别为原生选择区，纯选择点击跳过整页重建；新增 `TestSettingsNavNativeListKeepsPage` 覆盖页签切换、内容局部刷新与导航列表保持挂载；同步更新移植文档与版本号。
+
 0.3.63 第六批 MyGo-first 改造，把自建搜索输入框换回 MyGo 原生 `ui.SearchField`。主机侧栏、任务列表、编排列表和命令块加密变量选择器的搜索框统一通过新的 `desk.searchField` 绑定稳定文本信号，获得原生放大镜、非空时的清除按钮以及 Escape 一键清空，同时继续保留重建前后的光标、选区与撤销/重做历史；搜索过滤仍只刷新对应的导航列表。新增 `TestSearchFieldEscapeClears` 覆盖 Escape 清空并保持焦点；同步更新移植文档与版本号。
 
 0.3.62 第五批 MyGo-first 收口，继续把后台高频状态更新从整页重建中拆出。新增 `updateHostSignals`：真实窗口里 Agent 状态/遥测通知不再走 `d.update` 重建整页，而是在 UI 线程同步 Agent 状态后只递增 `hostStatusVer`、刷新侧栏主机列表与右侧概况抽屉，且不为纯遥测事件重绘终端画布；只有发现新主机或主机信息变化才保留整页重载。批量登录过程中的 `updateBatchStatus` 也从刷新整条侧栏改为使用主机状态信号和批量结果版本，只更新结果卡、侧栏主机行与相关状态视图。新增 `TestBatchStatusUsesHostSignals` 验证批量状态事件不增加整页/页面版本；同步更新移植文档与版本号。
