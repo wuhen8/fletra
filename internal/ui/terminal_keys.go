@@ -210,6 +210,13 @@ func (c termTextClient) Compose(text string, caret int, replace bool, from, to i
 
 func (c termTextClient) EndComposition() {}
 
+// RefusesComposition keeps the terminal's "disable input method" setting
+// effective: MyGo asks before starting a composition and drops it when the
+// client refuses.
+func (c termTextClient) RefusesComposition() bool {
+	return c.d != nil && c.d.settings.TerminalDisableIME
+}
+
 func (c termTextClient) TextInputState() ui.TextInputState {
 	if c.ts == nil {
 		return ui.TextInputState{}

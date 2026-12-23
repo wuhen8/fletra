@@ -210,3 +210,16 @@ func TestAltDragSelectsRectangle(t *testing.T) {
 		t.Fatalf("block selection = %q", got)
 	}
 }
+
+func TestTerminalInputMethodCanBeDisabled(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	c := termTextClient{d: d}
+	if c.RefusesComposition() {
+		t.Fatal("input method composition refused by default")
+	}
+	d.settings.TerminalDisableIME = true
+	if !c.RefusesComposition() {
+		t.Fatal("terminal setting did not refuse input method composition")
+	}
+}
