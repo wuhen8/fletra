@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/pastetext"
+	"github.com/wuhen8/fletra/internal/termproto"
 )
 
 // pastePromptState is a multiline paste waiting for confirmation. The text is
@@ -95,7 +96,7 @@ func (d *desk) confirmPastePrompt() {
 		return
 	}
 	p.Target.wantFocus = true
-	d.writeTerm(p.Target, pasteBytes(p.Target, text))
+	d.writeTerm(p.Target, termproto.PasteBytes(text, p.Target != nil && p.Target.modes.Bracketed))
 }
 
 func (d *desk) terminalStateOpen(ts *termState) bool {

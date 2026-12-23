@@ -1,24 +1,11 @@
 package ui
 
 import (
-	"fmt"
 	"time"
 	"unicode"
-)
 
-// xtermMouseButton maps the UI's button order (0 primary, 1 secondary,
-// 2 middle) to X10/SGR button numbers (0 left, 1 middle, 2 right).
-func xtermMouseButton(b int) (int, bool) {
-	switch b {
-	case 0:
-		return 0, true
-	case 1:
-		return 2, true
-	case 2:
-		return 1, true
-	}
-	return 0, false
-}
+	"github.com/wuhen8/fletra/internal/termproto"
+)
 
 // mouseCell converts a canvas point to a zero-based terminal cell, refusing
 // points outside the grid so stray clicks in the padding are not reported.
@@ -40,62 +27,17 @@ func (ts *termState) mouseCell(x, y float32) (int, int, bool) {
 	return col, row, true
 }
 
-// writeTermMouse sends one press, motion or release report using SGR
-// encoding when the program enabled it and X10 bytes otherwise.
+// writeTermMouse sends one press, motion or release report using the active
+// mouse encoding.
 func (d *desk) writeTermMouse(ts *termState, button, col, row int, motion, release bool) {
-	if ts.shellWriter() == nil || !ts.modes.reporting() {
+	if ts.shellWriter() == nil {
 		return
 	}
-	if motion && !ts.modes.mouseButton && !ts.modes.mouseAny {
+	seq, ok := termproto.MouseReport(button, col, row, motion, release, &ts.modes)
+	if !ok {
 		return
-	}
-	if release && ts.modes.mouseX10 && !ts.modes.mouseNormal && !ts.modes.mouseButton && !ts.modes.mouseAny {
-		return
-	}
-	b := button
-	if motion {
-		b |= 32
-	}
-	var seq []byte
-	if ts.modes.sgr {
-		final := byte('M')
-		if release {
-			final = 'm'
-		}
-		seq = []byte(fmt.Sprintf("\x1b[<%d;%d;%d%c", b, col+1, row+1, final))
-	} else if ts.modes.urxvt {
-		if release {
-			b = 3
-		}
-		seq = []byte(fmt.Sprintf("\x1b[%d;%d;%dM", b+32, col+1, row+1))
-	} else if ts.modes.utf8Mouse {
-		if release {
-			b = 3
-		}
-		seq = mouseUTF8(b, col, row)
-	} else {
-		if release {
-			b = 3
-		}
-		if col > 222 {
-			col = 222
-		}
-		if row > 222 {
-			row = 222
-		}
-		seq = []byte{0x1b, '[', 'M', byte(32 + b), byte(33 + col), byte(33 + row)}
 	}
 	_ = ts.pushInput(seq)
-}
-
-// mouseUTF8 encodes X10 mouse bytes as UTF-8 code points, the 1005
-// encoding used by terminals that need coordinates beyond 223 columns.
-func mouseUTF8(button, col, row int) []byte {
-	out := []byte("\x1b[M")
-	for _, r := range []rune{rune(32 + button), rune(33 + col), rune(33 + row)} {
-		out = append(out, string(r)...)
-	}
-	return out
 }
 
 // selectWordAt implements double-click selection: a run of letters, digits

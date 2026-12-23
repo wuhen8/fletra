@@ -731,7 +731,7 @@ func (ts *termState) reportFocus(focused bool) {
 	}
 	ts.focusKnown = true
 	ts.lastFocus = focused
-	if ts.modes.focus && ts.shellWriter() != nil {
+	if ts.modes.Focus && ts.shellWriter() != nil {
 		seq := []byte("\x1b[O")
 		if focused {
 			seq = []byte("\x1b[I")

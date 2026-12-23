@@ -2,7 +2,6 @@ package ui
 
 import (
 	"bytes"
-	"fmt"
 	"strings"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/pastetext"
 	"github.com/wuhen8/fletra/internal/term"
+	"github.com/wuhen8/fletra/internal/termproto"
 )
 
 // shellWriter returns the current PTY writer. Reply pumping runs on its own
@@ -247,7 +247,7 @@ func (ts *termState) feed(data []byte) {
 				ts.syncBuf = append(ts.syncBuf, data[:i+len(termSyncOff)]...)
 				buf := ts.syncBuf
 				ts.syncBuf = nil
-				ts.modes.scan(buf)
+				ts.modes.Scan(buf)
 				_, _ = ts.emu.Write(buf)
 				data = data[i+len(termSyncOff):]
 				continue
@@ -256,7 +256,7 @@ func (ts *termState) feed(data []byte) {
 			if len(ts.syncBuf) > 512*1024 || time.Since(ts.syncAt) > time.Second {
 				buf := ts.syncBuf
 				ts.syncBuf = nil
-				ts.modes.scan(buf)
+				ts.modes.Scan(buf)
 				_, _ = ts.emu.Write(buf)
 			}
 			return
@@ -265,14 +265,14 @@ func (ts *termState) feed(data []byte) {
 		off := bytes.Index(data, termSyncOff)
 		if i >= 0 && (off < 0 || i < off) {
 			prefix := data[:i+len(termSyncOn)]
-			ts.modes.scan(prefix)
+			ts.modes.Scan(prefix)
 			_, _ = ts.emu.Write(prefix)
 			ts.syncBuf = make([]byte, 0, 256)
 			ts.syncAt = time.Now()
 			data = data[i+len(termSyncOn):]
 			continue
 		}
-		ts.modes.scan(data)
+		ts.modes.Scan(data)
 		_, _ = ts.emu.Write(data)
 		return
 	}
@@ -296,22 +296,6 @@ func (ts *termState) handleOSC(code int, payload string) {
 	case 133:
 		ts.handlePromptMark(payload)
 	}
-}
-
-// wheelMouseBytes encodes one wheel notch for the remote: SGR when it asked
-// for 1006, X10 otherwise. Coordinates are zero-based cells.
-func wheelMouseBytes(up bool, col, row int, modes *termRemoteModes) []byte {
-	button := 64
-	if !up {
-		button = 65
-	}
-	if modes != nil && modes.sgr {
-		return []byte(fmt.Sprintf("\x1b[<%d;%d;%dM", button, col+1, row+1))
-	}
-	if modes != nil && modes.urxvt {
-		return []byte(fmt.Sprintf("\x1b[%d;%d;%dM", button+32, col+1, row+1))
-	}
-	return []byte{0x1b, '[', 'M', byte(32 + button), byte(32 + col + 1), byte(32 + row + 1)}
 }
 
 // cellAtPoint converts a pointer position inside the terminal canvas to a
@@ -426,7 +410,7 @@ func (d *desk) clearTerminal(ts *termState) {
 	}
 	ts.emu.WriteString("\x1bc")
 	ts.emu.ClearScrollback()
-	ts.modes.reset()
+	ts.modes.Reset()
 	ts.replyMu.Lock()
 	ts.replyBuf = nil
 	ts.replyMu.Unlock()
@@ -462,16 +446,7 @@ func (d *desk) pasteTerminal(ts *termState) {
 		d.openPastePrompt(ts, string(raw))
 		return
 	}
-	d.writeTerm(ts, pasteBytes(ts, string(raw)))
-}
-
-// pasteBytes wraps text in bracketed paste markers when the program asked for
-// mode 2004, so editors can tell a paste from typed keys.
-func pasteBytes(ts *termState, text string) []byte {
-	if ts != nil && ts.modes.bracketed {
-		return []byte("\x1b[200~" + text + "\x1b[201~")
-	}
-	return []byte(text)
+	d.writeTerm(ts, termproto.PasteBytes(string(raw), ts.modes.Bracketed))
 }
 
 func (d *desk) terminalCommand(ts *termState, command string) bool {

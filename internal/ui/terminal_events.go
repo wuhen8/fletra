@@ -4,6 +4,7 @@ import (
 	"runtime"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/termproto"
 
 	s "github.com/egoist/mygo/style"
 )
@@ -180,8 +181,8 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 		}
 		// A program that asked for mouse reporting owns clicks and drags;
 		// Shift is the standard escape hatch back to local text selection.
-		if ts.modes.reporting() && ev.Mods&ui.Shift == 0 && ev.Button >= 0 {
-			if b, ok := xtermMouseButton(ev.Button); ok {
+		if ts.modes.Reporting() && ev.Mods&ui.Shift == 0 && ev.Button >= 0 {
+			if b, ok := termproto.XtermMouseButton(ev.Button); ok {
 				if col, row, fine := ts.mouseCell(ev.X, ev.Y); fine {
 					d.writeTermMouse(ts, b, col, row, false, false)
 					ts.mouseDown, ts.mouseButton = true, b
@@ -226,7 +227,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 			d.requestTerminalFrame(ts)
 			return
 		}
-		if ts.mouseDown && ts.modes.reporting() && ev.Button >= 0 && !ev.Canceled {
+		if ts.mouseDown && ts.modes.Reporting() && ev.Button >= 0 && !ev.Canceled {
 			if col, row, fine := ts.mouseCell(ev.X, ev.Y); fine {
 				d.writeTermMouse(ts, ts.mouseButton, col, row, true, false)
 				return
@@ -265,7 +266,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 		if ts.mouseDown {
 			btn := ts.mouseButton
 			ts.mouseDown = false
-			if col, row, fine := ts.mouseCell(ev.X, ev.Y); fine && ts.modes.reporting() {
+			if col, row, fine := ts.mouseCell(ev.X, ev.Y); fine && ts.modes.Reporting() {
 				d.writeTermMouse(ts, btn, col, row, false, true)
 			}
 			return
@@ -301,20 +302,20 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 		return
 	}
 	if runtime.GOOS == "windows" && ts.emu.Win32Input() {
-		if pkt, ok := win32KeyPacket(ev); ok {
+		if pkt, ok := termproto.Win32KeyPacket(termProtoEvent(ev)); ok {
 			d.writeTerm(ts, pkt)
 			return
 		}
 	}
 	if ev.Kind == ui.InputKeyUp {
-		if seq, ok := kittyKeySequence(ev, ts.emu.KittyFlags(), true); ok {
+		if seq, ok := termproto.KittyKeySequence(termProtoEvent(ev), ts.emu.KittyFlags(), true); ok {
 			d.writeTerm(ts, []byte(seq))
 		}
 		ts.kittySent = false
 		return
 	}
 	if ev.Kind == ui.InputText {
-		if ts.emu.KittyFlags()&8 != 0 && kittyKeyCode(ev) != 0 {
+		if ts.emu.KittyFlags()&8 != 0 && termproto.KittyKeyCode(termProtoEvent(ev)) != 0 {
 			return
 		}
 		if ts.kittySent {
@@ -349,7 +350,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 		}
 	}
 	ts.kittySent = false
-	if seq, ok := kittyKeySequence(ev, ts.emu.KittyFlags(), false); ok {
+	if seq, ok := termproto.KittyKeySequence(termProtoEvent(ev), ts.emu.KittyFlags(), false); ok {
 		ts.kittySent = true
 		d.writeTerm(ts, []byte(seq))
 		return
@@ -402,7 +403,7 @@ func (d *desk) terminalInput(ts *termState, ev ui.InputEvent) {
 			}
 		}
 	}
-	seq := termKeySequence(ev, ts.modes.appCursor)
+	seq := termproto.KeySequence(termProtoEvent(ev), ts.modes.AppCursor)
 	if seq != "" {
 		d.writeTerm(ts, []byte(seq))
 	}
@@ -425,7 +426,7 @@ func (d *desk) scrollTerminal(ts *termState, ev ui.InputEvent, lines int) {
 		}
 		return
 	}
-	if !ts.emu.IsAltScreen() && !ts.modes.reporting() {
+	if !ts.emu.IsAltScreen() && !ts.modes.Reporting() {
 		ts.scrollView(lines)
 		return
 	}
@@ -436,15 +437,15 @@ func (d *desk) scrollTerminal(ts *termState, ev ui.InputEvent, lines int) {
 	if notches < 0 {
 		notches = -notches
 	}
-	if ts.modes.reporting() {
+	if ts.modes.Reporting() {
 		col, row := ts.cellAtPoint(ev.X, ev.Y)
-		seq := wheelMouseBytes(up, col, row, &ts.modes)
+		seq := termproto.WheelMouseBytes(up, col, row, &ts.modes)
 		for i := 0; i < notches && ts.shellWriter() != nil; i++ {
 			_ = ts.pushInput(seq)
 		}
 		return
 	}
-	if !ts.modes.altScroll {
+	if !ts.modes.AltScroll {
 		// Alternate screen without mouse reporting or 1007: nothing to
 		// scroll locally, and guessing at cursor keys would move a vim
 		// cursor or a menu selection. tmux users scroll with its copy mode

@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"image/color"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,6 +14,7 @@ import (
 	"github.com/wuhen8/fletra/internal/secretmask"
 	"github.com/wuhen8/fletra/internal/term"
 	"github.com/wuhen8/fletra/internal/termosc"
+	"github.com/wuhen8/fletra/internal/termproto"
 )
 
 const (
@@ -69,106 +69,6 @@ type termWriter interface {
 	Resize(cols, rows int) error
 }
 
-// termRemoteModes mirrors the DEC private modes that decide where a wheel
-// notch belongs. The VT emulator accepts them but does not expose them, and a
-// terminal has to know them before it can tell a full-screen program's own
-// scrolling apart from its local scrollback.
-type termRemoteModes struct {
-	appCursor   bool
-	mouseX10    bool
-	mouseNormal bool
-	mouseButton bool
-	mouseAny    bool
-	sgr         bool
-	urxvt       bool
-	utf8Mouse   bool
-	bracketed   bool
-	win32       bool
-	focus       bool
-	altScroll   bool
-	seq         []byte
-}
-
-func (m *termRemoteModes) reset() {
-	// xterm's alternateScroll is on by default; DECSET 1007 only exists to
-	// turn it off again. Application cursor keys are off until DECSET 1.
-	*m = termRemoteModes{altScroll: true}
-}
-
-func (m *termRemoteModes) reporting() bool {
-	return m.mouseX10 || m.mouseNormal || m.mouseButton || m.mouseAny
-}
-
-// scan consumes terminal output and records the private-mode changes in it.
-// Escape sequences can be split across reads, so an unfinished sequence is
-// kept for the next call.
-func (m *termRemoteModes) scan(p []byte) {
-	for _, b := range p {
-		switch len(m.seq) {
-		case 0:
-			if b == 0x1b {
-				m.seq = append(m.seq, b)
-			}
-		case 1:
-			if b == '[' {
-				m.seq = append(m.seq, b)
-			} else {
-				m.seq = m.seq[:0]
-			}
-		default:
-			m.seq = append(m.seq, b)
-			if b >= 0x40 && b <= 0x7e {
-				m.apply(m.seq)
-				m.seq = m.seq[:0]
-			} else if len(m.seq) > 64 {
-				m.seq = m.seq[:0]
-			}
-		}
-	}
-}
-
-func (m *termRemoteModes) apply(seq []byte) {
-	if len(seq) < 4 || seq[1] != '[' || seq[2] != '?' {
-		return
-	}
-	on := seq[len(seq)-1] == 'h'
-	if !on && seq[len(seq)-1] != 'l' {
-		return
-	}
-	for _, field := range strings.Split(string(seq[3:len(seq)-1]), ";") {
-		n, err := strconv.Atoi(field)
-		if err != nil {
-			continue
-		}
-		switch n {
-		case 1:
-			m.appCursor = on
-		case 9:
-			m.mouseX10 = on
-		case 1000:
-			m.mouseNormal = on
-		case 1002:
-			m.mouseButton = on
-		case 1004:
-			m.focus = on
-		case 1003:
-			m.mouseAny = on
-		case 1006:
-			m.sgr = on
-		case 1005:
-			m.utf8Mouse = on
-		case 1015:
-			m.urxvt = on
-		case 2004:
-			m.bracketed = on
-		case 9001:
-			m.win32 = on
-		case 1007:
-			m.altScroll = on
-		}
-	}
-}
-
 // termState is one terminal (SSH or local). The emulator owns the visible
 // screen; bytes are written to it only on the UI thread so drawing never races
 // with the shell's read loop.
@@ -195,7 +95,7 @@ type termState struct {
 	scrollAccum float64
 	lastHistory int
 	lastDropped uint64
-	modes       termRemoteModes
+	modes       termproto.RemoteModes
 	osc         termosc.Scanner
 	// input serializes bytes written to the shell off the UI thread. A SSH or
 	// PTY write blocks when the peer stops reading, so the key handler only
@@ -313,7 +213,7 @@ func newTermState(scrollback ...int) *termState {
 	// vt is synchronous: a terminal query blocks Write until somebody reads
 	// the answer. Starting only after the shell is attached can deadlock the
 	// UI thread on vim's first cursor-position query.
-	ts.modes.reset()
+	ts.modes.Reset()
 	// A bell is a terminal control, not a user-facing status message. Keep it
 	// silent instead of turning every readline tab-completion into a toast.
 	ts.emu.SetCallbacks(term.Callbacks{})
@@ -360,7 +260,7 @@ func (ts *termState) reset() {
 	if ts.emu != nil {
 		ts.emu.WriteString("\x1bc") // RIS: reset screens, modes and cursor
 		ts.emu.ClearScrollback()
-		ts.modes.reset()
+		ts.modes.Reset()
 	} else {
 		ts.emu = term.NewEmulator(termCols, termRows)
 	}
