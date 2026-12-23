@@ -67,3 +67,30 @@ func TestTextFieldTakesProgrammaticValueOnRebuild(t *testing.T) {
 		t.Fatal("search field lost focus after programmatic value")
 	}
 }
+
+// The sidebar, task, flow and secret picker search boxes use MyGo's native
+// SearchField: Escape clears a non-empty query and keeps the focus.
+func TestSearchFieldEscapeClears(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	saveHost(t, d.app, HostInput{Name: "alpha-host", Address: "10.0.0.1", Port: 22})
+	d.reloadHosts()
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	if err := tt.Click("搜索主机"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("alpha")
+	frameT(d, tt)
+	if d.search != "alpha" {
+		t.Fatalf("search = %q, want alpha", d.search)
+	}
+	tt.Key(0, ui.KeyEscape)
+	frameT(d, tt)
+	if d.search != "" {
+		t.Fatalf("Escape left search = %q, want empty", d.search)
+	}
+	if !tt.Focused("搜索主机") {
+		t.Fatal("search field lost focus after Escape clear")
+	}
+}

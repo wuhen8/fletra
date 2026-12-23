@@ -63,6 +63,20 @@ func (d *desk) textField(p *string) *ui.TextInputElement {
 	return el
 }
 
+// searchField is MyGo's native SearchField over p: it brings the search
+// affordance, Escape-to-clear and the clear button while reusing the same
+// stable text signal as textField.
+func (d *desk) searchField(p *string) *ui.TextInputElement {
+	b := d.textBinding(p)
+	el := ui.SearchField(b.sig)
+	el.OnChange(func() {
+		v := b.sig.Peek()
+		*p = v
+		b.last = v
+	})
+	return el
+}
+
 // textAreaField is ui.TextArea over p.
 func (d *desk) textAreaField(p *string) *ui.TextAreaElement {
 	b := d.textBinding(p)

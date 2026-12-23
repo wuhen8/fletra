@@ -58,7 +58,7 @@ func (d *desk) flowSidebar() {
 				d.leftCollapsed = true
 			})
 		})
-		d.textField(&d.flowSearch).Placeholder(L("搜索编排名称、说明")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索编排")).OnChange(onBoundChange(func() {
+		d.searchField(&d.flowSearch).Placeholder(L("搜索编排名称、说明")).Style(s.Height(32)).Label(L("搜索编排")).OnChange(onBoundChange(func() {
 			d.bumpNavList()
 		}))
 

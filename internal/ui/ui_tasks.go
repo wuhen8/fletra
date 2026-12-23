@@ -44,7 +44,7 @@ func (d *desk) taskSidebar() {
 				d.leftCollapsed = true
 			})
 		})
-		d.textField(&d.taskSearch).Placeholder(L("搜索任务、编排包、分组")).Style(s.Height(32), s.Padding(0, 12, 4, 10)).Label(L("搜索任务")).OnChange(onBoundChange(func() {
+		d.searchField(&d.taskSearch).Placeholder(L("搜索任务、编排包、分组")).Style(s.Height(32)).Label(L("搜索任务")).OnChange(onBoundChange(func() {
 			d.bumpNavList()
 		}))
 

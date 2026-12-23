@@ -171,7 +171,7 @@ func (d *desk) blockSecretPickerView() {
 		Title:    L("插入加密变量"),
 		Subtitle: L("单独一行作为输入发送；写在命令行内作为参数替换"),
 	}, func() {
-		d.textField(&d.blockSecretQuery).Placeholder(L("搜索加密变量")).Style(s.Height(32)).Label(L("搜索加密变量")).OnChange(onBoundChange(func() {
+		d.searchField(&d.blockSecretQuery).Placeholder(L("搜索加密变量")).Style(s.Height(32)).Label(L("搜索加密变量")).OnChange(onBoundChange(func() {
 			d.bumpSecretList()
 		}))
 		ui.Dynamic(func() {
