@@ -298,6 +298,9 @@ func (d *desk) runOnUI(fn func(), rebuild bool) {
 	}
 	d.uiMu.Lock()
 	defer d.uiMu.Unlock()
+	if d.shuttingDown.Load() {
+		return
+	}
 	safe()
 }
 

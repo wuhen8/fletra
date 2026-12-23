@@ -27,6 +27,15 @@ func newTestDesk(t *testing.T) *desk {
 	d.app.Hub.SetHostKeyPrompt(autoHostKeyPrompt)
 	t.Cleanup(func() {
 		d.shuttingDown.Store(true)
+		// Let any windowless update that already entered runOnUI finish
+		// before the next test starts driving MyGo's process-wide reactive
+		// scheduler from this goroutine.
+		d.uiMu.Lock()
+		if !d.shuttingDown.Load() {
+			d.uiMu.Unlock()
+			t.Fatal("shutdown flag was cleared while draining updates")
+		}
+		d.uiMu.Unlock()
 		d.app.Close()
 	})
 	return d
