@@ -59,10 +59,7 @@ type (
 	HostInput           = core.HostInput
 	ConnectResult       = core.ConnectResult
 	ConnectionStatus    = core.ConnectionStatus
-	HostStatusEvent     = core.HostStatusEvent
 	ShellInfo           = core.ShellInfo
-	ShellChunk          = core.ShellChunk
-	ShellClosed         = core.ShellClosed
 	ExecEvent           = core.ExecEvent
 	UploadEvent         = core.UploadEvent
 	FileEntry           = core.FileEntry
@@ -122,10 +119,8 @@ const (
 )
 
 var (
-	HostStatus         = core.HostStatus
 	supportedLanguages = core.SupportedLanguages
 	defaultSerialBreak = core.DefaultSerialBreak
-	ShellData          = core.ShellData
 )
 
 func NewApp(dir string) (*App, error) { return core.NewApp(dir) }

@@ -1,7 +1,6 @@
 package core
 
 import (
-	"encoding/base64"
 	"fmt"
 	"os"
 	"sync"
@@ -35,7 +34,7 @@ type terminalBuffer struct {
 	note     sync.Once
 }
 
-func (b *terminalBuffer) emit(id string, data []byte) {
+func (b *terminalBuffer) emit(data []byte) {
 	if len(data) == 0 {
 		return
 	}
@@ -47,7 +46,6 @@ func (b *terminalBuffer) emit(id string, data []byte) {
 	}
 	output := b.output
 	b.mu.Unlock()
-	_ = ShellData.Broadcast(ShellChunk{ShellID: id, Data: base64.StdEncoding.EncodeToString(data)})
 	if output != nil {
 		safeTerminalCallback(func() { output(data) })
 	}

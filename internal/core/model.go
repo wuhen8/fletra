@@ -42,10 +42,7 @@ type (
 	HostInput           = model.HostInput
 	ConnectResult       = model.ConnectResult
 	ConnectionStatus    = model.ConnectionStatus
-	HostStatusEvent     = model.HostStatusEvent
 	ShellInfo           = model.ShellInfo
-	ShellChunk          = model.ShellChunk
-	ShellClosed         = model.ShellClosed
 	ExecEvent           = model.ExecEvent
 	UploadEvent         = model.UploadEvent
 	FileEntry           = model.FileEntry

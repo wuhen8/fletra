@@ -13,21 +13,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/pkg/sftp"
 	"github.com/wuhen8/fletra/internal/auth"
 	"github.com/wuhen8/fletra/internal/hostproto"
 	"golang.org/x/crypto/ssh"
 )
-
-// HostStatus tells the page when a connection starts, succeeds or ends.
-var HostStatus = mygo.NewEvent[HostStatusEvent]("host:status")
-
-// ShellData streams terminal output to the page.
-var ShellData = mygo.NewEvent[ShellChunk]("shell:data")
-
-// ShellClosedEvent tells the page a terminal ended.
-var ShellClosedEvent = mygo.NewEvent[ShellClosed]("shell:closed")
 
 // errKeepAliveTimeout reports a keepalive that never came back. It is a
 // transport failure like any other, only produced by the local timer.
@@ -175,7 +165,6 @@ func (h *Hub) ConnectWith(ctx context.Context, hostID string, override *auth.Ove
 			res.HostKeyChanged = true
 			res.HostKey = mismatch.Actual
 		}
-		HostStatus.Broadcast(HostStatusEvent{HostID: hostID, Status: "error", Error: res.Error})
 		return res
 	}
 	conn.mu.Lock()
@@ -307,7 +296,6 @@ func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, overr
 	if timeout <= 0 {
 		timeout = 10 * time.Second
 	}
-	HostStatus.Broadcast(HostStatusEvent{HostID: host.ID, Status: "connecting"})
 	start := time.Now()
 	dialCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -398,14 +386,6 @@ func (h *Hub) dial(ctx context.Context, conn *Connection, host HostConfig, overr
 	}
 	conn.kaStop = make(chan struct{})
 	go h.keepAlive(conn, host, conn.kaStop)
-	HostStatus.Broadcast(HostStatusEvent{
-		HostID:        host.ID,
-		Status:        "connected",
-		Auth:          conn.auth,
-		AuthSource:    conn.authSource,
-		LatencyMs:     conn.latency.Milliseconds(),
-		ServerVersion: conn.serverVersion,
-	})
 	return nil
 }
 
@@ -552,7 +532,7 @@ func (h *Hub) keepAlive(conn *Connection, host HostConfig, stop <-chan struct{})
 				if failures < countMax {
 					continue
 				}
-				h.drop(conn, L("连接已断开：")+err.Error())
+				h.drop(conn)
 				return
 			}
 			failures = 0
@@ -590,11 +570,9 @@ func (h *Hub) forget(conn *Connection) bool {
 	return current
 }
 
-func (h *Hub) drop(conn *Connection, reason string) {
+func (h *Hub) drop(conn *Connection) {
 	conn.close()
-	if h.forget(conn) {
-		HostStatus.Broadcast(HostStatusEvent{HostID: conn.hostID, Status: "disconnected", Error: reason})
-	}
+	h.forget(conn)
 }
 
 // abort stops an in-flight SSH dial without waiting for the handshake mutex.
@@ -679,9 +657,6 @@ func (h *Hub) Disconnect(hostID string) {
 		conn.abort()
 		conn.close()
 	}
-	if len(conns) > 0 || len(terms) > 0 || len(shells) > 0 {
-		HostStatus.Broadcast(HostStatusEvent{HostID: hostID, Status: "disconnected"})
-	}
 }
 
 // ForceDisconnect returns immediately and tears the host down in the
@@ -725,9 +700,6 @@ func (h *Hub) ForceDisconnect(hostID string) {
 	}
 	for _, conn := range conns {
 		go conn.close()
-	}
-	if len(conns) > 0 || len(terms) > 0 || len(shells) > 0 {
-		HostStatus.Broadcast(HostStatusEvent{HostID: hostID, Status: "disconnected"})
 	}
 }
 
@@ -1099,7 +1071,6 @@ func (s *Shell) pump(stdout io.Reader) {
 			data := make([]byte, n)
 			copy(data, buf[:n])
 			s.appendBacklog(data)
-			_ = ShellData.Broadcast(ShellChunk{ShellID: s.ID, Data: base64.StdEncoding.EncodeToString(data)})
 		}
 		if err != nil {
 			break
@@ -1111,7 +1082,6 @@ func (s *Shell) pump(stdout io.Reader) {
 		reason = waitErr.Error()
 	}
 	s.closed.Store(true)
-	ShellClosedEvent.Broadcast(ShellClosed{ShellID: s.ID, Reason: reason})
 	s.notifyClosed(reason)
 	s.hub.removeShell(s.ID)
 }

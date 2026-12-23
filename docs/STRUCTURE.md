@@ -7,7 +7,7 @@
 | `main.go` | 唯一入口，调用 `internal/ui.Run` |
 | `internal/ui/` | 原生窗口、页面路由、主机/文件/编排/任务/设置界面、终端渲染与交互、应用启动 |
 | `internal/service/` | 业务服务层：主机与凭据、批量执行、SFTP/FTP 文件操作、SSH 配置同步 |
-| `internal/core/` | 应用核心：`App` 组合、SSH 连接池与 Hub、Agent Hub、执行身份、加密变量、串口/Telnet、终端会话与缓冲、存储与模型兼容层 |
+| `internal/core/` | 应用核心：`App` 组合、SSH 连接池与 Hub、Agent Hub、执行身份、加密变量、串口/Telnet、终端会话与缓冲 |
 | `internal/agent/` | MQTT Agent 的发现、PTY 会话、命令 Shell 与主密钥 |
 | `internal/agentproto/` | Agent 协议消息与常量 |
 | `internal/model/` | 配置、主机、凭据、编排包、任务等共享数据结构 |
@@ -41,9 +41,9 @@
 | `internal/atomicfile/` | 原子写文件 |
 | `internal/textenc/` | 文本编码转换 |
 
-`internal/ui` 内部按 `ui_*.go`、`terminal*.go`、`orchestration*.go`、`task*.go` 等文件名分组，只做界面和交互，不直接持有 SSH/SFTP 客户端。较大的模块已按职责拆分：终端拆为状态、渲染、会话、键位、键序列、事件和指针文件；应用壳拆为状态、桌面操作、生命周期、视图、侧栏、主区和总览；文件页拆为浏览、导航、编辑器状态、编辑器渲染和文件操作；主机页拆为终端、弹窗、表单和删除；标签栏与编排也各自按操作、渲染、运行和报告分文件。`internal/service` 通过 `core.App` 访问连接与存储，UI 只调用服务方法。
+`internal/ui` 内部按 `ui_*.go`、`terminal*.go`、`orchestration*.go`、`task*.go` 等文件名分组，只做界面和交互，不直接持有 SSH/SFTP 客户端。较大的模块已按职责拆分：终端拆为状态、渲染、会话、事件和指针等文件，键盘/鼠标协议编码位于 `internal/termproto`；应用壳拆为状态、桌面操作、生命周期、视图、侧栏、主区和总览；文件页拆为浏览、导航、编辑器状态、编辑器渲染和文件操作；主机页拆为终端、弹窗、表单和删除；标签栏与编排也各自按操作、渲染、运行和报告分文件。`internal/service` 通过 `core.App` 访问连接与存储，UI 只调用服务方法。
 
-根目录 `architecture_test.go` 会校验 `internal/` 的分层依赖方向（`基础工具 → model/i18n/secretname/secretmask → store/auth → core → service → ui`）、禁止 UI 反向依赖独立的 `agent` 进程代码，并要求每个内部包保留带说明的 `doc.go`。交互式命令块解析已从 `internal/ui` 抽到 `internal/commandblock`，加密变量命名与掩码分别抽到 `internal/secretname`、`internal/secretmask`，终端输入队列抽到 `internal/inputqueue`，传输格式化与终端链接识别抽到 `internal/transferfmt`、`internal/termlink`，OSC 扫描、终端搜索和粘贴文本处理抽到 `internal/termosc`、`internal/termsearch`、`internal/pastetext`，终端键盘（Kitty/传统 xterm/Win32 输入模式）、鼠标上报、括号粘贴与 DEC 私有模式跟踪抽到 `internal/termproto`，本地 SSH 命令解析并入 `internal/localssh`，主机展示文本、终端文本清理和编排包导入导出分别抽到 `internal/hostdisplay`、`internal/ansitext`、`internal/flowpkg`，这些包均不依赖界面对象。
+根目录 `architecture_test.go` 会校验 `internal/` 的分层依赖方向（分层表见测试内的 `packageLayers`，依赖只能指向更低层），要求新增内部包必须登记分层且目录与登记保持一致，禁止 UI 反向依赖独立的 `agent` 进程代码，并限制只有 `internal/ui` 与 `internal/theme` 可以导入 MyGo 界面框架；同时要求每个内部包保留带说明的 `doc.go`。交互式命令块解析已从 `internal/ui` 抽到 `internal/commandblock`，加密变量命名与掩码分别抽到 `internal/secretname`、`internal/secretmask`，终端输入队列抽到 `internal/inputqueue`，传输格式化与终端链接识别抽到 `internal/transferfmt`、`internal/termlink`，OSC 扫描、终端搜索和粘贴文本处理抽到 `internal/termosc`、`internal/termsearch`、`internal/pastetext`，终端键盘（Kitty/传统 xterm/Win32 输入模式）、鼠标上报、括号粘贴与 DEC 私有模式跟踪抽到 `internal/termproto`，本地 SSH 命令解析并入 `internal/localssh`，主机展示文本、终端文本清理和编排包导入导出分别抽到 `internal/hostdisplay`、`internal/ansitext`、`internal/flowpkg`，这些包均不依赖界面对象。
 
 每个内部包在 `doc.go` 中声明职责说明。依赖保持单向：`ui → service/core → store/model`，底层协议与工具包（`term`、`textenc`、`atomicfile`、`i18n` 等）不反向依赖界面或服务层。单元测试优先放在实现所在包内，跨层集成与原生界面测试放在 `internal/ui`；测试不通过生产桥接导出反向侵入其他包。
 

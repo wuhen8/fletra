@@ -91,7 +91,6 @@ func (h *Hub) openTelnetShell(ctx context.Context, host HostConfig, cols, rows i
 	h.addTerminal(s)
 	s.begin()
 	go s.readLoop()
-	HostStatus.Broadcast(HostStatusEvent{HostID: host.ID, Status: "connected"})
 	return ShellInfo{ShellID: id, HostID: host.ID}, nil
 }
 
@@ -204,12 +203,10 @@ func (s *TelnetShell) finish(reason string) {
 	s.closeOnce.Do(func() {
 		_ = s.conn.Close()
 		s.buf.closed.Store(true)
-		ShellClosedEvent.Broadcast(ShellClosed{ShellID: s.SID, Reason: reason})
 		s.buf.notify(reason)
 		if s.hub != nil {
 			s.hub.removeTerminal(s.SID)
 		}
-		HostStatus.Broadcast(HostStatusEvent{HostID: s.HostIDValue, Status: "disconnected", Error: reason})
 	})
 }
 
@@ -304,7 +301,7 @@ func (p *telnetParser) flush(s *TelnetShell) {
 	if len(p.out) == 0 {
 		return
 	}
-	s.buf.emit(s.SID, p.out)
+	s.buf.emit(p.out)
 	p.out = p.out[:0]
 }
 

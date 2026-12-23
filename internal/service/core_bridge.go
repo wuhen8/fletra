@@ -44,10 +44,7 @@ type (
 	HostInput           = core.HostInput
 	ConnectResult       = core.ConnectResult
 	ConnectionStatus    = core.ConnectionStatus
-	HostStatusEvent     = core.HostStatusEvent
 	ShellInfo           = core.ShellInfo
-	ShellChunk          = core.ShellChunk
-	ShellClosed         = core.ShellClosed
 	ExecEvent           = core.ExecEvent
 	UploadEvent         = core.UploadEvent
 	FileEntry           = core.FileEntry
@@ -88,11 +85,6 @@ const (
 	LanguageEnglish = core.LanguageEnglish
 
 	ExecAsRoot = core.ExecAsRoot
-)
-
-var (
-	HostStatus = core.HostStatus
-	ShellData  = core.ShellData
 )
 
 func L(format string, args ...any) string { return core.L(format, args...) }

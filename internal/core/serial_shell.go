@@ -3,13 +3,14 @@ package core
 import (
 	"errors"
 	"fmt"
-	"github.com/wuhen8/fletra/internal/serialport"
 	"io"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/wuhen8/fletra/internal/serialport"
 )
 
 const defaultSerialBreak = 250 * time.Millisecond
@@ -107,7 +108,6 @@ func (h *Hub) openSerialShell(host HostConfig, cols, rows int) (ShellInfo, error
 	}
 	h.addTerminal(s)
 	go s.readLoop()
-	HostStatus.Broadcast(HostStatusEvent{HostID: host.ID, Status: "connected"})
 	return ShellInfo{ShellID: id, HostID: host.ID}, nil
 }
 
@@ -201,7 +201,7 @@ func (s *SerialShell) readLoop() {
 		}
 		n, err := s.Port.Read(buf)
 		if n > 0 {
-			s.buf.emit(s.SID, buf[:n])
+			s.buf.emit(buf[:n])
 		}
 		if err != nil {
 			if s.Closed() {
@@ -227,12 +227,10 @@ func (s *SerialShell) finish(reason string) {
 			s.releasePort()
 		}
 		s.buf.closed.Store(true)
-		ShellClosedEvent.Broadcast(ShellClosed{ShellID: s.SID, Reason: reason})
 		s.buf.notify(reason)
 		if s.hub != nil {
 			s.hub.removeTerminal(s.SID)
 		}
-		HostStatus.Broadcast(HostStatusEvent{HostID: s.HostIDValue, Status: "disconnected", Error: reason})
 	})
 }
 

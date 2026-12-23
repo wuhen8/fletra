@@ -2,6 +2,8 @@
 
 按版本倒序排列。
 
+0.3.55 做了一轮标准架构收口，不改运行行为。移除 `internal/core` 中对 MyGo 界面框架的唯一依赖：`HostStatus`、`ShellData`、`ShellClosedEvent` 三个全局事件及 `HostStatusEvent`、`ShellChunk`、`ShellClosed` 模型类型在全仓库没有订阅者，属于旧的界面事件桥死代码，已一并删除，串口/Telnet 缓冲不再重复编码 base64 广播，连接池与终端会话只保留实际回调路径；同时清理 `core`、`model`、`service`、`ui` 中的对应类型别名与桥接变量，以及 `core/exports.go` 失真的旧兼容注释。强化根目录架构守卫：`architecture_test.go` 现在会拒绝未登记分层的 `internal/*` 包、拒绝登记表与目录不一致、拒绝除 `internal/ui`/`internal/theme` 之外任何内部包导入 MyGo，并按层级重排分层表；`docs/STRUCTURE.md` 同步更新核心包职责、终端文件拆分现状与架构约束说明。已通过 `gofmt`、全量 `go test ./...`、主模块与 Agent `-race`、`go vet`、`staticcheck`、`deadcode -test`、`govulncheck` 与三平台构建。
+
 0.3.54 把终端输入协议编码从 `internal/ui` 抽离为框架无关的 `internal/termproto`，不改运行行为：新增通用 `Event`/`Key`/`Code`/`Modifiers` 类型，MyGo 输入事件由 UI 侧 `termProtoEvent` 统一转换；Kitty 键盘协议（功能键、修饰键、释放/重复事件、alternate keys、关联文本）与传统 xterm 导航/功能键序列迁入 `KittyKeySequence`、`KeySequence`；Win32 输入模式的虚拟键、扫描码、Unicode 与控制位映射及 `CSI Vk;Sc;Uc;Kd;Cs;Rc _` 封包整体迁入并删除 `terminal_keys_win32.go`；鼠标 SGR/URXVT/UTF-8/X10 上报、滚轮编码、按钮映射、括号粘贴与 DEC 私有模式扫描迁入 `RemoteModes` 及对应编码函数，`writeTermMouse` 只负责写入。纯协议测试迁移至新包并补充事件转换、传统键序列、鼠标释放与模式解析覆盖；架构分层表与 `docs/STRUCTURE.md` 同步更新。
 
 0.3.53 继续把 `internal/ui` 中剩余低耦合业务逻辑迁出，不改变运行行为：编排包导入导出、`.fletraflow` 清单校验、输入文件打包/解包、脚本默认模板与类型/运行身份/路径行规范化整体迁到 `internal/flowpkg`，相关测试一并迁移；本地终端输入 `ssh` 命令解析（选项、端口、用户、密钥、跳板机、代理、ssh:// 与退出命令识别）迁入 `internal/localssh`；主机地址/登录/协议摘要/认证标签与指纹摘要迁到 `internal/hostdisplay`；终端 ANSI/OSC/CSI 清理迁到 `internal/ansitext`。补充新包与解析逻辑的直接单元测试，英文词典覆盖范围加入 `hostdisplay` 与 `flowpkg`，架构分层表与 `docs/STRUCTURE.md` 同步更新。

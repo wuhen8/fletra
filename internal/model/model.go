@@ -389,34 +389,10 @@ type ConnectionStatus struct {
 	Since         time.Time `json:"since"`
 }
 
-// HostStatusEvent is sent when a connection starts, succeeds or ends.
-type HostStatusEvent struct {
-	HostID        string `json:"hostId"`
-	Status        string `json:"status"` // connecting | connected | disconnected | error
-	Auth          string `json:"auth"`
-	AuthSource    string `json:"authSource"`
-	LatencyMs     int64  `json:"latencyMs"`
-	ServerVersion string `json:"serverVersion"`
-	Error         string `json:"error"`
-}
-
 // ShellInfo describes a terminal session.
 type ShellInfo struct {
 	ShellID string `json:"shellId"`
 	HostID  string `json:"hostId"`
-}
-
-// ShellChunk carries terminal output, base64 encoded so that bytes survive
-// JSON.
-type ShellChunk struct {
-	ShellID string `json:"shellId"`
-	Data    string `json:"data"`
-}
-
-// ShellClosed tells the page a terminal ended.
-type ShellClosed struct {
-	ShellID string `json:"shellId"`
-	Reason  string `json:"reason"`
 }
 
 // ExecEvent is one step of a command run on a host.
