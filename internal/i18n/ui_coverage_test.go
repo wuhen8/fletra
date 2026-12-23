@@ -26,6 +26,8 @@ func formatVerbs(s string) []string {
 
 func TestEnglishDictionaryCoversAllUIStrings(t *testing.T) {
 	files, _ := filepath.Glob("../ui/*.go")
+	commandFiles, _ := filepath.Glob("../commandblock/*.go")
+	files = append(files, commandFiles...)
 	for _, path := range files {
 		if strings.HasSuffix(path, "_test.go") {
 			continue

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/wuhen8/fletra/internal/commandblock"
+
 	"github.com/egoist/mygo/ui"
 )
 
@@ -85,7 +87,7 @@ func TestUICommandBlockInsertMenu(t *testing.T) {
 	if d.commandForm.Command != "{{@enter}}\n{{@wait 2s}}\n{{secret.ROOT_PASSWORD}}" {
 		t.Fatalf("after secret = %q", d.commandForm.Command)
 	}
-	if _, interactive, err := parseInteractiveBlock(d.commandForm.Command); err != nil || !interactive {
+	if _, interactive, err := commandblock.Parse(d.commandForm.Command); err != nil || !interactive {
 		t.Fatalf("inserted block = %v, %v", interactive, err)
 	}
 }

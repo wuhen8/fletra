@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/wuhen8/fletra/internal/commandblock"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/hostproto"
@@ -456,7 +458,7 @@ func (d *desk) commandBlocksPanel(activeID string) {
 							ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
 								ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 									ui.Text(b.Name).Style(s.FontSize(11), s.FontWeight(s.Bold), s.SingleLine(true))
-									if _, interactive, err := parseInteractiveBlock(b.Command); err == nil && interactive {
+									if _, interactive, err := commandblock.Parse(b.Command); err == nil && interactive {
 										ui.Text(L("含动作")).Style(s.FontSize(8), s.TextColor(s.Palette.Accent))
 									}
 								})
@@ -700,7 +702,7 @@ func (d *desk) sendCommandLine(command, activeID string) bool {
 }
 
 func (d *desk) sendCommand(command, activeID string, clearInput bool) bool {
-	actions, interactive, err := parseInteractiveBlock(command)
+	actions, interactive, err := commandblock.Parse(command)
 	if err != nil {
 		d.toastErr(err.Error())
 		return false
@@ -708,10 +710,10 @@ func (d *desk) sendCommand(command, activeID string, clearInput bool) bool {
 	if interactive {
 		return d.startInteractiveBlock(actions, activeID, clearInput)
 	}
-	if hasUnescapedSecretRef(command) {
+	if commandblock.HasUnescapedSecretRef(command) {
 		return d.sendSecretCommand(command, activeID, clearInput)
 	}
-	return d.sendPlainCommand(unescapeBlockText(command), activeID, clearInput)
+	return d.sendPlainCommand(commandblock.UnescapeText(command), activeID, clearInput)
 }
 
 // writePlainCommand is the low-level one-shot command write used by both
@@ -770,7 +772,7 @@ func (d *desk) sendSecretCommand(command, activeID string, clearInput bool) bool
 	if strings.TrimSpace(command) == "" {
 		return false
 	}
-	expanded, values, err := expandTerminalSecretCommand(d.app, command)
+	expanded, values, err := commandblock.ExpandCommand(d.app.SecretVariableValue, command)
 	if err != nil {
 		d.toastErr(err.Error())
 		return false

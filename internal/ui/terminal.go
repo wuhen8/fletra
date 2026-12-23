@@ -11,6 +11,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/wuhen8/fletra/internal/secretmask"
 	"github.com/wuhen8/fletra/internal/term"
 )
 
@@ -282,7 +283,7 @@ type termState struct {
 	replyBuf []byte
 
 	maskMu     sync.Mutex
-	outputMask secretOutputMasker
+	outputMask secretmask.Masker
 
 	// Output tail and one optional prompt wait. Both are fed from the PTY
 	// read callback, so an expect step can see output that arrived before it
@@ -393,7 +394,7 @@ func (ts *termState) reset() {
 	ts.pending = nil
 	ts.mu.Unlock()
 	ts.maskMu.Lock()
-	ts.outputMask = secretOutputMasker{}
+	ts.outputMask = secretmask.Masker{}
 	ts.maskMu.Unlock()
 	ts.outMu.Lock()
 	ts.outTail = nil

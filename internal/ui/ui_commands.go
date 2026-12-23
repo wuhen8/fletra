@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/wuhen8/fletra/internal/commandblock"
+	"github.com/wuhen8/fletra/internal/secretname"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -300,7 +303,7 @@ func (d *desk) insertBlockToken(token string, isolate, avoidActionLine bool) {
 	if avoidActionLine {
 		lineEnd := end + strings.Index(string(runes[end:])+"\n", "\n")
 		lineSuffix := strings.TrimSpace(string(runes[end:lineEnd]))
-		if hasUnescapedActionOpen(linePrefix) || hasUnescapedActionOpen(lineSuffix) {
+		if commandblock.HasUnescapedActionOpen(linePrefix) || commandblock.HasUnescapedActionOpen(lineSuffix) {
 			if linePrefix != "" {
 				prefix = "\n"
 			}
@@ -392,18 +395,18 @@ func scanBlockTokens(src string) []blockTokenInfo {
 			if !blockActionTokenStandalone(runes, i, i+tokenLen) {
 				info.Valid = false
 				info.Reason = L("动作占位符必须单独占一行：") + token
-			} else if _, err := parseBlockActionToken(token); err != nil {
+			} else if err := commandblock.ValidateActionToken(token); err != nil {
 				info.Valid = false
 				info.Reason = err.Error()
 			}
 		} else {
-			m := secretRefPattern.FindStringSubmatchIndex(token)
+			m := secretname.RefPattern.FindStringSubmatchIndex(token)
 			if m == nil || m[0] != 0 || m[1] != len(token) {
 				info.Valid = false
 				info.Reason = L("加密变量格式错误：") + token
 			} else {
-				name := normalizeSecretName(token[m[2]:m[3]])
-				if name == "" || !secretNamePattern.MatchString(name) {
+				name := secretname.Normalize(token[m[2]:m[3]])
+				if name == "" || !secretname.NamePattern.MatchString(name) {
 					info.Valid = false
 					info.Reason = L("加密变量名无效：") + token
 				}
@@ -446,7 +449,7 @@ func blockFormatError(src string) error {
 	if strings.TrimSpace(src) == "" {
 		return nil
 	}
-	if _, _, err := parseInteractiveBlock(src); err != nil {
+	if _, _, err := commandblock.Parse(src); err != nil {
 		return err
 	}
 	for _, token := range scanBlockTokens(src) {

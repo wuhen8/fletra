@@ -20,13 +20,6 @@ func UniqueStrings(in []string) []string { return uniqueStrings(in) }
 
 func NewOrchestrationID() string { return newOrchestrationID() }
 
-// SecretNamePattern is the accepted shape for secret variable names.
-var SecretNamePattern = secretNamePattern
-
-func NormalizeSecretName(name string) string { return normalizeSecretName(name) }
-
-var SecretRefPattern = secretRefPattern
-
 func FlowSecretFileContent(env map[string]string) string { return flowSecretFileContent(env) }
 
 func NextExecLogID() string { return nextExecLogID() }

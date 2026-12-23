@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/wuhen8/fletra/internal/commandblock"
 )
 
 func TestSecretVariablesNeedPasswordAndStayHidden(t *testing.T) {
@@ -68,7 +70,7 @@ func TestTerminalSecretReferenceExpansion(t *testing.T) {
 	if err := app.SaveSecretVariable("TOKEN", "a b'c"); err != nil {
 		t.Fatal(err)
 	}
-	expanded, values, err := expandTerminalSecretCommand(app, `curl -H "Authorization: {{secret.TOKEN}}"`)
+	expanded, values, err := commandblock.ExpandCommand(app.SecretVariableValue, `curl -H "Authorization: {{secret.TOKEN}}"`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,26 +83,12 @@ func TestTerminalSecretReferenceExpansion(t *testing.T) {
 	if strings.Contains(expanded, "{{secret.") || strings.Contains(expanded, ".fletra-") || strings.Contains(expanded, "nohup") {
 		t.Fatalf("direct expansion left staging syntax: %q", expanded)
 	}
-	escaped, _, err := expandTerminalSecretCommand(app, `echo \{{secret.TOKEN}}`)
+	escaped, _, err := commandblock.ExpandCommand(app.SecretVariableValue, `echo \{{secret.TOKEN}}`)
 	if err != nil || escaped != `echo {{secret.TOKEN}}` {
 		t.Fatalf("escaped expansion = %q, %v", escaped, err)
 	}
-	if _, _, err := expandTerminalSecretCommand(app, "echo {{secret.MISSING}}"); err == nil || !strings.Contains(err.Error(), "MISSING") {
+	if _, _, err := commandblock.ExpandCommand(app.SecretVariableValue, "echo {{secret.MISSING}}"); err == nil || !strings.Contains(err.Error(), "MISSING") {
 		t.Fatalf("missing secret error = %v", err)
-	}
-}
-
-func TestTerminalOutputMasksSecretsAcrossChunks(t *testing.T) {
-	var m secretOutputMasker
-	m.add("123", "long-secret")
-	if got := string(m.filter([]byte("before 12"))); got != "before " {
-		t.Fatalf("first chunk = %q", got)
-	}
-	if got := string(m.filter([]byte("3 after"))); got != "*** after" {
-		t.Fatalf("second chunk = %q", got)
-	}
-	if got := m.redact("echo 123 / long-secret"); got != "echo *** / ***" {
-		t.Fatalf("redact = %q", got)
 	}
 }
 

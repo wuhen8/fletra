@@ -142,12 +142,6 @@ func uniqueStrings(in []string) []string { return core.UniqueStrings(in) }
 
 func newOrchestrationID() string { return core.NewOrchestrationID() }
 
-var secretNamePattern = core.SecretNamePattern
-
-var secretRefPattern = core.SecretRefPattern
-
-func normalizeSecretName(name string) string { return core.NormalizeSecretName(name) }
-
 func flowSecretFileContent(env map[string]string) string { return core.FlowSecretFileContent(env) }
 
 func shellQuote(s string) string { return core.ShellQuote(s) }

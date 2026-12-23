@@ -1,31 +1,35 @@
-package ui
+package commandblock
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/wuhen8/fletra/internal/i18n"
+	"github.com/wuhen8/fletra/internal/secretname"
 )
 
-// blockActionKind is one step in an interactive command block. Text steps
+// Kind is one step in an interactive command block. Text steps
 // are written as-is; the other steps only write to the terminal after their
 // own conditions are met, so the executor never has to guess when to press
 // Enter.
-type blockActionKind string
+type Kind string
 
 const (
-	blockActionText   blockActionKind = "text"
-	blockActionSecret blockActionKind = "secret"
-	blockActionEnter  blockActionKind = "enter"
-	blockActionWait   blockActionKind = "wait"
-	blockActionExpect blockActionKind = "expect"
-	blockActionKey    blockActionKind = "key"
+	KindText   Kind = "text"
+	KindSecret Kind = "secret"
+	KindEnter  Kind = "enter"
+	KindWait   Kind = "wait"
+	KindExpect Kind = "expect"
+	KindKey    Kind = "key"
 )
 
-// blockAction is one parsed step. Pattern is a plain, case-insensitive
+// Action is one parsed step. Pattern is a plain, case-insensitive
 // substring: prompts such as "Password:" are data, not regular expressions.
-type blockAction struct {
-	Kind     blockActionKind
+type Action struct {
+	Kind     Kind
 	Text     string
 	Secret   string
 	Pattern  string
@@ -41,14 +45,14 @@ func mustCompile(expr string) *regexp.Regexp {
 	return regexp.MustCompile(expr)
 }
 
-// parseInteractiveBlock reads a command block as a sequence of terminal
+// Parse reads a command block as a sequence of terminal
 // input steps. Plain text lines are formatting lines: their newlines are
 // deliberately not sent. Every line break that must reach the terminal uses
 // {{@enter}}. Escaped delimiters are kept for the text expander.
-func parseInteractiveBlock(src string) ([]blockAction, bool, error) {
+func Parse(src string) ([]Action, bool, error) {
 	src = strings.ReplaceAll(src, "\r\n", "\n")
 	lines := strings.Split(src, "\n")
-	var actions []blockAction
+	var actions []Action
 	var text strings.Builder
 	hasActions := false
 
@@ -56,7 +60,7 @@ func parseInteractiveBlock(src string) ([]blockAction, bool, error) {
 		if text.Len() == 0 {
 			return
 		}
-		actions = append(actions, blockAction{Kind: blockActionText, Text: text.String()})
+		actions = append(actions, Action{Kind: KindText, Text: text.String()})
 		text.Reset()
 	}
 
@@ -75,8 +79,8 @@ func parseInteractiveBlock(src string) ([]blockAction, bool, error) {
 			hasActions = true
 			continue
 		}
-		if hasUnescapedActionOpen(trimmed) {
-			return nil, false, fmt.Errorf(L("动作占位符必须单独占一行：%s"), trimmed)
+		if HasUnescapedActionOpen(trimmed) {
+			return nil, false, errors.New(i18n.L("动作占位符必须单独占一行：%s", trimmed))
 		}
 		text.WriteString(line)
 	}
@@ -84,106 +88,115 @@ func parseInteractiveBlock(src string) ([]blockAction, bool, error) {
 	return actions, hasActions, nil
 }
 
-func parseBlockActionLine(trimmed string) (blockAction, bool, error) {
+func parseBlockActionLine(trimmed string) (Action, bool, error) {
 	// A backslash before the opening braces makes the whole token literal.
 	if strings.HasPrefix(trimmed, `\{{`) || strings.HasPrefix(trimmed, `\{\{`) {
-		return blockAction{}, false, nil
+		return Action{}, false, nil
 	}
 	if strings.HasPrefix(trimmed, "{{@") {
 		action, err := parseBlockActionToken(trimmed)
 		if err != nil {
-			return blockAction{}, false, err
+			return Action{}, false, err
 		}
 		return action, true, nil
 	}
 	if m := standaloneSecretLinePattern.FindStringSubmatch(trimmed); m != nil {
-		name := normalizeSecretName(m[1])
-		if name == "" || !secretNamePattern.MatchString(name) {
-			return blockAction{}, false, fmt.Errorf(L("加密变量名无效：%s"), m[1])
+		name := secretname.Normalize(m[1])
+		if name == "" || !secretname.NamePattern.MatchString(name) {
+			return Action{}, false, errors.New(i18n.L("加密变量名无效：%s", m[1]))
 		}
-		return blockAction{Kind: blockActionSecret, Secret: name}, true, nil
+		return Action{Kind: KindSecret, Secret: name}, true, nil
 	}
-	return blockAction{}, false, nil
+	return Action{}, false, nil
 }
 
-func parseBlockActionToken(trimmed string) (blockAction, error) {
+// ValidateActionToken parses a single action placeholder and reports the
+// same syntax error shown by command block validation.
+func ValidateActionToken(trimmed string) error {
+	_, err := parseBlockActionToken(trimmed)
+	return err
+}
+
+func parseBlockActionToken(trimmed string) (Action, error) {
 	if !strings.HasPrefix(trimmed, "{{@") || !strings.HasSuffix(trimmed, "}}") {
-		return blockAction{}, fmt.Errorf(L("动作占位符格式错误：%s"), trimmed)
+		return Action{}, errors.New(i18n.L("动作占位符格式错误：%s", trimmed))
 	}
 	inner := strings.TrimSpace(trimmed[3 : len(trimmed)-2])
 	fields, err := splitBlockFields(inner)
 	if err != nil {
-		return blockAction{}, err
+		return Action{}, err
 	}
 	if len(fields) == 0 {
-		return blockAction{}, fmt.Errorf(L("动作占位符为空：%s"), trimmed)
+		return Action{}, errors.New(i18n.L("动作占位符为空：%s", trimmed))
 	}
 	if len(fields) == 1 && strings.HasPrefix(fields[0], "secret.") {
-		name := normalizeSecretName(strings.TrimPrefix(fields[0], "secret."))
-		if name == "" || !secretNamePattern.MatchString(name) {
-			return blockAction{}, fmt.Errorf(L("加密变量名无效：%s"), fields[0])
+		name := secretname.Normalize(strings.TrimPrefix(fields[0], "secret."))
+		if name == "" || !secretname.NamePattern.MatchString(name) {
+			return Action{}, errors.New(i18n.L("加密变量名无效：%s", fields[0]))
 		}
-		return blockAction{Kind: blockActionSecret, Secret: name}, nil
+		return Action{Kind: KindSecret, Secret: name}, nil
 	}
 	switch fields[0] {
 	case "enter":
 		if len(fields) != 1 {
-			return blockAction{}, fmt.Errorf(L("回车动作不需要参数：%s"), trimmed)
+			return Action{}, errors.New(i18n.L("回车动作不需要参数：%s", trimmed))
 		}
-		return blockAction{Kind: blockActionEnter}, nil
+		return Action{Kind: KindEnter}, nil
 	case "wait":
 		if len(fields) != 2 {
-			return blockAction{}, fmt.Errorf("%s", L("等待动作需要一个时间，例如 {{@wait 2s}}"))
+			return Action{}, fmt.Errorf("%s", i18n.L("等待动作需要一个时间，例如 {{@wait 2s}}"))
 		}
 		d, err := parseBlockDuration(fields[1])
 		if err != nil {
-			return blockAction{}, err
+			return Action{}, err
 		}
-		return blockAction{Kind: blockActionWait, Timeout: d}, nil
+		return Action{Kind: KindWait, Timeout: d}, nil
 	case "expect", "expect?":
 		if len(fields) < 2 || len(fields) > 3 {
-			return blockAction{}, fmt.Errorf("%s", L("等待提示格式：{{@expect \"Password:\" 10s}}"))
+			return Action{}, fmt.Errorf("%s", i18n.L("等待提示格式：{{@expect \"Password:\" 10s}}"))
 		}
 		timeout := 10 * time.Second
 		if len(fields) == 3 {
 			timeout, err = parseBlockDuration(fields[2])
 			if err != nil {
-				return blockAction{}, err
+				return Action{}, err
 			}
 		}
 		if strings.TrimSpace(fields[1]) == "" {
-			return blockAction{}, fmt.Errorf("%s", L("等待提示不能为空"))
+			return Action{}, fmt.Errorf("%s", i18n.L("等待提示不能为空"))
 		}
-		return blockAction{
-			Kind:     blockActionExpect,
+		return Action{
+			Kind:     KindExpect,
 			Pattern:  fields[1],
 			Timeout:  timeout,
 			Optional: fields[0] == "expect?",
 		}, nil
 	case "key":
 		if len(fields) != 2 {
-			return blockAction{}, fmt.Errorf("%s", L("按键动作需要一个键名，例如 {{@key tab}}"))
+			return Action{}, fmt.Errorf("%s", i18n.L("按键动作需要一个键名，例如 {{@key tab}}"))
 		}
 		b, ok := blockKeyBytes(fields[1])
 		if !ok {
-			return blockAction{}, fmt.Errorf(L("不支持的按键：%s"), fields[1])
+			return Action{}, errors.New(i18n.L("不支持的按键：%s", fields[1]))
 		}
-		return blockAction{Kind: blockActionKey, Key: strings.ToLower(fields[1]), Bytes: b}, nil
+		return Action{Kind: KindKey, Key: strings.ToLower(fields[1]), Bytes: b}, nil
 	case "secret":
 		if len(fields) != 2 || !strings.HasPrefix(fields[1], "secret.") {
-			return blockAction{}, fmt.Errorf("%s", L("加密内容格式：{{@secret.变量名}}"))
+			return Action{}, fmt.Errorf("%s", i18n.L("加密内容格式：{{@secret.变量名}}"))
 		}
-		name := normalizeSecretName(strings.TrimPrefix(fields[1], "secret."))
-		if name == "" || !secretNamePattern.MatchString(name) {
-			return blockAction{}, fmt.Errorf(L("加密变量名无效：%s"), fields[1])
+		name := secretname.Normalize(strings.TrimPrefix(fields[1], "secret."))
+		if name == "" || !secretname.NamePattern.MatchString(name) {
+			return Action{}, errors.New(i18n.L("加密变量名无效：%s", fields[1]))
 		}
-		return blockAction{Kind: blockActionSecret, Secret: name}, nil
+		return Action{Kind: KindSecret, Secret: name}, nil
 	default:
-		return blockAction{}, fmt.Errorf(L("不支持的动作：%s"), fields[0])
+		return Action{}, errors.New(i18n.L("不支持的动作：%s", fields[0]))
 	}
 }
 
-func hasUnescapedActionOpen(s string) bool {
+// HasUnescapedActionOpen reports whether text contains a live {{@ action
+// token outside escaped brace sequences.
+func HasUnescapedActionOpen(s string) bool {
 	for i := 0; i < len(s); {
 		switch {
 		case strings.HasPrefix(s[i:], `\{\{`):
@@ -222,7 +235,7 @@ func blockEscapeAt(s string, i int) (string, int, bool) {
 // unescapeBlockText turns escaped delimiters back into literal braces without
 // resolving any secret. It is used for ordinary command blocks, where there
 // are no interactive steps but a literal {{ still has to survive.
-func unescapeBlockText(s string) string {
+func UnescapeText(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); {
 		if literal, next, ok := blockEscapeAt(s, i); ok {
@@ -244,9 +257,9 @@ func findUnescapedSecretRefs(s string) []secretRef {
 			continue
 		}
 		if strings.HasPrefix(s[i:], "{{") {
-			m := secretRefPattern.FindStringSubmatchIndex(s[i:])
+			m := secretname.RefPattern.FindStringSubmatchIndex(s[i:])
 			if m != nil && m[0] == 0 {
-				refs = append(refs, secretRef{Name: normalizeSecretName(s[i+m[2] : i+m[3]]), Start: i, End: i + m[1]})
+				refs = append(refs, secretRef{Name: secretname.Normalize(s[i+m[2] : i+m[3]]), Start: i, End: i + m[1]})
 				i += m[1]
 				continue
 			}
@@ -256,7 +269,7 @@ func findUnescapedSecretRefs(s string) []secretRef {
 	return refs
 }
 
-func hasUnescapedSecretRef(s string) bool {
+func HasUnescapedSecretRef(s string) bool {
 	return len(findUnescapedSecretRefs(s)) > 0
 }
 
@@ -269,9 +282,9 @@ func replaceUnescapedSecretRefs(s string, replace func(name string) string) stri
 			continue
 		}
 		if strings.HasPrefix(s[i:], "{{") {
-			m := secretRefPattern.FindStringSubmatchIndex(s[i:])
+			m := secretname.RefPattern.FindStringSubmatchIndex(s[i:])
 			if m != nil && m[0] == 0 {
-				b.WriteString(replace(normalizeSecretName(s[i+m[2] : i+m[3]])))
+				b.WriteString(replace(secretname.Normalize(s[i+m[2] : i+m[3]])))
 				i += m[1]
 				continue
 			}
@@ -286,10 +299,10 @@ func replaceUnescapedSecretRefs(s string, replace func(name string) string) stri
 // their raw values and unescapes literal braces. It intentionally does not
 // shell-quote: the command author controls quoting around the placeholder.
 // This is the direct terminal path; no temporary script is generated.
-func expandTerminalSecretCommand(app *App, command string) (string, []string, error) {
+func ExpandCommand(lookup func(name string) string, command string) (string, []string, error) {
 	refs := findUnescapedSecretRefs(command)
 	if len(refs) == 0 {
-		return unescapeBlockText(command), nil, nil
+		return UnescapeText(command), nil, nil
 	}
 	values := make(map[string]string, len(refs))
 	var missing []string
@@ -297,7 +310,7 @@ func expandTerminalSecretCommand(app *App, command string) (string, []string, er
 		if _, ok := values[ref.Name]; ok {
 			continue
 		}
-		value := app.SecretVariableValue(ref.Name)
+		value := lookup(ref.Name)
 		if value == "" {
 			missing = append(missing, ref.Name)
 			continue
@@ -305,7 +318,7 @@ func expandTerminalSecretCommand(app *App, command string) (string, []string, er
 		values[ref.Name] = value
 	}
 	if len(missing) > 0 {
-		return "", nil, fmt.Errorf(L("未找到加密变量：%s"), strings.Join(missing, "、"))
+		return "", nil, errors.New(i18n.L("未找到加密变量：%s", strings.Join(missing, "、")))
 	}
 	out := replaceUnescapedSecretRefs(command, func(name string) string {
 		return values[name]
@@ -320,7 +333,7 @@ func expandTerminalSecretCommand(app *App, command string) (string, []string, er
 func parseBlockDuration(s string) (time.Duration, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
-		return 0, fmt.Errorf("%s", L("等待时间不能为空"))
+		return 0, fmt.Errorf("%s", i18n.L("等待时间不能为空"))
 	}
 	d, err := time.ParseDuration(s)
 	if err != nil {
@@ -328,7 +341,7 @@ func parseBlockDuration(s string) (time.Duration, error) {
 		d, err = time.ParseDuration(s + "s")
 	}
 	if err != nil || d <= 0 {
-		return 0, fmt.Errorf(L("等待时间格式错误：%s"), s)
+		return 0, errors.New(i18n.L("等待时间格式错误：%s", s))
 	}
 	return d, nil
 }
@@ -363,7 +376,7 @@ func splitBlockFields(s string) ([]string, error) {
 				i++
 			}
 			if !closed {
-				return nil, fmt.Errorf("%s", L("动作参数缺少结束引号"))
+				return nil, fmt.Errorf("%s", i18n.L("动作参数缺少结束引号"))
 			}
 			out = append(out, b.String())
 			continue
@@ -406,7 +419,7 @@ func blockKeyBytes(name string) ([]byte, bool) {
 // expandInteractiveText resolves inline secret references and unescapes
 // literal delimiters. Action tokens inside a text line are rejected: keeping
 // actions on their own lines makes the execution order unambiguous.
-func expandInteractiveText(app *App, text string) (string, []string, error) {
+func ExpandText(lookup func(name string) string, text string) (string, []string, error) {
 	var out strings.Builder
 	var values []string
 	for i := 0; i < len(text); {
@@ -428,18 +441,18 @@ func expandInteractiveText(app *App, text string) (string, []string, error) {
 			i += 3
 			continue
 		case strings.HasPrefix(text[i:], "{{@"):
-			return "", nil, fmt.Errorf("%s", L("动作占位符必须单独占一行"))
+			return "", nil, fmt.Errorf("%s", i18n.L("动作占位符必须单独占一行"))
 		case strings.HasPrefix(text[i:], "{{"):
-			m := secretRefPattern.FindStringSubmatchIndex(text[i:])
+			m := secretname.RefPattern.FindStringSubmatchIndex(text[i:])
 			if m == nil || m[0] != 0 {
 				out.WriteByte(text[i])
 				i++
 				continue
 			}
-			name := normalizeSecretName(text[i+m[2] : i+m[3]])
-			value := app.SecretVariableValue(name)
+			name := secretname.Normalize(text[i+m[2] : i+m[3]])
+			value := lookup(name)
 			if value == "" {
-				return "", nil, fmt.Errorf(L("未找到加密变量：%s"), name)
+				return "", nil, errors.New(i18n.L("未找到加密变量：%s", name))
 			}
 			out.WriteString(value)
 			values = append(values, value)
@@ -454,36 +467,36 @@ func expandInteractiveText(app *App, text string) (string, []string, error) {
 
 // interactiveBlockPreview renders the parsed action list for the editor.
 // It never resolves secret values.
-func interactiveBlockPreview(src string) ([]string, bool, error) {
-	actions, hasActions, err := parseInteractiveBlock(src)
+func Preview(src string) ([]string, bool, error) {
+	actions, hasActions, err := Parse(src)
 	if err != nil || !hasActions {
 		return nil, hasActions, err
 	}
 	out := make([]string, 0, len(actions))
 	for _, a := range actions {
 		switch a.Kind {
-		case blockActionText:
-			out = append(out, L("输入：")+clipBlockPreview(a.Text))
-		case blockActionSecret:
-			out = append(out, L("发送加密内容：")+a.Secret)
-		case blockActionEnter:
-			out = append(out, L("发送回车"))
-		case blockActionWait:
-			out = append(out, fmt.Sprintf(L("等待 %s"), a.Timeout))
-		case blockActionExpect:
+		case KindText:
+			out = append(out, i18n.L("输入：")+ClipPreview(a.Text))
+		case KindSecret:
+			out = append(out, i18n.L("发送加密内容：")+a.Secret)
+		case KindEnter:
+			out = append(out, i18n.L("发送回车"))
+		case KindWait:
+			out = append(out, fmt.Sprintf(i18n.L("等待 %s"), a.Timeout))
+		case KindExpect:
 			optional := ""
 			if a.Optional {
-				optional = L("（可选）")
+				optional = i18n.L("（可选）")
 			}
-			out = append(out, fmt.Sprintf(L("等待输出「%s」%s，超时 %s"), a.Pattern, optional, a.Timeout))
-		case blockActionKey:
-			out = append(out, L("发送按键：")+a.Key)
+			out = append(out, fmt.Sprintf(i18n.L("等待输出「%s」%s，超时 %s"), a.Pattern, optional, a.Timeout))
+		case KindKey:
+			out = append(out, i18n.L("发送按键：")+a.Key)
 		}
 	}
 	return out, true, nil
 }
 
-func clipBlockPreview(s string) string {
+func ClipPreview(s string) string {
 	s = strings.ReplaceAll(s, "\n", " ")
 	if len([]rune(s)) > 48 {
 		return string([]rune(s)[:48]) + "…"

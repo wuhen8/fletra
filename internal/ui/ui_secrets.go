@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/wuhen8/fletra/internal/secretname"
+
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -121,10 +123,10 @@ func (d *desk) secretModalView() {
 		title, subtitle = L("保护密码"), L("查看或覆盖加密变量前需要输入")
 	case "overwrite":
 		title, subtitle = L("覆盖加密变量"), L("输入保护密码后整段替换，原值不会显示")
-		f.Name = normalizeSecretName(f.Name)
+		f.Name = secretname.Normalize(f.Name)
 	case "reveal":
 		title, subtitle = L("查看加密变量"), L("输入保护密码后才显示明文")
-		f.Name = normalizeSecretName(f.Name)
+		f.Name = secretname.Normalize(f.Name)
 	}
 	d.modalCard(modalOptions{
 		Open:     &d.secretModal,
@@ -242,6 +244,6 @@ func (d *desk) submitSecretForm() {
 		d.settings = d.app.Store.Settings()
 		d.closeModal(&d.secretModal)
 		f.Password, f.Value = "", ""
-		d.toast(fmt.Sprintf(L("加密变量 %s 已保存"), normalizeSecretName(f.Name)))
+		d.toast(fmt.Sprintf(L("加密变量 %s 已保存"), secretname.Normalize(f.Name)))
 	}
 }

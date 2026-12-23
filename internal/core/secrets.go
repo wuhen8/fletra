@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/pbkdf2"
+
+	"github.com/wuhen8/fletra/internal/secretname"
 )
 
 const (
@@ -20,38 +22,7 @@ const (
 	legacySecretEnvPrefix = "MYSSH_SECRET_"
 )
 
-var (
-	secretNamePattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
-	secretRefPattern  = regexp.MustCompile(`\{\{\s*secret\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}`)
-)
-
 func secretVaultKey(name string) string { return secretVaultPrefix + name }
-
-func normalizeSecretName(name string) string {
-	name = strings.ToUpper(strings.TrimSpace(name))
-	var b strings.Builder
-	for _, r := range name {
-		switch {
-		case r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
-			b.WriteRune(r)
-		case r == '_' || r == '-' || r == '.' || r == ' ':
-			b.WriteByte('_')
-		default:
-			b.WriteByte('_')
-		}
-	}
-	out := strings.Trim(b.String(), "_")
-	for strings.Contains(out, "__") {
-		out = strings.ReplaceAll(out, "__", "_")
-	}
-	if out == "" {
-		return ""
-	}
-	if out[0] >= '0' && out[0] <= '9' {
-		out = "S_" + out
-	}
-	return out
-}
 
 func secretEnvName(name string) string { return secretEnvPrefix + name }
 
@@ -116,8 +87,8 @@ func (a *App) VerifySecretProtection(password string) bool {
 // SaveSecretVariable creates or overwrites one encrypted value. The plaintext
 // only lives in the vault; settings carry the name for the masked list.
 func (a *App) SaveSecretVariable(name, value string) error {
-	name = normalizeSecretName(name)
-	if name == "" || !secretNamePattern.MatchString(name) {
+	name = secretname.Normalize(name)
+	if name == "" || !secretname.NamePattern.MatchString(name) {
 		return errors.New(L("变量名需以字母开头，只能包含字母、数字和下划线"))
 	}
 	value = strings.TrimRight(value, "\r\n")
@@ -154,7 +125,7 @@ func (a *App) SaveSecretVariable(name, value string) error {
 }
 
 func (a *App) DeleteSecretVariable(name string) error {
-	name = normalizeSecretName(name)
+	name = secretname.Normalize(name)
 	settings := a.Store.Settings()
 	kept := settings.SecretVariables[:0]
 	for _, item := range settings.SecretVariables {
@@ -170,7 +141,7 @@ func (a *App) DeleteSecretVariable(name string) error {
 }
 
 func (a *App) SecretVariableValue(name string) string {
-	return a.Store.Vault().Get(secretVaultKey(normalizeSecretName(name)))
+	return a.Store.Vault().Get(secretVaultKey(secretname.Normalize(name)))
 }
 
 func (a *App) SecretVariableNames() []string {

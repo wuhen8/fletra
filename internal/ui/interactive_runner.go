@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/wuhen8/fletra/internal/commandblock"
 )
 
 const terminalOutputTailLimit = 16 * 1024
@@ -82,7 +84,7 @@ func terminalOutputContains(data []byte, pattern string) bool {
 	return strings.Contains(clean, strings.ToLower(pattern))
 }
 
-func (d *desk) startInteractiveBlock(actions []blockAction, activeID string, clearInput bool) bool {
+func (d *desk) startInteractiveBlock(actions []commandblock.Action, activeID string, clearInput bool) bool {
 	if d.blockRunBusy.Load() {
 		d.toastErr(L("已有代码块正在执行，请等待结束"))
 		return false
@@ -125,7 +127,7 @@ func (d *desk) startInteractiveBlock(actions []blockAction, activeID string, cle
 	return true
 }
 
-func (d *desk) executeInteractiveBlock(ts *termState, sh termWriter, actions []blockAction) error {
+func (d *desk) executeInteractiveBlock(ts *termState, sh termWriter, actions []commandblock.Action) error {
 	if sh == nil {
 		return fmt.Errorf("%s", L("终端没有连接"))
 	}
@@ -144,7 +146,7 @@ func (d *desk) executeInteractiveBlock(ts *termState, sh termWriter, actions []b
 // gets an implicit Enter. Both are the same block format and share the same
 // parser, so the login runner does not define a second "plain" kind.
 func (d *desk) executeCodeBlockOnTerminal(ts *termState, sh termWriter, command string) error {
-	actions, interactive, err := parseInteractiveBlock(command)
+	actions, interactive, err := commandblock.Parse(command)
 	if err != nil {
 		return err
 	}
@@ -156,8 +158,8 @@ func (d *desk) executeCodeBlockOnTerminal(ts *termState, sh termWriter, command 
 
 func (d *desk) writeCodeBlockText(ts *termState, sh termWriter, command string) error {
 	text := command
-	if hasUnescapedSecretRef(command) {
-		expanded, values, err := expandTerminalSecretCommand(d.app, command)
+	if commandblock.HasUnescapedSecretRef(command) {
+		expanded, values, err := commandblock.ExpandCommand(d.app.SecretVariableValue, command)
 		if err != nil {
 			return err
 		}
@@ -166,15 +168,15 @@ func (d *desk) writeCodeBlockText(ts *termState, sh termWriter, command string) 
 			ts.addSecretMasks(values)
 		}
 	} else {
-		text = unescapeBlockText(command)
+		text = commandblock.UnescapeText(command)
 	}
 	return writePlainCommand(ts, sh, text)
 }
 
-func (d *desk) executeBlockAction(ts *termState, sh termWriter, action blockAction) error {
+func (d *desk) executeBlockAction(ts *termState, sh termWriter, action commandblock.Action) error {
 	switch action.Kind {
-	case blockActionText:
-		text, values, err := expandInteractiveText(d.app, action.Text)
+	case commandblock.KindText:
+		text, values, err := commandblock.ExpandText(d.app.SecretVariableValue, action.Text)
 		if err != nil {
 			return err
 		}
@@ -186,7 +188,7 @@ func (d *desk) executeBlockAction(ts *termState, sh termWriter, action blockActi
 			return fmt.Errorf("%s%s", L("写入终端失败："), err.Error())
 		}
 		return nil
-	case blockActionSecret:
+	case commandblock.KindSecret:
 		value := d.app.SecretVariableValue(action.Secret)
 		if value == "" {
 			return fmt.Errorf(L("未找到加密变量：%s"), action.Secret)
@@ -199,20 +201,20 @@ func (d *desk) executeBlockAction(ts *termState, sh termWriter, action blockActi
 			return fmt.Errorf("%s%s", L("写入加密内容失败："), err.Error())
 		}
 		return nil
-	case blockActionEnter:
+	case commandblock.KindEnter:
 		if err := ts.pushInputSync(sh, []byte("\r")); err != nil {
 			return fmt.Errorf("%s%s", L("发送回车失败："), err.Error())
 		}
 		return nil
-	case blockActionKey:
+	case commandblock.KindKey:
 		if err := ts.pushInputSync(sh, action.Bytes); err != nil {
 			return fmt.Errorf("%s%s", L("发送按键失败："), err.Error())
 		}
 		return nil
-	case blockActionWait:
+	case commandblock.KindWait:
 		time.Sleep(action.Timeout)
 		return nil
-	case blockActionExpect:
+	case commandblock.KindExpect:
 		if !ts.waitForOutput(action.Pattern, action.Timeout) {
 			if action.Optional {
 				return nil

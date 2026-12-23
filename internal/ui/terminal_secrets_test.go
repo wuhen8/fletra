@@ -44,20 +44,6 @@ func TestLocalSecretCommandExpandsDirectly(t *testing.T) {
 	}
 }
 
-func TestTerminalOutputMaskerAcrossChunks(t *testing.T) {
-	var m secretOutputMasker
-	m.add("123", "long-secret")
-	if got := string(m.filter([]byte("before 12"))); got != "before " {
-		t.Fatalf("first chunk = %q", got)
-	}
-	if got := string(m.filter([]byte("3 after"))); got != "*** after" {
-		t.Fatalf("second chunk = %q", got)
-	}
-	if got := m.redact("echo 123 / long-secret"); got != "echo *** / ***" {
-		t.Fatalf("redact = %q", got)
-	}
-}
-
 func TestSecretCommandToAllTargets(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
