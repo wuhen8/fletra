@@ -123,6 +123,7 @@ func (d *desk) declareModals() {
 	}
 	d.hostModalView()
 	d.csvImportView()
+	d.secretModalView()
 	d.credentialModalView()
 	d.commandsModalView()
 	d.blockSecretPickerView()

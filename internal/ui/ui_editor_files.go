@@ -94,7 +94,7 @@ func (d *desk) loadEditorDocument(ed *remoteEditor) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		doc, err := NewFilesAt(d.app, connKey).ReadText(ctx, hostID, entry.Path)
-		d.update(func() {
+		d.updateFrame(func() {
 			if !d.editorTabExists(ed) {
 				return
 			}
@@ -144,7 +144,7 @@ func (d *desk) saveFileEditorRevision(ed *remoteEditor, expectedRevision string)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		newRevision, err := NewFilesAt(d.app, connKey).SaveTextRevisionEncoded(ctx, hostID, remotePath, text, encoding, expectedRevision)
-		d.update(func() {
+		d.updateFrame(func() {
 			if !d.editorTabExists(ed) {
 				return
 			}

@@ -491,7 +491,9 @@ func newDesk(dir string) (*desk, error) {
 	d.restoreTransferQueue()
 	app.Agents.SetNotify(func(ev agentproto.AgentEvent) {
 		if ev.Kind == "host" || ev.NewHost {
-			d.update(func() { d.reloadHosts() })
+			// A discovered or changed Agent only affects host lists and status
+			// views; keep the open terminal page and modal layers mounted.
+			d.updateHostSignals(func() { d.reloadHosts() })
 			return
 		}
 		d.updateHostSignals(func() { d.syncAgentStatuses() })

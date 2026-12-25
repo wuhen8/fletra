@@ -39,17 +39,17 @@ func (d *desk) exportFlowByID(id string) {
 			},
 		})
 		if err != nil {
-			d.update(func() { d.toastErr(err.Error()) })
+			d.updateToast(func() { d.toastErr(err.Error()) })
 			return
 		}
 		if strings.TrimSpace(out) == "" {
 			return
 		}
 		if err := flowpkg.Export(d.app.Dir, o, out); err != nil {
-			d.update(func() { d.toastErr(L("导出编排包失败：") + err.Error()) })
+			d.updateToast(func() { d.toastErr(L("导出编排包失败：") + err.Error()) })
 			return
 		}
-		d.update(func() { d.toast(L("编排包已导出到 ") + out) })
+		d.updateToast(func() { d.toast(L("编排包已导出到 ") + out) })
 	}()
 }
 
@@ -64,7 +64,7 @@ func (d *desk) importFlowPackage() {
 			},
 		})
 		if err != nil {
-			d.update(func() { d.toastErr(err.Error()) })
+			d.updateToast(func() { d.toastErr(err.Error()) })
 			return
 		}
 		if len(paths) == 0 {
@@ -72,7 +72,7 @@ func (d *desk) importFlowPackage() {
 		}
 		flow, err := flowpkg.Import(d.app.Dir, paths[0])
 		if err != nil {
-			d.update(func() { d.toastErr(L("导入编排包失败：") + err.Error()) })
+			d.updateToast(func() { d.toastErr(L("导入编排包失败：") + err.Error()) })
 			return
 		}
 		d.update(func() {

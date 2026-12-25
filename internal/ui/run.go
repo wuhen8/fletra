@@ -125,7 +125,7 @@ func Run() {
 				allowQuit.Store(true)
 				mygo.App.Quit()
 			})
-			deskApp.invalidate()
+			deskApp.invalidateModals()
 		})
 	})
 

@@ -831,13 +831,13 @@ func (d *desk) pickBatchUploadPaths(folder bool) {
 		}
 		paths, err := mygo.Dialog.Open(opts)
 		if err != nil {
-			d.update(func() { d.toastErr(err.Error()) })
+			d.updateToast(func() { d.toastErr(err.Error()) })
 			return
 		}
 		if len(paths) == 0 {
 			return
 		}
-		d.update(func() {
+		d.updatePage(func() {
 			for _, p := range paths {
 				exists := false
 				for _, old := range d.uploadPaths {

@@ -126,7 +126,7 @@ func (d *desk) promptQuit(then func()) bool {
 
 // promptQuitFor opens the confirmation for work the caller already counted.
 // It only changes state: native close events arrive outside the UI input path,
-// so the caller at that boundary must ask for a frame with invalidate.
+// so the caller at that boundary must declare the dialog with invalidateModals.
 func (d *desk) promptQuitFor(work activeWork, then func()) bool {
 	if !d.closePrompting.CompareAndSwap(false, true) {
 		return false

@@ -306,11 +306,44 @@ func (d *desk) updateModal(fn func()) {
 	d.update(fn)
 }
 
+// updateToast applies a background result that only raises a notice. The
+// window's Update callback already drains the pending Toast, so no page,
+// sidebar or dialog needs to be rebuilt.
+func (d *desk) updateToast(fn func()) {
+	d.runOnUI(fn, false)
+}
+
 // updateFrame runs fn on the window's thread and lets the frame it asks for
 // draw, without rebuilding the view: a terminal scroll or selection only
 // changes pixels the terminal canvas draws itself.
 func (d *desk) updateFrame(fn func()) {
 	d.runOnUI(fn, false)
+}
+
+// updatePage applies a background edit that only the current page renders.
+func (d *desk) updatePage(fn func()) {
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.runOnUI(func() {
+			fn()
+			d.bumpPage()
+		}, false)
+		return
+	}
+	d.update(fn)
+}
+
+// updatePageAndHeader applies a background edit that changes both the page
+// body and the subtitle above it.
+func (d *desk) updatePageAndHeader(fn func()) {
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.runOnUI(func() {
+			fn()
+			d.bumpHeader()
+			d.bumpPage()
+		}, false)
+		return
+	}
+	d.update(fn)
 }
 
 // updateOutput applies terminal or transfer output. A real window draws a

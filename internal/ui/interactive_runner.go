@@ -117,7 +117,7 @@ func (d *desk) startInteractiveBlock(actions []commandblock.Action, activeID str
 		defer d.recoverBackground("interactive_runner")
 		defer d.blockRunBusy.Store(false)
 		err := d.executeInteractiveBlock(ts, sh, actions)
-		d.update(func() {
+		d.updateToast(func() {
 			d.blockRunBusy.Store(false)
 			if err != nil {
 				d.toastErr(err.Error())

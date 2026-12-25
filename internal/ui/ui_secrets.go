@@ -94,9 +94,6 @@ func (d *desk) settingsSecretsPanel() {
 			})
 		}
 	})
-	if d.secretModal {
-		d.secretModalView()
-	}
 }
 
 func (d *desk) openSecretForm(mode, name string) {
@@ -108,7 +105,7 @@ func (d *desk) openSecretForm(mode, name string) {
 	d.settingsErr = ""
 	d.secretForm = secretForm{Mode: mode, Name: name}
 	d.secretModal = true
-	d.invalidatePage()
+	d.invalidateModals()
 }
 
 func (d *desk) secretModalView() {
@@ -220,6 +217,7 @@ func (d *desk) submitSecretForm() {
 		d.settings = d.app.Store.Settings()
 		d.closeModal(&d.secretModal)
 		f.OldPassword, f.NewPassword, f.Confirm = "", "", ""
+		d.bumpSettingsContent()
 		d.toast(L("保护密码已保存"))
 		return
 	case "reveal":
@@ -244,6 +242,7 @@ func (d *desk) submitSecretForm() {
 		d.settings = d.app.Store.Settings()
 		d.closeModal(&d.secretModal)
 		f.Password, f.Value = "", ""
+		d.bumpSettingsContent()
 		d.toast(fmt.Sprintf(L("加密变量 %s 已保存"), secretname.Normalize(f.Name)))
 	}
 }

@@ -109,7 +109,7 @@ func (d *desk) submitAuthPassword() {
 			if msg == "" {
 				msg = L("连接失败")
 			}
-			d.update(func() {
+			d.updateModal(func() {
 				d.authBusySig.Set(false)
 				d.authErr = msg
 				if ts := d.termFor(hostID); ts != nil {
@@ -117,6 +117,7 @@ func (d *desk) submitAuthPassword() {
 					ts.err = msg
 				}
 				d.status[hostID] = "error"
+				d.bumpHostStatus()
 			})
 			return
 		}

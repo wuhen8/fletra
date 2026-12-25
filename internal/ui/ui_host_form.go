@@ -28,15 +28,17 @@ func (d *desk) saveHost() {
 		go func() {
 			defer d.recoverBackground("ui_host")
 			err := d.app.Agents.UpdateAgentMeta(hostID, name, group)
-			d.update(func() {
-				if err != nil {
+			if err != nil {
+				d.updateModal(func() {
 					if d.hostFormSeq == seq && d.hostModal {
 						d.hostForm.Err = err.Error()
 					} else {
 						d.toastErr(err.Error())
 					}
-					return
-				}
+				})
+				return
+			}
+			d.update(func() {
 				d.reloadHosts()
 				if d.hostFormSeq == seq {
 					d.closeModal(&d.hostModal)
@@ -217,15 +219,17 @@ func (d *desk) saveHost() {
 	go func() {
 		defer d.recoverBackground("ui_host")
 		out, err := NewHosts(d.app).Save(in)
-		d.update(func() {
-			if err != nil {
+		if err != nil {
+			d.updateModal(func() {
 				if sameForm() {
 					d.hostForm.Err = err.Error()
 				} else {
 					d.toastErr(err.Error())
 				}
-				return
-			}
+			})
+			return
+		}
+		d.update(func() {
 			d.reloadHosts()
 			if hostID == "" {
 				d.current = out.ID

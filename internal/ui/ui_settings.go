@@ -253,7 +253,7 @@ func (d *desk) syncSSHNow() {
 	go func() {
 		defer d.recoverBackground("ui_settings")
 		res, err := NewHosts(d.app).SyncSSHConfig(path, group)
-		d.update(func() {
+		d.updateSettingsPage(func() {
 			d.syncBusy = false
 			if err != nil {
 				d.settingsMsg = L("同步失败：") + err.Error()
@@ -261,6 +261,7 @@ func (d *desk) syncSSHNow() {
 				return
 			}
 			d.reloadHosts()
+			d.bumpNavList()
 			d.settingsMsg = res.Summary()
 			d.toast(d.settingsMsg)
 		})

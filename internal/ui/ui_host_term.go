@@ -93,7 +93,7 @@ func (d *desk) terminalTab(h HostSummary) {
 
 func (d *desk) disconnectHost(id string) {
 	d.forceDisconnectHostFully(id)
-	d.update(func() {
+	d.updateToast(func() {
 		d.toast(L("已断开连接"))
 	})
 }

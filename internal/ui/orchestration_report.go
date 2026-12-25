@@ -65,7 +65,7 @@ func (d *desk) stopTaskHost(id string) {
 		return
 	}
 	cancel()
-	d.update(func() {
+	d.updateTaskRun(func() {
 		if taskHostActive(s) {
 			s.Status = "stopping"
 			s.Phase = L("停止中")
@@ -140,11 +140,11 @@ func (d *desk) saveTaskResultAs() {
 		name := filepath.Base(result)
 		out, err := mygoDialogSaveCopy(result, name)
 		if err != nil {
-			d.update(func() { d.toastErr(err.Error()) })
+			d.updateToast(func() { d.toastErr(err.Error()) })
 			return
 		}
 		if out != "" {
-			d.update(func() { d.toast(L("结果已保存到 ") + out) })
+			d.updateToast(func() { d.toast(L("结果已保存到 ") + out) })
 		}
 	}()
 }

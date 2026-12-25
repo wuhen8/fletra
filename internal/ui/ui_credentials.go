@@ -80,7 +80,7 @@ func (d *desk) saveCredential() {
 	go func() {
 		defer d.recoverBackground("ui_credentials")
 		_, err := NewCredentials(d.app).Save(in)
-		d.update(func() {
+		d.updateModal(func() {
 			if err != nil {
 				if sameForm() {
 					d.credForm.Err = err.Error()
@@ -93,6 +93,7 @@ func (d *desk) saveCredential() {
 				d.closeModal(&d.credModal)
 			}
 			d.reloadCredentials()
+			d.bumpSettingsContent()
 			d.toast(L("凭据已保存"))
 		})
 	}()
@@ -125,7 +126,7 @@ func (d *desk) askDeleteCredential(cv CredentialView) {
 			go func() {
 				defer d.recoverBackground("ui_credentials")
 				err := NewCredentials(d.app).Remove(cv.ID)
-				d.update(func() {
+				d.updateSettingsPage(func() {
 					if err != nil {
 						d.credErr = err.Error()
 						return
@@ -133,6 +134,7 @@ func (d *desk) askDeleteCredential(cv CredentialView) {
 					d.credErr = ""
 					d.reloadCredentials()
 					d.reloadHosts()
+					d.bumpNavList()
 					d.toast(L("凭据已删除"))
 				})
 			}()

@@ -158,9 +158,12 @@ func (d *desk) requestCloseTabs(tabs []workTab) {
 		},
 		Action: func() { d.closeTabsNow(live) },
 	}
-	d.invalidate()
-
-	d.scheduleView()
+	if len(quiet) > 0 {
+		// Closing quiet tabs also changes the tab strip behind the prompt.
+		d.invalidate()
+		d.scheduleView()
+	}
+	d.invalidateModals()
 }
 
 func (d *desk) existingTabs(in []workTab) []workTab {

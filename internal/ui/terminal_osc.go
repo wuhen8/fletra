@@ -374,7 +374,7 @@ func (d *desk) bindTerm(ts *termState) {
 	// leaving the user with a keyboard that silently ate the keys.
 	ts.onBacklog = func(err error) {
 		msg := err.Error()
-		d.update(func() { d.toastErr(msg) })
+		d.updateToast(func() { d.toastErr(msg) })
 	}
 	ts.onNotifyMeta = func(n termNotification) {
 		msg := n.Body

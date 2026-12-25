@@ -133,21 +133,21 @@ func (d *desk) exportTaskResultsCSV() {
 			DefaultPath: name,
 		})
 		if err != nil {
-			d.update(func() { d.toastErr(err.Error()) })
+			d.updateToast(func() { d.toastErr(err.Error()) })
 			return
 		}
 		if savePath == "" {
 			return
 		}
 		if err := os.WriteFile(savePath, data, 0o600); err != nil {
-			d.update(func() { d.toastErr(L("写入 CSV 失败：") + err.Error()) })
+			d.updateToast(func() { d.toastErr(L("写入 CSV 失败：") + err.Error()) })
 			return
 		}
 		if err := os.Chmod(savePath, 0o600); err != nil {
-			d.update(func() { d.toastErr(L("写入 CSV 失败：") + err.Error()) })
+			d.updateToast(func() { d.toastErr(L("写入 CSV 失败：") + err.Error()) })
 			return
 		}
-		d.update(func() {
+		d.updateToast(func() {
 			d.toast(L("执行结果已导出到 ") + savePath)
 		})
 	}()

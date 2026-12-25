@@ -165,7 +165,7 @@ func (d *desk) settingsAgentPanel() {
 							go func() {
 								defer d.recoverBackground("ui_agent_settings")
 								newKey, err := d.app.Agents.RegenerateMasterKey()
-								d.update(func() {
+								d.updateSettingsPage(func() {
 									if err != nil {
 										d.toastErr(err.Error())
 										return
