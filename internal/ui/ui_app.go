@@ -360,6 +360,14 @@ type desk struct {
 	settingsMsg string
 	syncBusy    bool
 
+	// About page state. updateFetcher/updateVersion/openExternal are test
+	// seams; production leaves them nil and uses GitHub Releases directly.
+	updateState   updateState
+	updateSeq     uint64
+	updateFetcher updateFetcherFunc
+	updateVersion string
+	openExternal  func(string)
+
 	mqttPassword      string
 	mqttClearPassword bool
 	mqttShowPassword  bool

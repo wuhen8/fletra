@@ -69,7 +69,7 @@ func TestEnglishUIHasNoChineseText(t *testing.T) {
 	frameT(d, tt)
 	assertNoHan(t, "tasks", tt.Texts())
 
-	for _, tab := range []string{"language", "terminal", "ssh", "credentials", "secrets", "logs", "shortcuts"} {
+	for _, tab := range []string{"language", "terminal", "ssh", "credentials", "secrets", "logs", "shortcuts", "about"} {
 		d.settingsTab = tab
 		d.openSettings()
 		frameT(d, tt)

@@ -95,6 +95,9 @@ type CredentialInput struct {
 // Settings are the app's preferences.
 type Settings struct {
 	Language string `json:"language,omitempty"`
+	// GitHubMirror is an optional GitHub accelerator prefix (or {url} template)
+	// used by the About page when checking Releases and opening downloads.
+	GitHubMirror string `json:"githubMirror,omitempty"`
 	// Theme is the app's UI appearance: system, light or dark. It is kept
 	// separate from TerminalTheme, which selects the terminal ANSI palette.
 	Theme               string `json:"theme,omitempty"`

@@ -26,7 +26,7 @@ var packageLayers = map[string]int{
 	"theme": 1, "textenc": 1, "hostproto": 1, "hostimport": 1,
 	"hoststats": 1, "atomicfile": 1, "localshell": 1, "localssh": 1,
 	"sshconfig": 1, "sshexec": 1, "serialport": 1, "commandblock": 1,
-	"inputqueue": 1, "transferfmt": 1,
+	"inputqueue": 1, "transferfmt": 1, "updatecheck": 1,
 	// 2: persistence and presentation-value helpers.
 	"store": 2, "migrate": 2, "hostdisplay": 2,
 	// 3: authentication and the standalone agent.

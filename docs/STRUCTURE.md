@@ -29,6 +29,7 @@
 | `internal/commandblock/` | 交互式命令块解析、密钥引用展开与编辑器预览 |
 | `internal/inputqueue/` | 终端输入有界排队与后台写入串行化 |
 | `internal/transferfmt/` | 传输大小、速率与剩余时间格式化 |
+| `internal/updatecheck/` | GitHub Releases 最新版本检查、版本比较、安装包匹配与加速地址拼接 |
 | `internal/termlink/` | 终端渲染行中的可点击链接识别 |
 | `internal/termosc/` | 终端 OSC 序列增量扫描 |
 | `internal/termproto/` | 终端键盘/鼠标协议编码与远程 DEC 私有模式跟踪 |

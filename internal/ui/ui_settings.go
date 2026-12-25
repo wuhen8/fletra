@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wuhen8/fletra/internal/theme"
+	"github.com/wuhen8/fletra/internal/updatecheck"
 )
 
 func (d *desk) openSettings() {
@@ -140,6 +141,12 @@ func (d *desk) saveSettings(quiet bool) bool {
 	normalizeTerminalSettings(&v)
 	v.Language = normalizeLanguage(v.Language)
 	v.Theme = theme.NormalizeMode(v.Theme)
+	mirror, err := updatecheck.NormalizeMirror(v.GitHubMirror)
+	if err != nil {
+		d.settingsErr = L("GitHub 加速地址需以 http:// 或 https:// 开头")
+		return false
+	}
+	v.GitHubMirror = mirror
 	v.MQTTBrokerURL = normalizeBrokerURL(strings.TrimSpace(v.MQTTBrokerURL))
 	v.MQTTClientID = strings.TrimSpace(v.MQTTClientID)
 	v.MQTTUsername = strings.TrimSpace(v.MQTTUsername)
@@ -220,6 +227,10 @@ func (d *desk) saveSettings(quiet bool) bool {
 	d.mqttClearPassword = false
 	d.mqttShowPassword = false
 	oldTermView := d.termViewMode
+	if old.GitHubMirror != v.GitHubMirror && (!d.updateState.checked || d.updateState.checkedMirror != v.GitHubMirror) {
+		d.updateSeq++
+		d.updateState = updateState{}
+	}
 	d.settings = v
 	SetLanguage(v.Language)
 	d.applyThemeSource()

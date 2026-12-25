@@ -22,6 +22,7 @@ Fletra 是编排优先的 SSH 工作台：把一组主机上的重复操作写�
 - **文件工作台**：SFTP/FTP 浏览、上传下载、传输队列、断点续传、目录打包，以及独立多标签文本编辑器。
 - **主机与凭据**：分组、CSV/TSV 导入、`~/.ssh/config` 同步、凭据库、ProxyJump、ProxyCommand、主机密钥校验和 root `su` 提权。
 - **Agent 与自动化**：MQTT Agent 自动发现；加密变量、代码块动作和登录后自动执行。
+- **关于与更新**：设置页「关于」显示当前版本和系统平台，可从 GitHub Releases 检查更新、查看发布说明并下载当前平台安装包；支持配置 GitHub 加速地址（前缀或 `{url}` 模板），加速失败自动回退直连。
 - **原生与跨平台**：Go + MyGo Native UI，单二进制，无 WebView；macOS、Linux、Windows 使用同一套终端与文件栈。
 
 完整功能、行为边界和配置说明见 [docs/FEATURES.md](docs/FEATURES.md)，界面截图见 [docs/UI.md](docs/UI.md)。

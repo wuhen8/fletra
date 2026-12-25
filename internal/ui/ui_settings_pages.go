@@ -27,6 +27,7 @@ var settingsNavItems = []settingsNavItem{
 	{Key: "secrets", Label: "加密变量", Desc: "敏感内容与显示密码", Icon: iconShield},
 	{Key: "logs", Label: "任务日志", Desc: "任务成功与失败记录", Icon: iconFile},
 	{Key: "shortcuts", Label: "快捷键", Desc: "常用操作键盘入口", Icon: iconKeyboard},
+	{Key: "about", Label: "关于", Desc: "版本、更新与 GitHub 加速", Icon: iconInfo},
 }
 
 func validSettingsTab(tab string) bool {
@@ -89,6 +90,8 @@ func (d *desk) settingsContent() {
 				d.settingsLogPanel()
 			case "shortcuts":
 				d.settingsShortcutsPanel()
+			case "about":
+				d.settingsAboutPanel()
 			default:
 				d.settingsTerminalPanel()
 			}
@@ -197,6 +200,8 @@ func (d *desk) settingsActions() {
 			d.termViewMode = normalizeTerminalView(d.settings.TerminalView)
 			d.settingsErr = ""
 			d.settingsMsg = ""
+			d.updateSeq++
+			d.updateState = updateState{}
 		})
 		primaryIconButton(iconCheck, L("保存设置")).OnClick(func() {
 			d.saveSettings(false)
