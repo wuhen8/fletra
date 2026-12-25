@@ -185,3 +185,26 @@ func TestBatchStatusUsesHostSignals(t *testing.T) {
 		t.Fatalf("batch status did not refresh host signals: host %d->%d list %d->%d", hostVer, d.hostStatusVer.Peek(), navListVer, d.navListVer.Peek())
 	}
 }
+
+func TestHostListSignalRefreshesOverviewAndSidebarCounts(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	tt := ui.NewTester(d.rootView, 1358, 855)
+	frameT(d, tt)
+	if !tt.HasText("0 台主机") {
+		t.Fatalf("initial overview host count missing: %v", tt.Texts())
+	}
+	pageVer := d.pageVer.Peek()
+	saveHost(t, d.app, HostInput{Name: "discovered-agent", Address: "10.0.0.31", Port: 22})
+	d.reloadHosts()
+	d.bumpHostStatus()
+	tt.Frame()
+	if got := d.pageVer.Peek(); got != pageVer {
+		t.Fatalf("host list signal rebuilt the page: version %d -> %d", pageVer, got)
+	}
+	for _, want := range []string{"1 台主机", "1 台 · 1 组", "discovered-agent"} {
+		if !tt.HasText(want) {
+			t.Fatalf("overview/sidebar did not refresh %q: %v", want, tt.Texts())
+		}
+	}
+}

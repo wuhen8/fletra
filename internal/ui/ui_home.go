@@ -101,27 +101,27 @@ func (d *desk) overviewView() {
 
 		// Hosts
 		card(func() {
-			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				sectionTitle(L("主机"), fmt.Sprintf(L("%d 台主机，按分组与名称排序"), len(d.hosts)))
-				ui.Row().Style(s.Grow(1))
-				if len(d.hosts) > 0 {
-					ui.Button(L("全选")).OnClick(func() {
-						for _, h := range d.filteredHosts() {
-							d.hostSelection().Add(h.ID)
-						}
-						d.multiSelecting = d.hostSelection().Len() > 0
-					})
-					ui.Button(L("清空")).OnClick(func() {
-						d.clearHostSelection()
-					})
-				}
-			})
-			if len(d.hosts) == 0 {
-				d.emptyHosts()
-				return
-			}
 			ui.Dynamic(func() {
 				d.hostStatusVer.Get()
+				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					sectionTitle(L("主机"), fmt.Sprintf(L("%d 台主机，按分组与名称排序"), len(d.hosts)))
+					ui.Row().Style(s.Grow(1))
+					if len(d.hosts) > 0 {
+						ui.Button(L("全选")).OnClick(func() {
+							for _, h := range d.filteredHosts() {
+								d.hostSelection().Add(h.ID)
+							}
+							d.multiSelecting = d.hostSelection().Len() > 0
+						})
+						ui.Button(L("清空")).OnClick(func() {
+							d.clearHostSelection()
+						})
+					}
+				})
+				if len(d.hosts) == 0 {
+					d.emptyHosts()
+					return
+				}
 				d.overviewHostsTable()
 			})
 		})

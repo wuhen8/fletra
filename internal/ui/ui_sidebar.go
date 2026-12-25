@@ -142,10 +142,15 @@ func (d *desk) hostSidebar() {
 			d.bumpNavList()
 		}))
 
-		groups := d.hostGroups()
-		ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
-			ui.Text(L("主机")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
-			ui.Textf(L("%d 台 · %d 组"), len(d.hosts), len(groups)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+		ui.Dynamic(func() {
+			d.buildRegion(func() {
+				d.navListVer.Get()
+				groups := d.hostGroups()
+				ui.Row().Style(s.Padding(12, 3), s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text(L("主机")).Style(s.FontSize(10), s.FontWeight(s.Bold), s.TextColor(s.Palette.TextMuted), s.Grow(1))
+					ui.Textf(L("%d 台 · %d 组"), len(d.hosts), len(groups)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+				})
+			})
 		})
 
 		ui.Dynamic(func() {

@@ -555,6 +555,9 @@ func (d *desk) bumpHostStatus() {
 	d.syncTextSignals()
 	d.hostStatusVer.Set(d.hostStatusVer.Get() + 1)
 	d.bumpNavList()
+	if d.screen == screenHost || d.screen == screenTerms {
+		d.bumpHeader()
+	}
 	if d.sidePanel != "" {
 		d.bumpSidePanel()
 	}
