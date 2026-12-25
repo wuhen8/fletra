@@ -161,7 +161,7 @@ func (d *desk) deleteFile(h HostSummary, e FileEntry) {
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 				defer cancel()
 				err := NewFilesAt(d.app, connKey).Remove(ctx, h.ID, e.Path, e.IsDir)
-				d.update(func() {
+				d.updateSidePanel(func() {
 					if err != nil {
 						d.toastErr(err.Error())
 						return

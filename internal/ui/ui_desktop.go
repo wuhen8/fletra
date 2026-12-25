@@ -333,6 +333,12 @@ func (d *desk) runOnUI(fn func(), rebuild bool) {
 	safe := func() {
 		defer d.recoverCrash("update")
 		fn()
+		// Window.Update runs with the window's ui.Context current, so a
+		// background pane refresh can show its toast at once instead of
+		// waiting for a later full-page rebuild.
+		if d.notice != "" && d.win != nil && !d.win.IsDestroyed() {
+			d.showPendingToast()
+		}
 	}
 	// A callback can arrive after the main window closed, while the app is
 	// still finishing its auxiliary windows. Posting to that destroyed window

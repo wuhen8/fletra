@@ -77,7 +77,7 @@ func (d *desk) watchLocalControl(ls *localSession, hostID string) {
 		if err != nil || socket == "" {
 			return
 		}
-		d.update(func() {
+		d.updateSidePanel(func() {
 			if ls.HostID != hostID {
 				return
 			}

@@ -223,13 +223,13 @@ func (d *desk) chooseUploadTo(h HostSummary, dir string, folder bool) {
 		}
 		paths, err := mygo.Dialog.Open(opts)
 		if err != nil {
-			d.update(func() { d.toastErr(err.Error()) })
+			d.updateTransferPane(func() { d.toastErr(err.Error()) })
 			return
 		}
 		if len(paths) == 0 {
 			return
 		}
-		d.update(func() { d.startUploadToUI(h, dir, paths) })
+		d.updateTransferPane(func() { d.startUploadToUI(h, dir, paths) })
 	}()
 }
 
@@ -237,7 +237,7 @@ func (d *desk) startUploadTo(h HostSummary, dir string, paths []string) {
 	if len(paths) == 0 {
 		return
 	}
-	d.update(func() { d.startUploadToUI(h, dir, paths) })
+	d.updateTransferPane(func() { d.startUploadToUI(h, dir, paths) })
 }
 
 func (d *desk) startUploadToUI(h HostSummary, dir string, paths []string) {
@@ -247,8 +247,6 @@ func (d *desk) startUploadToUI(h HostSummary, dir string, paths []string) {
 	session, connKey := d.filesSession, d.filesKey
 	if hostproto.IsFTP(h.Protocol) {
 		d.enqueueUpload(h, dir, paths, session, connKey)
-		d.bumpSidePanel()
-		d.bumpNavKeepingCaret()
 		return
 	}
 	files := NewFilesAt(d.app, connKey)
@@ -259,10 +257,8 @@ func (d *desk) startUploadToUI(h HostSummary, dir string, paths []string) {
 		defer cancel()
 		conflicts, err := files.UploadConflicts(ctx, h.ID, dir, captured)
 		if err == nil && len(conflicts) == 0 {
-			d.update(func() {
+			d.updateTransferPane(func() {
 				d.enqueueUpload(h, dir, captured, session, connKey)
-				d.bumpSidePanel()
-				d.bumpNavKeepingCaret()
 			})
 			return
 		}
@@ -308,7 +304,7 @@ func (d *desk) downloadFile(h HostSummary, e FileEntry) {
 			DefaultPath: filepath.Base(e.Name),
 		})
 		if err != nil {
-			d.update(func() { d.toastErr(err.Error()) })
+			d.updateTransferPane(func() { d.toastErr(err.Error()) })
 			return
 		}
 		if savePath == "" {
@@ -334,7 +330,7 @@ func (d *desk) downloadFolder(h HostSummary, e FileEntry) {
 			DefaultPath: filepath.Base(e.Name) + ".zip",
 		})
 		if err != nil {
-			d.update(func() { d.toastErr(err.Error()) })
+			d.updateTransferPane(func() { d.toastErr(err.Error()) })
 			return
 		}
 		if savePath == "" {
