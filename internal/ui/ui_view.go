@@ -75,6 +75,7 @@ func (d *desk) viewContent() {
 		} else {
 			d.keepTerminalKeyboardFocus()
 		}
+		d.syncModalSignals()
 		d.syncModalOpens()
 		if d.tipHold {
 			return true
@@ -91,6 +92,7 @@ func (d *desk) viewContent() {
 	ui.Dynamic(func() {
 		d.buildRegion(func() {
 			d.ver.Get()
+			d.modalDeclVer.Get()
 			d.declareModals()
 		})
 	})

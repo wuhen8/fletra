@@ -177,7 +177,7 @@ func (d *desk) settingsAgentPanel() {
 							}()
 						},
 					}
-					d.invalidate()
+					d.invalidateModals()
 
 				})
 			})

@@ -36,7 +36,7 @@ func (d *desk) openCSVImport() {
 	if d.csvPath != "" {
 		d.loadCSV()
 	}
-	d.invalidate()
+	d.invalidateModals()
 }
 
 func (d *desk) loadCSV() {
@@ -118,7 +118,7 @@ func (d *desk) pickCSV() {
 		if err != nil || len(paths) == 0 {
 			return
 		}
-		d.update(func() {
+		d.updateModal(func() {
 			d.csvPath = paths[0]
 			d.loadCSV()
 		})

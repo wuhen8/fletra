@@ -507,7 +507,7 @@ func (d *desk) openNewHost() {
 	d.serialPorts = serialport.Candidates()
 	d.hostFormSeq++
 	d.hostModal = true
-	d.invalidate()
+	d.invalidateModals()
 }
 
 func (d *desk) editHost(h HostSummary) {
@@ -568,7 +568,7 @@ func (d *desk) editHost(h HostSummary) {
 	d.serialPorts = serialport.Candidates()
 	d.hostFormSeq++
 	d.hostModal = true
-	d.invalidate()
+	d.invalidateModals()
 }
 
 func keepAliveIntervalValue(h HostSummary) string {

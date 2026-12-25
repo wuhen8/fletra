@@ -42,7 +42,7 @@ func (d *desk) confirmDeleteHosts(ids []string) {
 					}()
 				},
 			}
-			d.invalidate()
+			d.invalidateModals()
 
 			return
 		}
@@ -72,7 +72,7 @@ func (d *desk) confirmDeleteHosts(ids []string) {
 				}()
 			},
 		}
-		d.invalidate()
+		d.invalidateModals()
 
 		return
 	}
@@ -109,7 +109,7 @@ func (d *desk) confirmDeleteHosts(ids []string) {
 			}()
 		},
 	}
-	d.invalidate()
+	d.invalidateModals()
 
 }
 

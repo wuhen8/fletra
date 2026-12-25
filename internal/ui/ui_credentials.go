@@ -49,7 +49,7 @@ func (d *desk) openCredential(cv *CredentialView) {
 	d.credErr = ""
 	d.credFormSeq++
 	d.credModal = true
-	d.invalidate()
+	d.invalidateModals()
 }
 
 func (d *desk) saveCredential() {
@@ -138,7 +138,7 @@ func (d *desk) askDeleteCredential(cv CredentialView) {
 			}()
 		},
 	}
-	d.invalidate()
+	d.invalidateModals()
 
 }
 

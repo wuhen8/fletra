@@ -461,6 +461,9 @@ func (d *desk) ensureViewSignals() {
 	if d.pageVer == nil {
 		d.pageVer = ui.NewSignal(0)
 	}
+	if d.modalDeclVer == nil {
+		d.modalDeclVer = ui.NewSignal(0)
+	}
 	if d.hostStatusVer == nil {
 		d.hostStatusVer = ui.NewSignal(0)
 	}
@@ -518,6 +521,22 @@ func (d *desk) bumpModalBody() {
 	d.syncTableSelections()
 	d.syncTextSignals()
 	d.modalBodyVer.Set(d.modalBodyVer.Get() + 1)
+}
+
+func (d *desk) bumpModalDecl() {
+	d.ensureViewSignals()
+	d.modalDeclVer.Set(d.modalDeclVer.Get() + 1)
+}
+
+// invalidateModals only re-declares dialog content through the persistent
+// host layers. Opening or closing a dialog must not rebuild the page behind
+// it; callers on the UI thread use this after changing a dialog flag/state.
+func (d *desk) invalidateModals() {
+	if d.shuttingDown.Load() {
+		return
+	}
+	d.bumpModalDecl()
+	d.refreshAuxWindows()
 }
 
 // invalidateModalBody rebuilds the contents of the open dialogs without

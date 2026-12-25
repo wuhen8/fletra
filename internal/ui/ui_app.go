@@ -214,6 +214,7 @@ type desk struct {
 	navListVer         *ui.Signal[int]
 	headerVer          *ui.Signal[int]
 	pageVer            *ui.Signal[int]
+	modalDeclVer       *ui.Signal[int]
 	hostStatusVer      *ui.Signal[int]
 	sidePanelVer       *ui.Signal[int]
 	taskRunVer         *ui.Signal[int]

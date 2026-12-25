@@ -35,7 +35,7 @@ func (d *desk) openAuthPrompt(hostID, reason string) {
 	d.authRemember = false
 	d.authErr = reason
 	d.authModal = true
-	d.invalidate()
+	d.invalidateModals()
 }
 
 func (d *desk) authModalView() {

@@ -26,12 +26,12 @@ func (d *desk) promptHostKey(ctx context.Context, address, fingerprint, keyType 
 		keyType:     keyType,
 		reply:       make(chan HostKeyDecision, 1),
 	}
-	d.update(func() { d.enqueueHostKeyPrompt(req) })
+	d.updateModals(func() { d.enqueueHostKeyPrompt(req) })
 	select {
 	case decision := <-req.reply:
 		return decision, nil
 	case <-ctx.Done():
-		d.update(func() { d.removeHostKeyPrompt(req) })
+		d.updateModals(func() { d.removeHostKeyPrompt(req) })
 		return HostKeyDecisionCancel, ctx.Err()
 	}
 }
@@ -47,7 +47,7 @@ func (d *desk) enqueueHostKeyPrompt(req *hostKeyPromptRequest) {
 func (d *desk) showHostKeyPrompt(req *hostKeyPromptRequest) {
 	d.hostKeyCurrent = req
 	d.hostKeyModal = true
-	d.invalidate()
+	d.invalidateModals()
 }
 
 func (d *desk) showNextHostKeyPrompt() {

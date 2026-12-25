@@ -256,25 +256,27 @@ func (d *desk) startUploadToUI(h HostSummary, dir string, paths []string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		conflicts, err := files.UploadConflicts(ctx, h.ID, dir, captured)
-		if err == nil && len(conflicts) == 0 {
+		if err != nil {
+			d.updateTransferPane(func() {
+				d.toastErr(L("检查远端同名文件失败：") + err.Error())
+			})
+			return
+		}
+		if len(conflicts) == 0 {
 			d.updateTransferPane(func() {
 				d.enqueueUpload(h, dir, captured, session, connKey)
 			})
 			return
 		}
-		d.update(func() {
-			if err != nil {
-				d.toastErr(L("检查远端同名文件失败：") + err.Error())
-				return
+		names := make([]string, 0, 4)
+		for i, c := range conflicts {
+			if i == 3 {
+				names = append(names, fmt.Sprintf(L("等 %d 项"), len(conflicts)))
+				break
 			}
-			names := make([]string, 0, 4)
-			for i, c := range conflicts {
-				if i == 3 {
-					names = append(names, fmt.Sprintf(L("等 %d 项"), len(conflicts)))
-					break
-				}
-				names = append(names, c.Name)
-			}
+			names = append(names, c.Name)
+		}
+		d.updateModals(func() {
 			d.confirm = confirmState{
 				Open:         true,
 				Danger:       true,
@@ -285,7 +287,6 @@ func (d *desk) startUploadToUI(h HostSummary, dir string, paths []string) {
 					d.enqueueUpload(h, dir, captured, session, connKey)
 				},
 			}
-			d.invalidate()
 		})
 	}()
 }

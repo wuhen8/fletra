@@ -68,7 +68,7 @@ func (d *desk) newFile(h HostSummary, dir string) {
 			}()
 		},
 	}
-	d.invalidate()
+	d.invalidateModals()
 
 }
 
@@ -106,7 +106,7 @@ func (d *desk) newFolder(h HostSummary) {
 			}()
 		},
 	}
-	d.invalidate()
+	d.invalidateModals()
 
 }
 
@@ -144,7 +144,7 @@ func (d *desk) renameFile(h HostSummary, e FileEntry) {
 			}()
 		},
 	}
-	d.invalidate()
+	d.invalidateModals()
 
 }
 
@@ -173,7 +173,7 @@ func (d *desk) deleteFile(h HostSummary, e FileEntry) {
 			}()
 		},
 	}
-	d.invalidate()
+	d.invalidateModals()
 
 }
 

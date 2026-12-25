@@ -127,7 +127,7 @@ func (d *desk) saveHost() {
 		v, err := strconv.Atoi(s)
 		if err != nil || v < 1 || v > 65535 {
 			d.hostForm.Err = L("代理端口需在 1 到 65535 之间")
-			d.invalidate()
+			d.invalidateModalBody()
 			return
 		}
 		proxyPort = v

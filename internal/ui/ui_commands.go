@@ -46,7 +46,7 @@ func (d *desk) openCommandForm(form commandForm) {
 	if form.ID == "" {
 		d.commandSelStart, d.commandSelEnd = 0, 0
 	}
-	d.invalidate()
+	d.invalidateModals()
 }
 
 func (d *desk) commandsModalView() {
@@ -266,7 +266,7 @@ func (d *desk) blockInsertMenu(m *ui.Menu) {
 			d.blockSecretPicker = true
 			d.blockSecretQuery = ""
 			d.closeBlockInsert()
-			d.invalidate()
+			d.invalidateModals()
 		})
 	}
 	m.Separator()

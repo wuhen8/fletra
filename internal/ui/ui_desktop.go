@@ -269,6 +269,27 @@ func (d *desk) updateSettingsPage(fn func()) {
 	d.update(fn)
 }
 
+// updateModals applies a background dialog open/close change: it refreshes
+// only the persistent dialog host declarations, not the page behind them.
+func (d *desk) updateModals(fn func()) {
+	if d.shuttingDown.Load() {
+		return
+	}
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.runOnUI(func() {
+			fn()
+			d.bumpModalDecl()
+			d.refreshAuxWindows()
+		}, false)
+		return
+	}
+	d.update(func() {
+		fn()
+		d.bumpModalDecl()
+		d.refreshAuxWindows()
+	})
+}
+
 // updateModal applies a background edit inside an open dialog without
 // rebuilding the page behind it.
 func (d *desk) updateModal(fn func()) {
