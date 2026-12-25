@@ -115,9 +115,11 @@ func (d *desk) submitAuthPassword() {
 				if ts := d.termFor(hostID); ts != nil {
 					ts.connecting.Store(false)
 					ts.err = msg
+					d.bumpTermConn(ts)
 				}
 				d.status[hostID] = "error"
 				d.bumpHostStatus()
+				d.refreshDetachedWindows()
 			})
 			return
 		}

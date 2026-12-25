@@ -548,8 +548,9 @@ func (d *desk) bumpNavList() {
 }
 
 // bumpHostStatus refreshes the views that render a host's connection state:
-// the sidebar list, the overview status cards/table and the open stats drawer.
-// Connection callbacks use it instead of rebuilding the whole terminal page.
+// the sidebar list, the overview status cards/table, the page header and the
+// open stats drawer. Terminal connection slots follow their own per-session
+// connVer signal, so this must not rebuild the page around a live terminal.
 func (d *desk) bumpHostStatus() {
 	d.ensureViewSignals()
 	d.syncTextSignals()
@@ -577,8 +578,21 @@ func (d *desk) updateHostSignals(fn func()) {
 	}, false)
 }
 
-// updateHostStatus applies a host connection-state change on the UI thread
-// and repaints existing terminal canvases without replacing the page.
+// bumpTermConn wakes a terminal's connection slot only in a real window.
+// Windowless test callbacks run on background goroutines; writing MyGo
+// signals there races with a Tester frame that is laying out the reactive
+// tree. Tests always rebuild or build their view explicitly.
+func (d *desk) bumpTermConn(ts *termState) {
+	if d.win == nil || ts == nil {
+		return
+	}
+	ts.bumpConn()
+}
+
+// updateHostStatus applies a host connection-state change on the UI thread.
+// The terminal slot follows ts.connVer, existing canvases repaint in place,
+// and detached windows rebuild only because connection changes are rare and
+// their banner/canvas state can switch with the same callback.
 func (d *desk) updateHostStatus(fn func()) {
 	if d.win == nil {
 		d.update(fn)
@@ -592,6 +606,7 @@ func (d *desk) updateHostStatus(fn func()) {
 				ts.handle.Repaint()
 			}
 		}
+		d.refreshDetachedWindows()
 	}, false)
 }
 

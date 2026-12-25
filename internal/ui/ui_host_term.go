@@ -14,81 +14,108 @@ import (
 
 func (d *desk) terminalTab(h HostSummary) {
 	ts := d.currentHostTerm()
-	screenText := strings.TrimSpace(ts.emu.String())
-	connected := ts.shellWriter() != nil
 
 	d.termSearchBar(ts)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(2), s.Gap(0), s.Radius(16), s.Background(terminalSurface), s.BorderWidth(1), s.BorderColor(s.Palette.
 			Border), s.Overflow(s.Clip)).Label(L("终端区域")).Children(func() {
-			switch {
-			case ts.err != "":
-				ui.Column().Style(s.Grow(1), s.Padding(28), s.Gap(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					ui.Row().Style(s.Width(44), s.Height(44), s.Radius(22), s.Background(terminalError.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						ui.Icon(iconAlert).Style(s.Width(24), s.Height(24), s.TextColor(terminalError))
-					})
-					ui.Text(L("连接失败")).Style(s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(terminalInk))
-					ui.Text(ts.err).Style(s.FontSize(12), s.TextColor(terminalError), s.TextAlign(s.Center)).Selectable()
-					ui.Row().Style(s.Gap(8)).Children(func() {
-						primaryIconButton(iconPlug, L("重试")).OnClick(func() {
-							d.openTerminal(h.ID)
-						})
-						if hostproto.ProtocolOf(h) == ProtocolSSH && isAuthError(ts.err) {
-							ui.Button(L("输入密码重试")).OnClick(func() {
-								d.openAuthPrompt(h.ID, ts.err)
-							})
-						}
-						if strings.Contains(ts.err, L("主机密钥")) {
-							ui.Button(L("信任新指纹")).OnClick(func() {
-								d.trustHost(h.ID)
-								d.reloadHosts()
-								ts.err = ""
-								d.openTerminal(h.ID)
-							})
-						}
-						ui.Button(L("编辑主机")).OnClick(func() {
-							d.editHost(h)
-						})
-						if hostproto.ProtocolOf(h) == ProtocolSSH {
-							ui.Button(L("凭据库")).OnClick(func() {
-								d.openSettings()
-							})
-						}
-					})
-				})
-			case ts.connecting.Load():
-				ui.Column().Style(s.Grow(1), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					if hostproto.ProtocolOf(h) == ProtocolSSH {
-						ui.Text(L("正在建立 SSH 终端…")).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
-						ui.Text(L("使用所选凭据或主机保存的密码/密钥自动登录")).Style(s.FontSize(11), s.TextColor(terminalMuted))
-					} else {
-						ui.Textf(L("正在建立 %s 终端…"), hostproto.Label(h.Protocol)).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
-						ui.Text(ternary(hostproto.ProtocolOf(h) == ProtocolSerial, L("串口数据会直接显示在终端中"), L("远端登录提示会直接显示在终端中"))).Style(s.FontSize(11), s.TextColor(terminalMuted))
-					}
-					ui.Spinner().Style(s.TextColor(terminalAccent))
-				})
-			case !connected && screenText == "":
-				ui.Column().Style(s.Grow(1), s.Padding(20), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					ui.Row().Style(s.Width(42), s.Height(42), s.Radius(21), s.Background(terminalAccent.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						ui.Icon(iconTerminal).Style(s.Width(21), s.Height(21), s.TextColor(terminalAccent))
-					})
-					ui.Text(L("打开交互式终端")).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
-					ui.Text(L("连接后终端会自动获得焦点，可直接输入")).Style(s.FontSize(11), s.TextColor(terminalMuted))
-					primaryIconButton(iconPlug, L("连接主机")).OnClick(func() {
-						d.openTerminal(h.ID)
-					})
-				})
-			default:
-				canvas := d.terminalCanvas(h.ID, d.currentSession, ts, true)
-				if connected && ts.wantFocus {
-					canvas.Focus()
-					ts.wantFocus = false
-				}
-			}
-
+			d.terminalConnRegion(ts, func() {
+				d.hostTerminalBody(h, ts)
+			})
 			d.commandDock(h.ID)
 		})
 	})
+}
+
+// terminalConnRegion keeps the connecting/error/blank/canvas switch reactive to
+// this session's own connection signal. The page and other terminals stay
+// mounted, while a finished connect or failed attempt is shown immediately.
+func (d *desk) terminalConnRegion(ts *termState, build func()) {
+	if d.win == nil || ts == nil || ts.connVer == nil {
+		// Windowless tests have no frame loop; a dynamic pane there outlives
+		// the test window, so their update paths rebuild the whole page.
+		d.buildRegion(build)
+		return
+	}
+	d.terminalConnDynamic(ts, build)
+}
+
+// terminalConnDynamic mounts the connection slot as a MyGo Dynamic keyed by
+// this session's signal. It is separate so tests can exercise the dynamic path
+// without a native window.
+func (d *desk) terminalConnDynamic(ts *termState, build func()) {
+	ui.DynamicOn(ts.connVer.Get, func(int) {
+		d.buildRegion(build)
+	})
+}
+
+func (d *desk) hostTerminalBody(h HostSummary, ts *termState) {
+	screenText := strings.TrimSpace(ts.emu.String())
+	connected := ts.shellWriter() != nil
+	switch {
+	case ts.err != "":
+		ui.Column().Style(s.Grow(1), s.Padding(28), s.Gap(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Row().Style(s.Width(44), s.Height(44), s.Radius(22), s.Background(terminalError.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Icon(iconAlert).Style(s.Width(24), s.Height(24), s.TextColor(terminalError))
+			})
+			ui.Text(L("连接失败")).Style(s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(terminalInk))
+			ui.Text(ts.err).Style(s.FontSize(12), s.TextColor(terminalError), s.TextAlign(s.Center)).Selectable()
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				primaryIconButton(iconPlug, L("重试")).OnClick(func() {
+					d.openTerminal(h.ID)
+				})
+				if hostproto.ProtocolOf(h) == ProtocolSSH && isAuthError(ts.err) {
+					ui.Button(L("输入密码重试")).OnClick(func() {
+						d.openAuthPrompt(h.ID, ts.err)
+					})
+				}
+				if strings.Contains(ts.err, L("主机密钥")) {
+					ui.Button(L("信任新指纹")).OnClick(func() {
+						d.trustHost(h.ID)
+						d.reloadHosts()
+						ts.err = ""
+						d.openTerminal(h.ID)
+					})
+				}
+				ui.Button(L("编辑主机")).OnClick(func() {
+					d.editHost(h)
+				})
+				if hostproto.ProtocolOf(h) == ProtocolSSH {
+					ui.Button(L("凭据库")).OnClick(func() {
+						d.openSettings()
+					})
+				}
+			})
+		})
+	case ts.connecting.Load():
+		ui.Column().Style(s.Grow(1), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			if hostproto.ProtocolOf(h) == ProtocolSSH {
+				ui.Text(L("正在建立 SSH 终端…")).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
+				ui.Text(L("使用所选凭据或主机保存的密码/密钥自动登录")).Style(s.FontSize(11), s.TextColor(terminalMuted))
+			} else {
+				ui.Textf(L("正在建立 %s 终端…"), hostproto.Label(h.Protocol)).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
+				ui.Text(ternary(hostproto.ProtocolOf(h) == ProtocolSerial, L("串口数据会直接显示在终端中"), L("远端登录提示会直接显示在终端中"))).Style(s.FontSize(11), s.TextColor(terminalMuted))
+			}
+			ui.Spinner().Style(s.TextColor(terminalAccent))
+		})
+	case !connected && screenText == "":
+		ui.Column().Style(s.Grow(1), s.Padding(20), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Row().Style(s.Width(42), s.Height(42), s.Radius(21), s.Background(terminalAccent.Alpha(0.12)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Icon(iconTerminal).Style(s.Width(21), s.Height(21), s.TextColor(terminalAccent))
+			})
+			ui.Text(L("打开交互式终端")).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
+			ui.Text(L("连接后终端会自动获得焦点，可直接输入")).Style(s.FontSize(11), s.TextColor(terminalMuted))
+			primaryIconButton(iconPlug, L("连接主机")).OnClick(func() {
+				d.openTerminal(h.ID)
+			})
+		})
+	default:
+		canvas := d.terminalCanvas(h.ID, d.currentSession, ts, true)
+		if connected && ts.wantFocus {
+			canvas.Focus()
+			ts.wantFocus = false
+		}
+	}
 }
 
 func (d *desk) disconnectHost(id string) {
@@ -116,9 +143,12 @@ func (d *desk) forceDisconnectHost(id string) {
 			d.app.Hub.ForceDisconnectKey(ts.connKey)
 		}
 		ts.invalidateAttempt()
-		ts.connecting.Store(false)
+		wasConnecting := ts.connecting.Swap(false)
 		ts.clearShell()
 		ts.connInfo = ConnectResult{}
+		if wasConnecting {
+			d.bumpTermConn(ts)
+		}
 	}
 	if agentHost {
 		d.app.Agents.CloseTerminal(id)
@@ -202,6 +232,7 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 	if !wasLive {
 		d.status[hostID] = "connecting"
 	}
+	d.bumpTermConn(ts)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	attempt := ts.startAttempt(cancel)
@@ -232,6 +263,7 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 				} else {
 					d.status[hostID] = "error"
 				}
+				d.bumpTermConn(ts)
 			})
 			return
 		}
@@ -249,6 +281,7 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 				} else {
 					d.status[hostID] = "error"
 				}
+				d.bumpTermConn(ts)
 			})
 			return
 		}
@@ -346,6 +379,9 @@ func (d *desk) openTerminalInSession(hostID, session string) {
 				if connRes.Ok && d.current == hostID && d.currentSession == session {
 					d.connInfo[hostID] = connRes
 				}
+			}
+			d.bumpTermConn(ts)
+			if !closed {
 				d.runLoginBlock(hostID, ts, sh)
 			}
 		})

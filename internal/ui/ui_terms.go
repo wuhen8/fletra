@@ -270,9 +270,14 @@ func (d *desk) termTile(tab workTab) {
 		d.localTermTile(tab)
 		return
 	}
-
 	h := hostSummaryOr(d, tab.HostID)
 	ts := d.termForSession(tabSession(tab))
+	d.terminalConnRegion(ts, func() {
+		d.hostTermTile(tab, h, ts)
+	})
+}
+
+func (d *desk) hostTermTile(tab workTab, h HostSummary, ts *termState) {
 	st := d.status[tab.HostID]
 	if ts.connecting.Load() {
 		st = "connecting"

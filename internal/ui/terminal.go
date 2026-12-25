@@ -77,9 +77,13 @@ type termState struct {
 	emu        *term.Emulator
 	err        string
 	connecting atomic.Bool
-	wantFocus  bool
-	connKey    string
-	connInfo   ConnectResult
+	// connVer drives the terminal's connecting/error/canvas slot. Connection
+	// callbacks bump it on the UI thread so MyGo remakes only that slot; the
+	// page and every other terminal stay mounted.
+	connVer   *ui.Signal[int]
+	wantFocus bool
+	connKey   string
+	connInfo  ConnectResult
 
 	// attempt invalidates callbacks from a connection that was cancelled,
 	// closed or replaced by a reconnect. cancel stops the in-flight dial.
@@ -202,6 +206,7 @@ func newTermState(scrollback ...int) *termState {
 		cols:       termCols,
 		rows:       termRows,
 		caret:      ui.Rect{W: 8, H: 18},
+		connVer:    ui.NewSignal(0),
 		resizeWake: make(chan struct{}, 1),
 		closed:     make(chan struct{}),
 	}
@@ -220,6 +225,15 @@ func newTermState(scrollback ...int) *termState {
 	ts.startReplies()
 	go ts.resizeLoop()
 	return ts
+}
+
+// bumpConn wakes the terminal connection slot after connecting, err or the
+// shell writer changed on the UI thread.
+func (ts *termState) bumpConn() {
+	if ts == nil || ts.connVer == nil {
+		return
+	}
+	ts.connVer.Set(ts.connVer.Peek() + 1)
 }
 
 func (ts *termState) startAttempt(cancel context.CancelFunc) uint64 {
