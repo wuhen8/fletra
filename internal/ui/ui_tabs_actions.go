@@ -282,7 +282,7 @@ func (d *desk) closeHostSessionTab(t workTab) {
 	}
 	d.dropTermState(session)
 	d.app.Hub.ForceDisconnectKey(connKey)
-	d.dropFilePanel(session)
+	d.sftpSessionClosed(t.HostID, session, connKey)
 	if d.currentSession == session {
 		d.currentSession = ""
 	}
@@ -294,7 +294,7 @@ func (d *desk) pruneClosedHostTabs(closed map[string]bool) {
 			continue
 		}
 		d.forceDisconnectHost(hostID)
-		d.dropFilePanelsForHost(hostID)
+		d.dropSFTPView(hostID)
 	}
 }
 
@@ -304,7 +304,7 @@ func (d *desk) reconnectTab(tab workTab) {
 		return
 	}
 	if hostproto.IsFTP(h.Protocol) {
-		d.loadFiles(tab.HostID, d.filesDir)
+		d.loadFiles(tab.HostID, d.prepareSFTPView(tab.HostID).filesDir)
 		return
 	}
 	session := tabSession(tab)

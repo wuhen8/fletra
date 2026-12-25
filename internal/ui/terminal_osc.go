@@ -418,14 +418,17 @@ func (d *desk) bindTerm(ts *termState) {
 // drawer already shows this exact session, so it never opens SFTP by itself
 // or fights a user browsing another host.
 func (d *desk) followTermCwd(ts *termState, dir string) {
-	if d.sidePanel != sidePanelFiles || ts == nil || ts.connKey == "" {
+	if ts == nil || ts.connKey == "" {
 		return
 	}
-	if d.filesKey != ts.connKey || d.filesHost == "" || d.filesLoading {
+	for _, v := range d.sftpViews {
+		if v == nil || v.filesKey != ts.connKey || v.filesLoading || !d.sftpWindowOpen(v.HostID) {
+			continue
+		}
+		if v.filesDir != "" && path.Clean(v.filesDir) == path.Clean(dir) {
+			return
+		}
+		d.loadFiles(v.HostID, dir)
 		return
 	}
-	if d.filesDir != "" && path.Clean(d.filesDir) == path.Clean(dir) {
-		return
-	}
-	d.loadFiles(d.filesHost, dir)
 }

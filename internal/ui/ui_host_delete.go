@@ -148,7 +148,7 @@ func (d *desk) deleteHostsNow(ids []string) error {
 	}
 	for id := range doomed {
 		d.forceDisconnectHostFully(id)
-		d.dropFilePanelsForHost(id)
+		d.dropSFTPView(id)
 		d.dropTermState(id)
 		delete(d.status, id)
 		delete(d.batch, id)

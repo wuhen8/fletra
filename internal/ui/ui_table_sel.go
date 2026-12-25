@@ -2,67 +2,97 @@ package ui
 
 import "github.com/egoist/mygo/ui"
 
-func (d *desk) fileTableSelection() *ui.Signal[string] {
-	if d.fileSel == nil {
+func (d *desk) fileTableSelectionFor(v *sftpView) *ui.Signal[string] {
+	if v == nil {
+		return nil
+	}
+	if v.fileSel == nil {
 		key := ""
-		if d.fileAt >= 0 && d.fileAt < len(d.files) {
-			key = d.files[d.fileAt].Path
+		if v.fileAt >= 0 && v.fileAt < len(v.files) {
+			key = v.files[v.fileAt].Path
 		}
-		d.fileSel = ui.NewSignal(key)
+		v.fileSel = ui.NewSignal(key)
 	}
-	return d.fileSel
+	return v.fileSel
 }
 
-// installTableSelectionWatches mirrors the native table selection signals into
-// the rest of the UI, which still reads the selected row index.
-func (d *desk) installTableSelectionWatches() {
-	if d.tableSelWatched {
-		return
-	}
-	d.tableSelWatched = true
-	files := d.fileTableSelection()
-	ui.Watch(func() string { return files.Get() }, func(path, _ string) {
-		d.fileAt = -1
-		for i := range d.files {
-			if d.files[i].Path == path {
-				d.fileAt = i
-				break
+// installSftpSelectionWatches mirrors each host's native table selection
+// signal into its own selected row index. Every SFTP view gets its own watch,
+// so selecting a row in one host's window cannot move another host's cursor.
+func (d *desk) installSftpSelectionWatches() {
+	for _, v := range d.sftpViews {
+		if v == nil || v.selectionWatchDone {
+			continue
+		}
+		v.selectionWatchDone = true
+		view := v
+		sig := d.fileTableSelectionFor(view)
+		ui.Watch(func() string {
+			return sig.Get()
+		}, func(path, _ string) {
+			view.fileAt = -1
+			for i := range view.files {
+				if view.files[i].Path == path {
+					view.fileAt = i
+					break
+				}
 			}
-		}
-	})
+		})
+	}
 }
 
-// syncTableSelections pushes programmatic row changes back into the native
-// selection signals before a view rebuild.
+// syncTableSelections pushes programmatic row changes back into each host's
+// native selection signal before a view rebuild.
 func (d *desk) syncTableSelections() {
-	filePath := ""
-	if d.fileAt >= 0 && d.fileAt < len(d.files) {
-		filePath = d.files[d.fileAt].Path
-	}
-	if sig := d.fileTableSelection(); sig.Peek() != filePath {
-		sig.Set(filePath)
+	for _, v := range d.sftpViews {
+		if v == nil {
+			continue
+		}
+		filePath := ""
+		if v.fileAt >= 0 && v.fileAt < len(v.files) {
+			filePath = v.files[v.fileAt].Path
+		}
+		if sig := d.fileTableSelectionFor(v); sig != nil && sig.Peek() != filePath {
+			sig.Set(filePath)
+		}
 	}
 }
 
-// tableDataHit names the native table under the pointer, if it is showing
-// rows there (not the header). Plain row selection is handled by MyGo through
-// the table's selection signal, so the input observer skips rebuilding the
-// page for it; buttons placed inside a cell mark themselves as actions.
+// visibleMainFilesView names the file table drawn by the main window, which
+// is either a headless SFTP screen or an FTP host's inline file page.
+func (d *desk) visibleMainFilesView() *sftpView {
+	switch d.screen {
+	case screenSFTP:
+		return d.sftpViewIf(d.sftpHost)
+	case screenHost:
+		if h, ok := d.host(d.current); ok && isFTPHost(h) {
+			return d.sftpViewIf(h.ID)
+		}
+	}
+	return nil
+}
+
+func isFTPHost(h HostSummary) bool {
+	return h.Protocol == ProtocolFTP
+}
+
+func tableHitAt(el ui.Element, x, y float32) bool {
+	if !el.Valid() {
+		return false
+	}
+	const headerH float32 = 32
+	r := el.Bounds()
+	return x >= r.X && x <= r.X+r.W && y >= r.Y+headerH && y <= r.Y+r.H
+}
+
+// tableDataHit names the native table under the pointer in the main window.
 func (d *desk) tableDataHit(x, y float32) string {
 	for _, p := range d.modalOpenPointers() {
 		if *p {
 			return ""
 		}
 	}
-	const headerH float32 = 32
-	in := func(el ui.Element) bool {
-		if !el.Valid() {
-			return false
-		}
-		r := el.Bounds()
-		return x >= r.X && x <= r.X+r.W && y >= r.Y+headerH && y <= r.Y+r.H
-	}
-	if in(d.fileTableEl) {
+	if v := d.visibleMainFilesView(); v != nil && tableHitAt(v.fileTableEl, x, y) {
 		return "files"
 	}
 	if d.screen == screenSettings && d.settingsNavEl.Valid() {
@@ -70,6 +100,23 @@ func (d *desk) tableDataHit(x, y float32) string {
 		if x >= r.X && x <= r.X+r.W && y >= r.Y && y <= r.Y+r.H {
 			return "settings"
 		}
+	}
+	return ""
+}
+
+// sftpTableDataHit is tableDataHit for a per-host SFTP tool window, using
+// that window's own table element bounds.
+func (d *desk) sftpTableDataHit(v *sftpView, x, y float32) string {
+	if v == nil {
+		return ""
+	}
+	for _, p := range d.modalOpenPointers() {
+		if *p {
+			return ""
+		}
+	}
+	if tableHitAt(v.fileTableEl, x, y) {
+		return "files"
 	}
 	return ""
 }

@@ -14,69 +14,51 @@ import (
 
 const sftpDirCacheTTL = 15 * time.Second
 
-// stashFilePanel saves the active host's directory and list before another
-// host's panel replaces them. Collapsing a panel never calls this: the same
-// host keeps its fields and opens exactly where it was.
-func (d *desk) stashFilePanel() {
-	if d.filesHost == "" {
+// sftpSessionClosed unbinds a host's SFTP view from a terminal session that
+// just closed. If the host still has another tab the window stays open and
+// reloads through the new session; otherwise pruneClosedHostTabs closes and
+// forgets the window.
+func (d *desk) sftpSessionClosed(hostID, session, connKey string) {
+	v := d.sftpViewIf(hostID)
+	if v == nil {
 		return
 	}
-	if d.filePanels == nil {
-		d.filePanels = map[string]filePanelState{}
+	if v.filesSession != session && (connKey == "" || v.filesKey != connKey) {
+		return
 	}
-	session := d.filesSession
-	if session == "" {
-		session = d.filesHost
-	}
-	d.filePanels[session] = filePanelState{
-		HostID:  d.filesHost,
-		Session: session,
-		Dir:     d.filesDir,
-		Home:    d.filesHome,
-		Parent:  d.filesParent,
-		Files:   d.files,
-		Err:     d.filesErr,
-		Loaded:  d.filesLoaded,
-		At:      d.fileAt,
+	v.filesSession = ""
+	v.filesKey = ""
+	v.filesLoaded = false
+	v.filesLoading = false
+	v.filesSeq++
+	v.filesErr = ""
+	v.files = nil
+	v.fileAt = -1
+	if d.sftpWindowOpen(hostID) && d.anyHostTab(hostID) {
+		v = d.prepareSFTPView(hostID)
+		if h, ok := d.host(hostID); ok && !d.tempTargetWaiting(h) {
+			d.loadFiles(hostID, v.filesDir)
+		}
 	}
 }
 
-// dropFilePanel forgets one session's directory when its terminal tab is
-// closed, never when the drawer is collapsed.
-func (d *desk) dropFilePanel(session string) {
-	if session == "" {
-		return
-	}
-	delete(d.filePanels, session)
-	if d.filesSession != session {
-		return
-	}
-	d.filesHost = ""
-	d.filesSession = ""
-	d.filesKey = ""
-	d.filesLoaded = false
-	d.filesLoading = false
-	d.filesSeq++
-	d.files = nil
-	d.filesErr = ""
-	d.filesDir = ""
-	d.filesPath = ""
-	d.filesHome = ""
-	d.filesParent = ""
-	d.fileAt = -1
-}
-
-func (d *desk) dropFilePanelsForHost(hostID string) {
+// dropSFTPView forgets one host's SFTP state and closes its own window. It is
+// used when the host is removed, a temporary SSH target is cleared, or the
+// host's last terminal tab closes.
+func (d *desk) dropSFTPView(hostID string) {
 	if hostID == "" {
 		return
 	}
-	for session, panel := range d.filePanels {
-		if panel.HostID == hostID {
-			delete(d.filePanels, session)
-		}
+	delete(d.sftpViews, hostID)
+	delete(d.sftpOpen, hostID)
+	if d.useToolWindows() {
+		d.closeToolWindow(sftpToolKind(hostID))
 	}
-	if d.filesHost == hostID {
-		d.dropFilePanel(d.filesSession)
+	if d.screen == screenSFTP && d.sftpHost == hostID {
+		d.sftpHost = ""
+		d.screen = screenLocal
+		d.currentLocal = ""
+		d.bottomPanel = ""
 	}
 }
 
@@ -84,35 +66,36 @@ func dirCacheKey(hostID, dir string) string {
 	return hostID + "\x00" + path.Clean(dir)
 }
 
-// resetFileScroll returns the SFTP table to its first row. Entering another
-// directory must not keep the previous directory's offset: a long listing
-// scrolled to the bottom would otherwise open a new listing halfway down.
-func (d *desk) resetFileScroll() {
-	d.scrollState("files").ScrollTo(0, 0)
+// resetFileScroll returns one host's SFTP table to its first row. Entering
+// another directory must not keep the previous directory's offset.
+func (d *desk) resetFileScroll(v *sftpView) {
+	if v == nil {
+		return
+	}
+	d.scrollState("files:"+v.HostID).ScrollTo(0, 0)
 }
 
 // syncFilesPath follows the loaded directory unless the user is editing the
 // path field. The table rebuilds after background callbacks, which used to
 // overwrite a half-typed path with whichever listing returned last.
-func (d *desk) syncFilesPath(from, to string) {
-	if d.filesPath == "" || path.Clean(d.filesPath) == path.Clean(from) || path.Clean(d.filesPath) == path.Clean(to) {
-		d.filesPath = to
+func (d *desk) syncFilesPath(v *sftpView, from, to string) {
+	if v.filesPath == "" || path.Clean(v.filesPath) == path.Clean(from) || path.Clean(v.filesPath) == path.Clean(to) {
+		v.filesPath = to
 	}
 }
 
-func (d *desk) applyDirectory(hostID string, out Directory) {
-	moved := path.Clean(d.filesDir) != path.Clean(out.Path)
-	from := d.filesDir
-	d.filesHost = hostID
-	d.filesLoaded = true
-	d.filesDir = out.Path
-	d.syncFilesPath(from, out.Path)
-	d.filesHome = out.Home
-	d.filesParent = out.Parent
-	d.files = out.Entries
-	d.fileAt = -1
+func (d *desk) applyDirectory(v *sftpView, out Directory) {
+	moved := path.Clean(v.filesDir) != path.Clean(out.Path)
+	from := v.filesDir
+	v.filesLoaded = true
+	v.filesDir = out.Path
+	d.syncFilesPath(v, from, out.Path)
+	v.filesHome = out.Home
+	v.filesParent = out.Parent
+	v.files = out.Entries
+	v.fileAt = -1
 	if moved {
-		d.resetFileScroll()
+		d.resetFileScroll(v)
 	}
 }
 
@@ -163,22 +146,23 @@ func (d *desk) refreshFiles(hostID, dir string) {
 }
 
 func (d *desk) loadFiles(hostID, dir string) {
-	seq := d.filesSeq + 1
-	d.filesSeq = seq
+	v := d.prepareSFTPView(hostID)
+	seq := v.filesSeq + 1
+	v.filesSeq = seq
 	// Show the target directory at once, and drop the old listing when it
 	// changed. Waiting for the network used to leave the previous directory's
 	// rows on screen, so a double-click looked as if it had done nothing.
-	from := d.filesDir
+	from := v.filesDir
 	if path.Clean(from) != path.Clean(dir) {
-		d.files = nil
-		d.fileAt = -1
-		d.resetFileScroll()
+		v.files = nil
+		v.fileAt = -1
+		d.resetFileScroll(v)
 	}
-	d.filesDir = dir
-	d.syncFilesPath(from, dir)
-	d.filesLoading = true
-	d.filesErr = ""
-	session, connKey := d.filesSession, d.filesKey
+	v.filesDir = dir
+	d.syncFilesPath(v, from, dir)
+	v.filesLoading = true
+	v.filesErr = ""
+	session, connKey := v.filesSession, v.filesKey
 	if session == "" {
 		session = hostID
 	}
@@ -186,40 +170,42 @@ func (d *desk) loadFiles(hostID, dir string) {
 		connKey = hostID
 	}
 	if cached, ok := d.cachedDirectory(hostID, dir); ok {
-		d.applyDirectory(hostID, cached)
+		d.applyDirectory(v, cached)
 	}
-	homeHint := d.filesHome
+	homeHint := v.filesHome
 	go func() {
 		defer d.recoverBackground("sftp.list")
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		out, err := NewFilesAt(d.app, connKey).ListAt(ctx, hostID, dir, homeHint)
 		d.updateSidePanel(func() {
-			if seq != d.filesSeq || d.filesSession != session {
+			if d.sftpViews[hostID] != v || seq != v.filesSeq || v.filesSession != session {
 				return
 			}
-			d.filesLoading = false
+			v.filesLoading = false
 			if err != nil {
-				d.filesErr = err.Error()
-				d.filesLoaded = true
+				v.filesErr = err.Error()
+				v.filesLoaded = true
 				return
 			}
-			d.applyDirectory(hostID, out)
+			d.applyDirectory(v, out)
 			d.rememberDirectory(hostID, dir, out)
 		})
 	}()
 }
 
 func (d *desk) chooseUpload(h HostSummary, folder bool) {
-	d.chooseUploadTo(h, d.filesDir, folder)
+	v := d.prepareSFTPView(h.ID)
+	d.chooseUploadTo(h, v.filesDir, folder)
 }
 
 func (d *desk) chooseUploadTo(h HostSummary, dir string, folder bool) {
+	parent := d.sftpNativeParent(h.ID)
 	go func() {
 		defer d.recoverBackground("sftp.choose-upload")
-		opts := mygo.OpenDialogOptions{Parent: d.win, Title: L("选择要上传的文件"), Multiple: true}
+		opts := mygo.OpenDialogOptions{Parent: parent, Title: L("选择要上传的文件"), Multiple: true}
 		if folder {
-			opts = mygo.OpenDialogOptions{Parent: d.win, Title: L("选择要上传的文件夹"), Directory: true}
+			opts = mygo.OpenDialogOptions{Parent: parent, Title: L("选择要上传的文件夹"), Directory: true}
 		}
 		paths, err := mygo.Dialog.Open(opts)
 		if err != nil {
@@ -244,13 +230,15 @@ func (d *desk) startUploadToUI(h HostSummary, dir string, paths []string) {
 	if len(paths) == 0 {
 		return
 	}
-	session, connKey := d.filesSession, d.filesKey
+	v := d.prepareSFTPView(h.ID)
+	session, connKey := v.filesSession, v.filesKey
 	if hostproto.IsFTP(h.Protocol) {
 		d.enqueueUpload(h, dir, paths, session, connKey)
 		return
 	}
 	files := NewFilesAt(d.app, connKey)
 	captured := append([]string(nil), paths...)
+	owner := d.sftpDialogOwner(h.ID)
 	go func() {
 		defer d.recoverBackground("sftp.upload-conflicts")
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -279,6 +267,7 @@ func (d *desk) startUploadToUI(h HostSummary, dir string, paths []string) {
 		d.updateModals(func() {
 			d.confirm = confirmState{
 				Open:         true,
+				Owner:        owner,
 				Danger:       true,
 				Title:        L("远端已存在同名目标"),
 				Message:      fmt.Sprintf(L("继续上传会覆盖：%s。"), strings.Join(names, ", ")),
@@ -296,11 +285,13 @@ func (d *desk) downloadFile(h HostSummary, e FileEntry) {
 		d.toastErr(L("暂不支持下载文件夹"))
 		return
 	}
-	session, connKey := d.filesSession, d.filesKey
+	v := d.prepareSFTPView(h.ID)
+	session, connKey := v.filesSession, v.filesKey
+	parent := d.sftpNativeParent(h.ID)
 	go func() {
 		defer d.recoverBackground("sftp.download-file")
 		savePath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-			Parent:      d.win,
+			Parent:      parent,
 			Title:       L("保存到本地"),
 			DefaultPath: filepath.Base(e.Name),
 		})
@@ -322,11 +313,13 @@ func (d *desk) downloadFolder(h HostSummary, e FileEntry) {
 		d.downloadFile(h, e)
 		return
 	}
-	session, connKey := d.filesSession, d.filesKey
+	v := d.prepareSFTPView(h.ID)
+	session, connKey := v.filesSession, v.filesKey
+	parent := d.sftpNativeParent(h.ID)
 	go func() {
 		defer d.recoverBackground("sftp.download-folder")
 		savePath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-			Parent:      d.win,
+			Parent:      parent,
 			Title:       L("保存文件夹压缩包"),
 			DefaultPath: filepath.Base(e.Name) + ".zip",
 		})
@@ -347,9 +340,11 @@ func (d *desk) openFileEditor(h HostSummary, e FileEntry) {
 	if e.IsDir {
 		return
 	}
+	v := d.prepareSFTPView(h.ID)
+	connKey := v.filesKey
 	w := d.ensureEditorWindow()
 	for i, ed := range w.Tabs {
-		if ed.HostID == h.ID && ed.ConnKey == d.filesKey && ed.Entry.Path == e.Path {
+		if ed.HostID == h.ID && ed.ConnKey == connKey && ed.Entry.Path == e.Path {
 			w.Open = true
 			w.Active = i
 			w.FocusPending = true
@@ -359,7 +354,7 @@ func (d *desk) openFileEditor(h HostSummary, e FileEntry) {
 			return
 		}
 	}
-	ed := &remoteEditor{HostID: h.ID, ConnKey: d.filesKey, Entry: e, Loading: true}
+	ed := &remoteEditor{HostID: h.ID, ConnKey: connKey, Entry: e, Loading: true}
 	w.Tabs = append(w.Tabs, ed)
 	w.Active = len(w.Tabs) - 1
 	w.Open = true

@@ -14,14 +14,15 @@ func TestSFTPPathKeepsFocusAfterClickFrame(t *testing.T) {
 	d.screen = screenHost
 	d.current = h.ID
 	d.currentSession = h.ID
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesLoaded = true
-	d.filesLoading = true // keep the panel from starting a real listing
-	d.filesDir = "/srv/app"
-	d.filesPath = ""
-	d.fileAt = -1
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesLoading = true // keep the window from starting a real listing
+	v.filesDir = "/srv/app"
+	v.filesPath = ""
+	v.fileAt = -1
+	d.openSFTPWindow(h)
+	d.screen = screenSFTP
+	d.sftpHost = h.ID
 
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
@@ -38,7 +39,7 @@ func TestSFTPPathKeepsFocusAfterClickFrame(t *testing.T) {
 		tt.Type(ch)
 		frameT(d, tt)
 	}
-	if d.filesPath != "/tmp" {
-		t.Fatalf("path draft = %q, want /tmp: each rebuild selected the text again", d.filesPath)
+	if v.filesPath != "/tmp" {
+		t.Fatalf("path draft = %q, want /tmp: each rebuild selected the text again", v.filesPath)
 	}
 }

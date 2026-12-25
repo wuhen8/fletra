@@ -265,16 +265,16 @@ func TestFTPHostUsesFileWorkspace(t *testing.T) {
 	})
 	d.reloadHosts()
 	d.openHost(h.ID)
-	d.filesHost = h.ID
-	d.filesLoaded = true
-	d.filesLoading = false
-	d.filesDir = "/"
-	d.filesHome = "/"
-	d.files = []FileEntry{
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesLoading = false
+	v.filesDir = "/"
+	v.filesHome = "/"
+	v.files = []FileEntry{
 		{Name: "hello.txt", Path: "/hello.txt", Size: 4, Mode: "-rw-r--r--", IsDir: false},
 		{Name: "docs", Path: "/docs", Mode: "drwxr-xr-x", IsDir: true},
 	}
-	d.fileAt = -1
+	v.fileAt = -1
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
 	if !tt.HasText("远程目录") || !tt.HasText("上传文件夹") {

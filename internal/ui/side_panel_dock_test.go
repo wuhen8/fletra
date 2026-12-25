@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -24,22 +25,24 @@ func TestSidePanelDocksAndKeepsTerminalLeftEdge(t *testing.T) {
 	ts.shell = shotTermWriter{}
 	ts.emu.Write([]byte(strings.Repeat("0123456789", 8) + "\r\n"))
 	d.status[h.ID] = "connected"
-	d.filesLoaded = true
-	d.files = []FileEntry{{Name: "a.txt", Path: "/root/a.txt"}}
+	d.hostStats[h.ID] = &hostStatsState{FetchedAt: time.Now(), Data: hostStats{
+		Host: "dock", OS: "Linux", CPUModel: "Test CPU", CPUPct: 12.5,
+		MemTotalKB: 4 << 20, MemUsedKB: 1 << 20, MemPct: 25,
+	}}
 
 	tt := ui.NewTester(d.rootView, 1400, 860)
 	frameT(d, tt)
 	before := ts.geom
 
-	if err := clickT(d, tt, "SFTP"); err != nil {
+	if err := clickT(d, tt, "主机概况"); err != nil {
 		t.Fatal(err)
 	}
 	frameT(d, tt)
-	if d.sidePanel != sidePanelFiles {
-		t.Fatalf("SFTP panel did not open: %q", d.sidePanel)
+	if d.sidePanel != sidePanelStats {
+		t.Fatalf("host overview drawer did not open: %q", d.sidePanel)
 	}
-	if !tt.HasText("远程目录") {
-		t.Fatalf("SFTP panel is not visible: %q", tt.Texts())
+	if !tt.HasText("CPU") {
+		t.Fatalf("host overview is not visible: %q", tt.Texts())
 	}
 	if ts.geom.cols >= before.cols || ts.geom.rows != before.rows {
 		t.Fatalf("docked panel should shrink columns, not rows: %dx%d -> %dx%d", before.cols, before.rows, ts.geom.cols, ts.geom.rows)
@@ -76,7 +79,7 @@ func TestSidePanelDocksAndKeepsTerminalLeftEdge(t *testing.T) {
 	}
 	frameT(d, tt)
 	if d.sidePanel != "" {
-		t.Fatalf("SFTP panel did not close: %q", d.sidePanel)
+		t.Fatalf("host overview drawer did not close: %q", d.sidePanel)
 	}
 	if ts.geom.cols != before.cols || ts.geom.rows != before.rows {
 		t.Fatalf("terminal did not get its columns back after closing dock: %dx%d -> %dx%d", before.cols, before.rows, ts.geom.cols, ts.geom.rows)

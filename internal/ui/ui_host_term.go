@@ -168,7 +168,7 @@ func (d *desk) reconnectHost(id string) {
 		return
 	}
 	if hostproto.IsFTP(h.Protocol) {
-		d.loadFiles(id, d.filesDir)
+		d.loadFiles(id, d.prepareSFTPView(id).filesDir)
 		return
 	}
 	if tab := d.currentHostTab(); tab != nil && tab.HostID == id {

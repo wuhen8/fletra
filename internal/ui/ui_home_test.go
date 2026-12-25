@@ -92,13 +92,12 @@ func TestFTPTableSelectionDoesNotRebuild(t *testing.T) {
 	d.screen = screenHost
 	d.current = h.ID
 	d.sidePanel = ""
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesLoaded = true
-	d.filesDir = "/"
-	d.filesHome = "/"
-	d.files = []FileEntry{{Name: "logs", Path: "/logs", IsDir: true}}
-	d.fileAt = -1
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = "/"
+	v.filesHome = "/"
+	v.files = []FileEntry{{Name: "logs", Path: "/logs", IsDir: true}}
+	v.fileAt = -1
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
 	r, ok := tt.Find("logs")
@@ -111,7 +110,7 @@ func TestFTPTableSelectionDoesNotRebuild(t *testing.T) {
 	if got := d.pageVer.Peek(); got != pageVer {
 		t.Fatalf("selecting an FTP row rebuilt the page: version %d -> %d", pageVer, got)
 	}
-	if got := d.fileTableSelection().Peek(); got != "/logs" {
+	if got := d.fileTableSelectionFor(v).Peek(); got != "/logs" {
 		t.Fatalf("FTP selection = %q, want /logs", got)
 	}
 }

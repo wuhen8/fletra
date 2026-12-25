@@ -60,6 +60,14 @@ func (d *desk) terminalOptionsMenuFor(m *ui.Menu, hostID, session string) {
 			}
 		}
 	}
+	d.terminalViewMenu(m)
+}
+
+// terminalViewMenu adds the shared tab/tile view switch and, while tiles are
+// showing, the synchronized-input toggle. A context menu runs outside the
+// window's input observer, so each action must invalidate after changing only
+// view state; otherwise the native menu closes without repainting the page.
+func (d *desk) terminalViewMenu(m *ui.Menu) {
 	view := d.currentTerminalView()
 	m.Item(L("标签视图")).Checked(view == "tabs").OnClick(func() {
 		d.setTerminalViewMode("tabs")
@@ -155,8 +163,10 @@ func (d *desk) commandBarMenu(m *ui.Menu) {
 	})
 }
 
-// localTerminalMenuFor is the local terminal's context menu: clipboard and
-// session actions, with no remote-only view or sync options.
+// localTerminalMenuFor is the local terminal's context menu: clipboard,
+// session and the same tab/tile view switch as remote terminals. Local
+// terminals take part in tiles and synchronized input, so the menu must not
+// pretend those choices are remote-only.
 func (d *desk) localTerminalMenuFor(m *ui.Menu, ls *localSession) {
 	if ls == nil || ls.Term == nil {
 		return
@@ -198,20 +208,19 @@ func (d *desk) localTerminalMenuFor(m *ui.Menu, ls *localSession) {
 	m.Separator()
 	if h, ok := d.localBoundHost(ls); ok {
 		m.Item(L("SFTP 文件")).OnClick(func() {
-			d.sidePanel = sidePanelFiles
-			d.resetFilePanelForHost(h.ID)
-			if !d.tempTargetWaiting(h) && !d.filesLoaded {
-				d.loadFiles(h.ID, d.filesDir)
-			}
+			d.openSFTPWindow(h)
 		})
 		m.Item(L("主机概况")).OnClick(func() {
 			d.sidePanel = sidePanelStats
 			d.loadHostStats(h, true)
+			d.invalidate()
 		})
 		m.Item(L("关闭临时连接")).OnClick(func() {
 			d.clearLocalTarget(ls)
 		})
 	}
+	m.Separator()
+	d.terminalViewMenu(m)
 }
 
 func (d *desk) currentTerminalView() string {
@@ -230,6 +239,7 @@ func (d *desk) setTerminalViewMode(view string) {
 		if !d.saveSettings(true) {
 			d.settings.TerminalView = old
 			d.toastErr(L("切换终端视图失败：") + d.settingsErr)
+			d.invalidate()
 			return
 		}
 	} else {
@@ -237,7 +247,7 @@ func (d *desk) setTerminalViewMode(view string) {
 	}
 	switch view {
 	case "tiles":
-		if (d.screen == screenHost || d.screen == screenTerms) && len(d.terminalTabs()) > 1 {
+		if (d.screen == screenHost || d.screen == screenLocal || d.screen == screenTerms) && len(d.terminalTabs()) > 1 {
 			d.openTermsView()
 		}
 	case "tabs":
@@ -254,6 +264,7 @@ func (d *desk) setTerminalViewMode(view string) {
 	if !same {
 		d.toast(L("终端视图：") + terminalViewLabel(view))
 	}
+	d.invalidate()
 }
 
 func (d *desk) toggleSyncTerminalInput() {
@@ -262,6 +273,7 @@ func (d *desk) toggleSyncTerminalInput() {
 	if !d.saveSettings(true) {
 		d.settings.SyncTerminalInput = !on
 		d.toastErr(L("保存同步输入设置失败：") + d.settingsErr)
+		d.invalidate()
 		return
 	}
 	if on {
@@ -269,6 +281,7 @@ func (d *desk) toggleSyncTerminalInput() {
 	} else {
 		d.toast(L("同步输入已关闭"))
 	}
+	d.invalidate()
 }
 
 func (d *desk) setCommandTarget(target string) {

@@ -20,21 +20,20 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 	defer d.app.Close()
 	h := saveHost(t, d.app, HostInput{Name: "sftp-place", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
-	d.screen = screenHost
+	d.screen = screenSFTP
 	d.current = h.ID
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesLoaded = true
-	d.filesDir = "/"
-	d.filesHome = "/"
-	d.files = []FileEntry{
+	d.sftpHost = h.ID
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = "/"
+	v.filesHome = "/"
+	v.files = []FileEntry{
 		{Name: "notes.txt", Path: "/notes.txt", Size: 2048},
 		{Name: "logs", Path: "/logs", IsDir: true},
 		{Name: "deploy.log", Path: "/deploy.log", Size: 512},
 	}
-	d.fileAt = -1
-	d.filesLoading = true // 防止双击真的去连接测试主机
+	v.fileAt = -1
+	v.filesLoading = true // 防止双击真的去连接测试主机
 
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
@@ -91,8 +90,8 @@ func TestSFTPClickKeepsTablePlace(t *testing.T) {
 	// Activation starts a directory load at once. The old listing is replaced
 	// by the loading state, so assert the target rather than a row index that
 	// no longer exists.
-	if d.filesDir != "/logs" {
-		t.Fatalf("double click opened %q, want /logs", d.filesDir)
+	if v.filesDir != "/logs" {
+		t.Fatalf("double click opened %q, want /logs", v.filesDir)
 	}
 }
 
@@ -204,12 +203,10 @@ func TestSFTPNewFilePromptCreatesFile(t *testing.T) {
 	d.reloadHosts()
 	d.screen = screenHost
 	d.current = h.ID
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesLoaded = true
-	d.filesDir = ""
-	d.files = nil
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = ""
+	v.files = nil
 
 	d.newFile(h, "")
 	d.prompt.Value = "ui-created.txt"
@@ -537,43 +534,44 @@ func TestEditorCloseWindowConfirmsModifiedTabsOnce(t *testing.T) {
 	}
 }
 
-func TestSFTPPanelRemembersDirectoryPerHost(t *testing.T) {
+func TestSFTPWindowRemembersDirectoryPerHost(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	a := saveHost(t, d.app, HostInput{Name: "panel-a", Address: "10.0.0.1", Port: 22})
 	b := saveHost(t, d.app, HostInput{Name: "panel-b", Address: "10.0.0.2", Port: 22})
 	d.reloadHosts()
 
-	d.filesHost = a.ID
-	d.filesLoaded = true
-	d.filesDir = "/srv/app"
-	d.filesHome = "/home/deploy"
-	d.filesParent = "/srv"
-	d.files = []FileEntry{{Name: "release.log", Path: "/srv/app/release.log"}}
-	d.fileAt = 0
+	va := d.prepareSFTPView(a.ID)
+	va.filesLoaded = true
+	va.filesDir = "/srv/app"
+	va.filesHome = "/home/deploy"
+	va.filesParent = "/srv"
+	va.files = []FileEntry{{Name: "release.log", Path: "/srv/app/release.log"}}
+	va.fileAt = 0
+	d.openSFTPWindow(mustHost(t, d, a.ID))
 
-	d.resetFilePanelForHost(b.ID)
-	if d.filesHost != b.ID || d.filesLoaded || d.filesDir != "" || len(d.files) != 0 {
-		t.Fatalf("host B inherited host A panel: host=%q loaded=%v dir=%q files=%d", d.filesHost, d.filesLoaded, d.filesDir, len(d.files))
+	vb := d.prepareSFTPView(b.ID)
+	if vb.filesLoaded || vb.filesDir != "" || len(vb.files) != 0 || vb.filesSession == va.filesSession {
+		t.Fatalf("host B inherited host A state: %+v", vb)
 	}
-	d.resetFilePanelForHost(a.ID)
-	if !d.filesLoaded || d.filesDir != "/srv/app" || d.filesHome != "/home/deploy" || len(d.files) != 1 {
-		t.Fatalf("host A panel not restored: loaded=%v dir=%q home=%q files=%d", d.filesLoaded, d.filesDir, d.filesHome, len(d.files))
-	}
+	vb.filesLoaded = true
+	vb.filesDir = "/opt/b"
+	vb.files = []FileEntry{{Name: "b.txt", Path: "/opt/b/b.txt"}}
+	d.openSFTPWindow(mustHost(t, d, b.ID))
 
-	// Collapsing the drawer only hides it; the directory and list stay put.
-	d.sidePanel = sidePanelFiles
-	d.sidePanel = ""
-	if d.filesDir != "/srv/app" || !d.filesLoaded || d.filesHost != a.ID {
-		t.Fatalf("collapse changed the file panel: dir=%q loaded=%v host=%q", d.filesDir, d.filesLoaded, d.filesHost)
+	if va.filesDir != "/srv/app" || !va.filesLoaded || len(va.files) != 1 || va.fileAt != 0 {
+		t.Fatalf("host A view changed after opening host B: %+v", va)
 	}
-	d.sidePanel = sidePanelFiles
-	if d.filesDir != "/srv/app" || !d.filesLoaded {
-		t.Fatalf("reopen reset the directory: dir=%q loaded=%v", d.filesDir, d.filesLoaded)
+	if !d.sftpWindowOpen(a.ID) || !d.sftpWindowOpen(b.ID) {
+		t.Fatal("opening host B closed host A's SFTP window")
+	}
+	// Raising an already loaded window keeps its directory and listing.
+	d.openSFTPWindow(mustHost(t, d, a.ID))
+	if va.filesDir != "/srv/app" || !va.filesLoaded || len(va.files) != 1 {
+		t.Fatalf("reopening host A reset its directory: %+v", va)
 	}
 }
-
-func TestSFTPPanelCollapseKeepsConnectionUntilTabCloses(t *testing.T) {
+func TestSFTPWindowKeepsConnectionUntilTabCloses(t *testing.T) {
 	srv := startTestSSH(t, "pw")
 	d := newTestDesk(t)
 	defer d.app.Close()
@@ -593,23 +591,20 @@ func TestSFTPPanelCollapseKeepsConnectionUntilTabCloses(t *testing.T) {
 	d.screen = screenHost
 	d.current = h.ID
 	d.ensureHostTab(h.ID)
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesKey = connKey
-	d.filesLoaded = true
-	d.filesDir = "/srv/keep"
-	d.filesHome = "/srv"
-	d.files = []FileEntry{{Name: "keep.txt", Path: "/srv/keep.txt"}}
-	d.sidePanel = sidePanelFiles
-
-	d.sidePanel = ""
-	d.sidePanel = sidePanelFiles
+	v := d.prepareSFTPView(h.ID)
+	v.filesSession = h.ID
+	v.filesKey = connKey
+	v.filesLoaded = true
+	v.filesDir = "/srv/keep"
+	v.filesHome = "/srv"
+	v.files = []FileEntry{{Name: "keep.txt", Path: "/srv/keep.txt"}}
+	d.openSFTPWindow(h)
 	after := d.app.Hub.StatusKey(h.ID, connKey)
 	if !after.Connected || !after.Since.Equal(before.Since) {
-		t.Fatalf("SFTP reconnect after collapse: before=%v after=%v", before, after)
+		t.Fatalf("opening the SFTP window reconnected SFTP: before=%v after=%v", before, after)
 	}
-	if d.filesDir != "/srv/keep" || !d.filesLoaded {
-		t.Fatalf("collapse reopened at the wrong directory: %q loaded=%v", d.filesDir, d.filesLoaded)
+	if v.filesDir != "/srv/keep" || !v.filesLoaded {
+		t.Fatalf("reopen changed the directory: %q loaded=%v", v.filesDir, v.filesLoaded)
 	}
 
 	tab := workTab{ID: "host:" + h.ID, Kind: "host", HostID: h.ID}
@@ -621,11 +616,10 @@ func TestSFTPPanelCollapseKeepsConnectionUntilTabCloses(t *testing.T) {
 	if st := d.app.Hub.StatusKey(h.ID, connKey); st.Connected {
 		t.Fatal("closing the terminal tab did not disconnect the host")
 	}
-	if _, ok := d.filePanels[h.ID]; ok {
-		t.Fatal("closing the terminal tab kept the SFTP panel snapshot")
+	if d.sftpViewIf(h.ID) != nil || d.sftpWindowOpen(h.ID) {
+		t.Fatal("closing the terminal tab kept the host's SFTP window")
 	}
 }
-
 func TestDirectoryCacheScopedToHost(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
@@ -675,17 +669,16 @@ func TestSFTPDoubleClickActivatesDir(t *testing.T) {
 	defer d.app.Close()
 	h := saveHost(t, d.app, HostInput{Name: "sftp-activate", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
-	d.screen = screenHost
+	d.screen = screenSFTP
 	d.current = h.ID
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesLoaded = true
-	d.filesLoading = false
-	d.filesDir = "/"
-	d.filesHome = "/"
-	d.files = []FileEntry{{Name: "logs", Path: "/logs", IsDir: true}}
-	d.fileAt = -1
+	d.sftpHost = h.ID
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesLoading = false
+	v.filesDir = "/"
+	v.filesHome = "/"
+	v.files = []FileEntry{{Name: "logs", Path: "/logs", IsDir: true}}
+	v.fileAt = -1
 
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
@@ -693,8 +686,8 @@ func TestSFTPDoubleClickActivatesDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if d.fileAt != 0 {
-		t.Fatalf("first click selected row %d, want 0", d.fileAt)
+	if v.fileAt != 0 {
+		t.Fatalf("first click selected row %d, want 0", v.fileAt)
 	}
 	r, ok := tt.Find("logs")
 	if !ok {
@@ -705,7 +698,7 @@ func TestSFTPDoubleClickActivatesDir(t *testing.T) {
 	waitFor(t, func() bool {
 		d.uiMu.Lock()
 		defer d.uiMu.Unlock()
-		return d.filesErr != ""
+		return v.filesErr != ""
 	})
 }
 
@@ -814,16 +807,15 @@ func TestSFTPPathDraftDoesNotChangeTarget(t *testing.T) {
 	defer d.app.Close()
 	h := saveHost(t, d.app, HostInput{Name: "path-draft", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
-	d.screen = screenHost
+	d.screen = screenSFTP
 	d.current = h.ID
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesLoaded = true
-	d.filesLoading = true // keep the panel from starting a real listing
-	d.filesDir = "/srv/app"
-	d.filesPath = ""
-	d.fileAt = -1
+	d.sftpHost = h.ID
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesLoading = true // keep the window from starting a real listing
+	v.filesDir = "/srv/app"
+	v.filesPath = ""
+	v.fileAt = -1
 
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
@@ -834,11 +826,11 @@ func TestSFTPPathDraftDoesNotChangeTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Type("/tmp/not-submitted")
-	if d.filesDir != "/srv/app" {
-		t.Fatalf("typing in the path box changed the upload target to %q", d.filesDir)
+	if v.filesDir != "/srv/app" {
+		t.Fatalf("typing in the path box changed the upload target to %q", v.filesDir)
 	}
-	if d.filesPath != "/tmp/not-submitted" {
-		t.Fatalf("path draft = %q, want typed text", d.filesPath)
+	if v.filesPath != "/tmp/not-submitted" {
+		t.Fatalf("path draft = %q, want typed text", v.filesPath)
 	}
 }
 
@@ -847,17 +839,16 @@ func TestSFTPHeaderAlignsWithScrolledRows(t *testing.T) {
 	defer d.app.Close()
 	h := saveHost(t, d.app, HostInput{Name: "header-align", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
-	d.screen = screenHost
+	d.screen = screenSFTP
 	d.current = h.ID
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesLoaded = true
-	d.filesDir = "/"
-	d.filesPath = "/"
-	d.files = make([]FileEntry, 0, 40)
+	d.sftpHost = h.ID
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = "/"
+	v.filesPath = "/"
+	v.files = make([]FileEntry, 0, 40)
 	for i := 0; i < 40; i++ {
-		d.files = append(d.files, FileEntry{Name: fmt.Sprintf("file-%02d.log", i), Path: fmt.Sprintf("/file-%02d.log", i), Size: int64(512 + i*1024)})
+		v.files = append(v.files, FileEntry{Name: fmt.Sprintf("file-%02d.log", i), Path: fmt.Sprintf("/file-%02d.log", i), Size: int64(512 + i*1024)})
 	}
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
@@ -885,54 +876,44 @@ func TestSFTPPathDraftSurvivesListing(t *testing.T) {
 	defer d.app.Close()
 	h := saveHost(t, d.app, HostInput{Name: "path-race", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesDir = "/srv/app"
-	d.filesPath = "/tmp/typing"
-	d.filesLoaded = true
+	v := d.prepareSFTPView(h.ID)
+	v.filesDir = "/srv/app"
+	v.filesPath = "/tmp/typing"
+	v.filesLoaded = true
 
-	d.applyDirectory(h.ID, Directory{Path: "/srv/next", Home: "/home/mc", Parent: "/srv"})
-	if d.filesPath != "/tmp/typing" {
-		t.Fatalf("listing overwrote path draft with %q", d.filesPath)
+	d.applyDirectory(v, Directory{Path: "/srv/next", Home: "/home/mc", Parent: "/srv"})
+	if v.filesPath != "/tmp/typing" {
+		t.Fatalf("listing overwrote path draft with %q", v.filesPath)
 	}
-	d.filesPath = "/srv/next"
-	d.applyDirectory(h.ID, Directory{Path: "/srv/final", Home: "/home/mc", Parent: "/srv"})
-	if d.filesPath != "/srv/final" {
-		t.Fatalf("path did not follow the loaded directory: %q", d.filesPath)
+	v.filesPath = "/srv/next"
+	d.applyDirectory(v, Directory{Path: "/srv/final", Home: "/home/mc", Parent: "/srv"})
+	if v.filesPath != "/srv/final" {
+		t.Fatalf("path did not follow the loaded directory: %q", v.filesPath)
 	}
 }
 
 // TestSFTPNarrowPanelDropsModifiedColumn keeps the name column usable at the
 // drawer's minimum width: the 修改 column used to squeeze names to a few DIPs.
-func TestSFTPNarrowPanelDropsModifiedColumn(t *testing.T) {
+// TestSFTPWindowShowsAllColumns verifies the independent SFTP window is wide
+// enough for name, size and modified columns at the default size.
+func TestSFTPWindowShowsAllColumns(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	h := saveHost(t, d.app, HostInput{Name: "narrow-panel", Address: "127.0.0.1", Port: 22})
+	h := saveHost(t, d.app, HostInput{Name: "window-columns", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
-	d.screen = screenHost
+	d.screen = screenSFTP
 	d.current = h.ID
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesLoaded = true
-	d.filesDir = "/"
-	d.filesHome = "/"
-	d.files = []FileEntry{{Name: "deploy.log", Path: "/deploy.log", Size: 1024}}
-	d.sidePanelWidth = minRightPanelWidth
+	d.sftpHost = h.ID
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = "/"
+	v.filesHome = "/"
+	v.files = []FileEntry{{Name: "deploy.log", Path: "/deploy.log", Size: 1024}}
 
-	tt := ui.NewTester(d.rootView, 1358, 855)
+	tt := ui.NewTester(d.rootView, 980, 720)
 	frameT(d, tt)
-	if tt.HasText("修改") {
-		t.Fatalf("modified column still crowds the minimum-width panel: %v", tt.Texts())
-	}
-	if !tt.HasText("大小") {
-		t.Fatal("size column disappeared at the minimum width")
-	}
-	d.sidePanelWidth = defaultRightPanelW
-	frameT(d, tt)
-	if !tt.HasText("修改") {
-		t.Fatal("modified column missing at the default width")
+	if !tt.HasText("修改") || !tt.HasText("大小") || !tt.HasText("deploy.log") {
+		t.Fatalf("SFTP window columns missing: %v", tt.Texts())
 	}
 }
 
@@ -944,20 +925,19 @@ func TestSFTPFileListKeepsScrollPosition(t *testing.T) {
 	defer d.app.Close()
 	h := saveHost(t, d.app, HostInput{Name: "scroll-files", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
-	d.screen = screenHost
+	d.screen = screenSFTP
 	d.current = h.ID
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesLoaded = true
-	d.filesDir = "/"
-	d.filesHome = "/"
+	d.sftpHost = h.ID
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = "/"
+	v.filesHome = "/"
 	for i := 0; i < 60; i++ {
-		d.files = append(d.files, FileEntry{Name: fmt.Sprintf("file-%02d.log", i), Path: fmt.Sprintf("/file-%02d.log", i)})
+		v.files = append(v.files, FileEntry{Name: fmt.Sprintf("file-%02d.log", i), Path: fmt.Sprintf("/file-%02d.log", i)})
 	}
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
-	st := d.scrollState("files")
+	st := d.scrollState("files:" + h.ID)
 	st.ScrollTo(0, math.MaxFloat32)
 	frameT(d, tt)
 	if st.Y() <= 0 {
@@ -979,8 +959,6 @@ func TestDownloadCapturesSFTPConnection(t *testing.T) {
 	h := saveHost(t, d.app, HostInput{Name: "download-session", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
 	d.transferHold = true
-	d.filesSession = "host:s1"
-	d.filesKey = "key:s1"
 	d.enqueueDownloadAt(h, "app.tar", "/app.tar", "/tmp/app.tar", false, "host:s0", "key:s0")
 	if len(d.transfers) != 1 {
 		t.Fatalf("queued %d transfers, want 1", len(d.transfers))
@@ -999,16 +977,15 @@ func TestSFTPPathInputAllowsNormalEditing(t *testing.T) {
 	defer d.app.Close()
 	h := saveHost(t, d.app, HostInput{Name: "path-edit", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
-	d.screen = screenHost
+	d.screen = screenSFTP
 	d.current = h.ID
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesSession = h.ID
-	d.filesLoaded = true
-	d.filesLoading = true
-	d.filesDir = "/srv/app"
-	d.filesPath = "/srv/app"
-	d.files = []FileEntry{{Name: "app.log", Path: "/srv/app/app.log"}}
+	d.sftpHost = h.ID
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesLoading = true
+	v.filesDir = "/srv/app"
+	v.filesPath = "/srv/app"
+	v.files = []FileEntry{{Name: "app.log", Path: "/srv/app/app.log"}}
 
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
@@ -1030,15 +1007,15 @@ func TestSFTPPathInputAllowsNormalEditing(t *testing.T) {
 	}
 	tt.Type("opt")
 	frameT(d, tt)
-	if d.filesPath != "/opt/app" {
-		t.Fatalf("replacing a selected path fragment gave %q, want /opt/app", d.filesPath)
+	if v.filesPath != "/opt/app" {
+		t.Fatalf("replacing a selected path fragment gave %q, want /opt/app", v.filesPath)
 	}
 
 	tt.Key(0, ui.KeyEnd)
 	frameT(d, tt)
 	tt.Type("/logs")
 	frameT(d, tt)
-	if d.filesPath != "/opt/app/logs" {
-		t.Fatalf("appending to the path gave %q, want /opt/app/logs", d.filesPath)
+	if v.filesPath != "/opt/app/logs" {
+		t.Fatalf("appending to the path gave %q, want /opt/app/logs", v.filesPath)
 	}
 }

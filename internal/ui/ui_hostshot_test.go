@@ -195,13 +195,13 @@ func TestUIFTPHostShot(t *testing.T) {
 	})
 	d.reloadHosts()
 	d.openHost(h.ID)
-	d.filesHost = h.ID
-	d.filesLoaded = true
-	d.filesDir = "/home/deploy"
-	d.filesHome = "/home/deploy"
-	d.filesParent = "/"
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = "/home/deploy"
+	v.filesHome = "/home/deploy"
+	v.filesParent = "/"
 	now := time.Date(2026, 11, 22, 14, 30, 0, 0, time.Local)
-	d.files = []FileEntry{
+	v.files = []FileEntry{
 		{Name: "releases", Path: "/home/deploy/releases", IsDir: true, ModTime: now.Add(-2 * time.Hour)},
 		{Name: "shared", Path: "/home/deploy/shared", IsDir: true, ModTime: now.Add(-30 * time.Hour)},
 		{Name: "app.jar", Path: "/home/deploy/app.jar", Size: 48 << 20, ModTime: now.Add(-3 * time.Hour)},
@@ -209,7 +209,7 @@ func TestUIFTPHostShot(t *testing.T) {
 		{Name: "env.example", Path: "/home/deploy/env.example", Size: 3 << 10, ModTime: now.Add(-26 * time.Hour)},
 		{Name: "rollback.sh", Path: "/home/deploy/rollback.sh", Size: 3 << 10, ModTime: now.Add(-26 * time.Hour)},
 	}
-	d.fileAt = 3
+	v.fileAt = 3
 	writeShot(t, "/tmp/ui-ftp-host.png", d.view, 1358, 855)
 	writeShot(t, "/tmp/ui-ftp-host-1200.png", d.view, 1200, 760)
 }

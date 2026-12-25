@@ -131,7 +131,7 @@ func (d *desk) sessionForHost(hostID string) string {
 
 // openNewHostSession adds another tab to a host that is already connected.
 // Every session opens its own SSH connection, authenticates independently and
-// keeps its own PTY, emulator, status and SFTP panel.
+// keeps its own PTY, emulator and status; SFTP is a per-host window.
 func (d *desk) openNewHostSession(hostID string) {
 	h := hostSummaryOr(d, hostID)
 	base := "host:" + hostID
@@ -159,10 +159,6 @@ func (d *desk) openNewHostSession(hostID string) {
 	d.lastTermTab = id
 	d.ensureHostTab(hostID)
 	d.switchSidePanelTo(id)
-	d.resetFilePanelForSession(id, hostID)
-	if d.sidePanel == sidePanelFiles && !d.tempTargetWaiting(hostSummaryOr(d, hostID)) {
-		d.loadFiles(hostID, d.filesDir)
-	}
 	d.openTerminalInSession(hostID, id)
 }
 

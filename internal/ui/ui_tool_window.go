@@ -63,6 +63,15 @@ func toolWindowTitle(d *desk, kind string) string {
 		}
 		return "Fletra " + L("新建任务")
 	default:
+		if isSFTPToolKind(kind) {
+			hostID := sftpHostIDForKind(kind)
+			if d != nil {
+				if h, ok := d.host(hostID); ok && strings.TrimSpace(h.Address) != "" {
+					return "Fletra SFTP - " + strings.TrimSpace(h.Address)
+				}
+			}
+			return "Fletra SFTP"
+		}
 		return "Fletra"
 	}
 }
@@ -76,6 +85,10 @@ func toolWindowSize(kind string, cw, ch int) (int, int) {
 		width, height = 1120, 800
 	case toolTask:
 		width, height = 1120, 800
+	default:
+		if isSFTPToolKind(kind) {
+			width, height = 980, 720
+		}
 	}
 	if cw > 0 {
 		if w := int(float32(cw) * 0.84); w < width {
@@ -119,7 +132,20 @@ func (d *desk) showToolWindow(kind string) {
 			y = r.Y + 42
 		}
 	}
+	if isSFTPToolKind(kind) {
+		// Cascade per-host SFTP windows so two hosts do not open exactly on
+		// top of each other; the title bar IP still tells them apart.
+		open := 0
+		for other, tw := range d.toolWindows {
+			if isSFTPToolKind(other) && tw != nil && tw.Win != nil && !tw.Win.IsDestroyed() {
+				open++
+			}
+		}
+		x += 28 * (open % 6)
+		y += 28 * (open % 6)
+	}
 	tw := &toolWindow{Kind: kind, Ver: ui.NewSignal(0), ThemeKey: ""}
+	stateKey := "tool-" + strings.ReplaceAll(kind, ":", "-")
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title:     toolWindowTitle(d, kind),
 		Width:     width,
@@ -128,7 +154,7 @@ func (d *desk) showToolWindow(kind string) {
 		Y:         y,
 		MinWidth:  680,
 		MinHeight: 460,
-		StateKey:  "tool-" + kind,
+		StateKey:  stateKey,
 		Content:   ui.View(func() { d.toolWindowView(kind) }),
 	})
 	tw.Win = win
@@ -137,8 +163,16 @@ func (d *desk) showToolWindow(kind string) {
 		if d.toolWindows[kind] == tw {
 			delete(d.toolWindows, kind)
 		}
+		d.cancelOwnedDialogs(kind)
+		wasClosing := tw.Closing
 		tw.Win = nil
 		tw.Closing = false
+		// Title-bar close does not pass through the main input observer;
+		// rebuild once so dock active states and pending dialogs catch up.
+		// Programmatic closes already refresh their caller's view.
+		if !wasClosing {
+			d.update(func() {})
+		}
 	})
 	win.Show()
 	win.Focus()
@@ -183,6 +217,56 @@ func (d *desk) toolWindowOpen(kind string) bool {
 	return tw != nil && tw.Win != nil && !tw.Win.IsDestroyed()
 }
 
+// cancelOwnedDialogs clears prompts and confirmations owned by a tool window
+// that is closing, so a hidden dialog cannot stick around for a later reopen.
+func (d *desk) cancelOwnedDialogs(kind string) {
+	if kind == "" {
+		return
+	}
+	if d.prompt.Open && d.prompt.Owner == kind {
+		d.prompt.Open = false
+		d.prompt.Owner = ""
+		d.prompt.Action = nil
+	}
+	if d.confirm.Open && d.confirm.Owner == kind {
+		d.confirm.Open = false
+		d.confirm.Owner = ""
+		d.confirm.Action = nil
+		d.confirm.CheckboxFunc = nil
+	}
+}
+
+// closeToolWindow closes one secondary window and forgets it at once, so the
+// state map and title/open checks do not wait for the native close callback.
+func (d *desk) closeToolWindow(kind string) {
+	tw := d.toolWindow(kind)
+	if tw == nil {
+		return
+	}
+	delete(d.toolWindows, kind)
+	d.cancelOwnedDialogs(kind)
+	if tw.Win != nil && !tw.Win.IsDestroyed() {
+		tw.Closing = true
+		tw.Win.Close()
+	}
+	tw.Win = nil
+	tw.Closing = false
+}
+
+// refreshSFTPToolWindows rebuilds open per-host SFTP windows after a listing
+// or transfer queue changed without touching unrelated tool windows more than
+// their own refresh already does.
+func (d *desk) refreshSFTPToolWindows() {
+	if d.shuttingDown.Load() {
+		return
+	}
+	for kind := range d.toolWindows {
+		if isSFTPToolKind(kind) {
+			d.bumpToolWindow(kind)
+		}
+	}
+}
+
 func (d *desk) refreshToolWindows() bool {
 	if d.shuttingDown.Load() {
 		return false
@@ -209,6 +293,7 @@ func (d *desk) toolWindowView(kind string) {
 		return
 	}
 	applyModernTheme(d.settings.Theme, &tw.ThemeKey)
+	d.installSftpSelectionWatches()
 	d.syncToolWindowTitle(kind)
 	d.toolWindowShortcuts(kind)
 
@@ -228,6 +313,24 @@ func (d *desk) afterToolInput(kind string, ev ui.InputEvent) {
 	if typingInput(ev) {
 		if c := ui.Current(); c != nil && c.FocusTakesText() {
 			return
+		}
+	}
+	if isSFTPToolKind(kind) {
+		if v := d.sftpViewIf(sftpHostIDForKind(kind)); v != nil {
+			switch ev.Kind {
+			case ui.InputPointerDown:
+				if ev.Button == 0 {
+					v.tableActivated = false
+					v.pointerRegion = d.sftpTableDataHit(v, ev.X, ev.Y)
+				}
+				return
+			case ui.InputPointerUp:
+				if ev.Button == 0 && !ev.Canceled && v.pointerRegion != "" && !v.tableActivated {
+					v.pointerRegion = ""
+					return
+				}
+				v.pointerRegion = ""
+			}
 		}
 	}
 	switch ev.Kind {
@@ -267,11 +370,17 @@ func (d *desk) toolWindowBody(kind string) {
 		case toolTask:
 			d.taskWindowHeader()
 			d.taskView()
+		default:
+			if isSFTPToolKind(kind) {
+				d.sftpWindowContent(sftpHostIDForKind(kind))
+			}
 		}
 	})
 	if tw := d.toolWindow(kind); tw != nil {
 		d.directDialogs = true
+		d.dialogScope = kind
 		d.toolWindowDialogs()
+		d.dialogScope = ""
 		d.directDialogs = false
 	}
 }
@@ -295,6 +404,9 @@ func (d *desk) toolWindowDialogs() {
 
 func (d *desk) toolWindowShortcuts(kind string) {
 	ui.Shortcut(ui.Cmd, ui.KeyS, func() {
+		if isSFTPToolKind(kind) {
+			return
+		}
 		switch kind {
 		case toolSettings:
 			d.saveSettings(false)
@@ -309,6 +421,17 @@ func (d *desk) toolWindowShortcuts(kind string) {
 		}
 		d.bumpToolWindow(kind)
 	})
+	if isSFTPToolKind(kind) {
+		ui.Shortcut(ui.Cmd, ui.KeyR, func() {
+			hostID := sftpHostIDForKind(kind)
+			v := d.sftpViewIf(hostID)
+			if v == nil {
+				return
+			}
+			d.refreshFiles(hostID, v.filesDir)
+			d.bumpToolWindow(kind)
+		})
+	}
 }
 
 func (d *desk) flowWindowHeader() {

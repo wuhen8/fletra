@@ -9,7 +9,7 @@ func TestWindowMinimumFollowsChrome(t *testing.T) {
 	if w, h := d.windowMinimum(); w != 360 || h != 260 {
 		t.Fatalf("terminal-only minimum = %dx%d, want 360x260", w, h)
 	}
-	d.sidePanel = sidePanelFiles
+	d.sidePanel = sidePanelStats
 	if w, h := d.windowMinimum(); w != 580 || h != 440 {
 		t.Fatalf("docked drawer minimum = %dx%d, want 580x440", w, h)
 	}

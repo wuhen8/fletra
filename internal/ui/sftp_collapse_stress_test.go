@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -28,7 +29,8 @@ func TestSFTPPanelCollapseStress(t *testing.T) {
 	}
 	d.screen, d.current = screenHost, h.ID
 	d.bottomPanel = ""
-	d.sidePanel = sidePanelFiles
+	d.hostStats[h.ID] = &hostStatsState{FetchedAt: time.Now(), Data: hostStats{Host: "stress", CPUPct: 12.5}}
+	d.sidePanel = sidePanelStats
 	tt := ui.NewTester(d.rootView, 948, 440)
 	frameT(d, tt)
 	for i := 0; i < 120; i++ {
@@ -39,7 +41,7 @@ func TestSFTPPanelCollapseStress(t *testing.T) {
 		if d.sidePanel != "" {
 			t.Fatalf("iteration %d: panel %q", i, d.sidePanel)
 		}
-		d.sidePanel = sidePanelFiles
+		d.sidePanel = sidePanelStats
 		frameT(d, tt)
 	}
 }

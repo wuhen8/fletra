@@ -69,7 +69,11 @@ func (d *desk) recoverBackground(where string) {
 	if r := recover(); r != nil {
 		d.recordCrash(where, r)
 		d.update(func() {
-			d.filesLoading = false
+			for _, v := range d.sftpViews {
+				if v != nil {
+					v.filesLoading = false
+				}
+			}
 			d.notice = L("后台任务发生异常，已记录崩溃日志；可重试该操作。")
 			d.noticeErr = true
 			d.noticeAction = ""

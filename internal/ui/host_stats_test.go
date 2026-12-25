@@ -45,7 +45,9 @@ func TestHostSideRailPanels(t *testing.T) {
 	}
 	d.reloadHosts()
 	d.openHost(h.ID)
-	d.filesLoaded = true
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = "/"
 	now := time.Now()
 	d.hostStats[h.ID] = &hostStatsState{FetchedAt: now, Data: hostStats{
 		Host: "rail", OS: "Ubuntu 24.04", Kernel: "6.8", Arch: "x86_64", CPUModel: "Test CPU",
@@ -65,16 +67,19 @@ func TestHostSideRailPanels(t *testing.T) {
 		t.Fatal(err)
 	}
 	frameT(d, tt)
-	if d.sidePanel != sidePanelFiles || !tt.HasText("远程目录") {
-		t.Fatalf("SFTP panel missing: panel=%q texts=%q", d.sidePanel, tt.Texts())
+	if !d.sftpWindowOpen(h.ID) {
+		t.Fatalf("SFTP window did not open for %s", h.ID)
 	}
-	if err := clickT(d, tt, "SFTP"); err != nil {
-		t.Fatal(err)
-	}
+	// Render the SFTP window content explicitly; real builds show it in a
+	// separate native window while the main page stays on the terminal.
+	d.screen = screenSFTP
+	d.sftpHost = h.ID
 	frameT(d, tt)
-	if d.sidePanel != "" {
-		t.Fatalf("SFTP panel did not collapse: %q", d.sidePanel)
+	if !tt.HasText("远程目录") || !tt.HasText("SFTP") {
+		t.Fatalf("SFTP window missing: texts=%q", tt.Texts())
 	}
+	d.screen = screenHost
+	frameT(d, tt)
 	if err := clickT(d, tt, "主机概况"); err != nil {
 		t.Fatal(err)
 	}

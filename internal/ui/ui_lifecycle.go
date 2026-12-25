@@ -175,20 +175,14 @@ func (d *desk) appShortcuts() {
 			return
 		}
 		if hostproto.IsFTP(h.Protocol) {
-			d.refreshFiles(d.current, d.filesDir)
+			d.refreshFiles(d.current, d.prepareSFTPView(d.current).filesDir)
 			return
 		}
 		ts := d.terms[d.sessionForHost(d.current)]
 		live := d.screen == screenHost && ts != nil && ts.shellWriter() != nil
-		if live {
-			switch d.sidePanel {
-			case sidePanelFiles:
-				d.refreshFiles(d.current, d.filesDir)
-				return
-			case sidePanelStats:
-				d.loadHostStats(h, true)
-				return
-			}
+		if live && d.sidePanel == sidePanelStats {
+			d.loadHostStats(h, true)
+			return
 		}
 		d.reconnectHost(d.current)
 	}
@@ -551,11 +545,13 @@ func (d *desk) bumpSidePanel() {
 	d.syncTableSelections()
 	d.syncTextSignals()
 	d.sidePanelVer.Set(d.sidePanelVer.Get() + 1)
+	d.refreshSFTPToolWindows()
 }
 
-// updateSidePanel applies file, stat and transfer events to the SFTP/stats
-// drawer. A real window redraws that pane alone; windowless tests rebuild the
-// page as before, because they have no frame loop to schedule a frame.
+// updateSidePanel applies file, stat and transfer events to the host-overview
+// drawer and open per-host SFTP windows. A real window redraws those panes
+// alone; windowless tests rebuild the page as before, because they have no
+// frame loop to schedule a frame.
 func (d *desk) updateSidePanel(fn func()) {
 	if d.win != nil && !d.win.IsDestroyed() {
 		d.runOnUI(func() {

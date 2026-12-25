@@ -110,6 +110,7 @@ type credentialForm struct {
 
 type promptState struct {
 	Open   bool
+	Owner  string
 	Title  string
 	Label  string
 	Value  string
@@ -118,6 +119,7 @@ type promptState struct {
 
 type confirmState struct {
 	Open          bool
+	Owner         string
 	Danger        bool
 	Title         string
 	Message       string
@@ -223,6 +225,7 @@ type desk struct {
 	taskRunTimer       *time.Timer
 	batchRunTimer      *time.Timer
 	directDialogs      bool
+	dialogScope        string
 	minWindowW         int
 	minWindowH         int
 	windowLimitsQueued bool
@@ -255,13 +258,10 @@ type desk struct {
 	taskScroll      scrollPos
 	taskRightScroll scrollPos
 
-	fileSel            *ui.Signal[string]
-	fileTableEl        ui.Element
 	settingsNavEl      ui.Element
 	settingsNavSel     *ui.Signal[string]
 	settingsContentVer *ui.Signal[int]
 	settingsNavWatched bool
-	tableSelWatched    bool
 	tablePointerRegion string
 	tablePointerAction bool
 	tableActivated     bool
@@ -329,22 +329,10 @@ type desk struct {
 	currentLocal string
 	localSeq     int
 
-	filesHost        string
-	filesSession     string
-	filesKey         string
-	filesDir         string
-	filesPath        string
-	filesHome        string
-	filesParent      string
 	dirCache         map[string]directoryCacheEntry
-	files            []FileEntry
-	filesErr         string
-	filesLoading     bool
-	filesLoaded      bool
-	filesSeq         int
-	fileAt           int
-	fileBusy         string
-	filePanels       map[string]filePanelState
+	sftpViews        map[string]*sftpView
+	sftpOpen         map[string]bool
+	sftpHost         string
 	editor           *editorWindow
 	toolWindows      map[string]*toolWindow
 	detachedTabs     map[string]*detachedTabWindow
@@ -476,7 +464,6 @@ func newDesk(dir string) (*desk, error) {
 		toolWindows:       map[string]*toolWindow{},
 		settingsTab:       "terminal",
 		screen:            screenLocal,
-		fileAt:            -1,
 	}
 	d.settings = app.Store.Settings()
 	SetLanguage(d.settings.Language)

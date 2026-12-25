@@ -34,18 +34,19 @@ func TestUISFTPQueueShot(t *testing.T) {
 	h := saveHost(t, d.app, HostInput{Name: "prod-web-1", Address: "10.0.0.11", Port: 22, Username: "deploy", AuthMode: AuthPassword, Password: "x", PasswordChanged: true, Group: "web"})
 	d.reloadHosts()
 	d.openHost(h.ID)
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesLoaded = true
-	d.filesDir = "/home/deploy/releases"
-	d.filesHome = "/home/deploy"
-	d.filesParent = "/home/deploy"
-	d.files = []FileEntry{
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = "/home/deploy/releases"
+	v.filesHome = "/home/deploy"
+	v.filesParent = "/home/deploy"
+	v.files = []FileEntry{
 		{Name: "current", Path: "/home/deploy/releases/current", IsDir: true},
 		{Name: "app.jar", Path: "/home/deploy/releases/app.jar", Size: 48 << 20},
 		{Name: "deploy.log", Path: "/home/deploy/releases/deploy.log", Size: 12 << 10},
 	}
 	d.status[h.ID] = "connected"
+	d.screen = screenSFTP
+	d.sftpHost = h.ID
 	d.transfers = []*transferTask{
 		{ID: 1, Kind: transferUpload, HostID: h.ID, HostName: "prod-web-1", Title: "release.tar.gz", RemoteDir: "/var/www", Status: transferRunning, Total: 48 << 20, Done: 21 << 20, SpeedBPS: 6 << 20, Current: "release.tar.gz"},
 		{ID: 2, Kind: transferDownload, HostID: h.ID, HostName: "prod-web-1", Title: "access.log", LocalPath: "/tmp/access.log", Status: transferPaused, Total: 120 << 20, Done: 74 << 20},

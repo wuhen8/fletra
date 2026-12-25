@@ -18,21 +18,6 @@ type directoryCacheEntry struct {
 	At  time.Time
 }
 
-// filePanelState is the part of one host's SFTP panel worth keeping while the
-// user looks at another tab. Hiding the panel or switching tabs must not make
-// the next visit jump back to the login directory.
-type filePanelState struct {
-	HostID  string
-	Session string
-	Dir     string
-	Home    string
-	Parent  string
-	Files   []FileEntry
-	Err     string
-	Loaded  bool
-	At      int
-}
-
 // editorDragState tracks a press on the editor's title bar. Buttons inside the
 // bar keep working because a drag only starts after the pointer moves.
 type editorDragState struct {
@@ -155,43 +140,50 @@ func localDownloadName(name string) string {
 }
 
 func (d *desk) filesTab(h HostSummary) {
+	d.filesTabView(h, d.prepareSFTPView(h.ID))
+}
+
+// filesTabView draws one host's file manager. Every host owns a separate
+// sftpView, so two independent SFTP windows can browse different directories
+// and load listings concurrently without touching each other's state.
+func (d *desk) filesTabView(h HostSummary, v *sftpView) {
 	waiting := d.tempTargetWaiting(h)
-	if !d.filesLoaded && !d.filesLoading && !waiting {
-		d.loadFiles(h.ID, d.filesDir)
+	if !v.filesLoaded && !v.filesLoading && !waiting {
+		d.loadFiles(h.ID, v.filesDir)
 	}
-	reserve := d.transferQueueReserve()
+	reserve := d.transferQueueReserveFor(h.ID)
 	root := ui.Column().Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinHeight(0), s.Width(s.Fill), s.Gap(8))
 	root.Children(func() {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 			upBtn := iconButton(iconArrowLeft, L("上级目录"))
 			upBtn.OnClick(func() {
-				if d.filesParent == "" {
+				if v.filesParent == "" {
 					return
 				}
-				d.loadFiles(h.ID, d.filesParent)
+				d.loadFiles(h.ID, v.filesParent)
 			})
 			iconButton(iconHome, L("主目录")).OnClick(func() {
-				d.loadFiles(h.ID, d.filesHome)
+				d.loadFiles(h.ID, v.filesHome)
 			})
-			input := d.textField(&d.filesPath)
+			input := d.textField(&v.filesPath)
 			input.Placeholder("/var/www").Style(s.Height(34), s.Font("monospace"), s.Width(s.Fill)).Label(L("远程目录"))
 			input.OnSubmit(func() {
-				target := strings.TrimSpace(d.filesPath)
+				target := strings.TrimSpace(v.filesPath)
 				if target == "" {
-					d.filesPath = d.filesDir
+					v.filesPath = v.filesDir
 					return
 				}
 				d.loadFiles(h.ID, target)
 			})
 			iconButton(iconRefresh, L("刷新（⌘/Ctrl+R）")).OnClick(func() {
-				d.refreshFiles(h.ID, d.filesDir)
+				d.refreshFiles(h.ID, v.filesDir)
 			})
-			if d.filesLoading {
+			if v.filesLoading {
 				ui.Spinner().Style(s.Width(13), s.Height(13)).Label(L("正在加载目录"))
 			}
 		})
 
-		if waiting && !d.filesLoading {
+		if waiting && !v.filesLoading {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(22), s.Gap(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 				ui.Row().Style(s.Width(44), s.Height(44), s.Radius(22), s.Background(s.Palette.Accent.Alpha(0.1)), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Spinner().Style(s.Width(20), s.Height(20))
@@ -212,17 +204,17 @@ func (d *desk) filesTab(h HostSummary) {
 				d.newFolder(h)
 			})
 		})
-		if d.filesErr != "" {
+		if v.filesErr != "" {
 			ui.Row().Style(s.Padding(9, 10), s.Gap(8), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
 				Danger.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(s.Palette.
 				Danger.Alpha(0.25))).Children(func() {
 				ui.Icon(iconAlert).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Danger))
-				ui.Text(d.filesErr).Style(s.FontSize(11), s.TextColor(s.Palette.Danger), s.Grow(1))
-				if d.isTempHost(h.ID) && isAuthError(d.filesErr) {
+				ui.Text(v.filesErr).Style(s.FontSize(11), s.TextColor(s.Palette.Danger), s.Grow(1))
+				if d.isTempHost(h.ID) && isAuthError(v.filesErr) {
 					ui.Text(L("请在本地终端重新执行 ssh 并输入密码")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 				}
 				iconButton(iconX, L("关闭")).OnClick(func() {
-					d.filesErr = ""
+					v.filesErr = ""
 				})
 			})
 		}
@@ -237,37 +229,37 @@ func (d *desk) filesTab(h HostSummary) {
 			}))
 		card.OnFileDrop(func(files []string) {
 			if len(files) > 0 {
-				d.startUploadTo(h, d.filesDir, files)
+				d.startUploadTo(h, v.filesDir, files)
 			}
 		})
 		card.OnFileDragOver(func(in bool) { dropOver.Set(in) })
 		card.ContextMenu(func(m *ui.Menu) {
 			m.Item(L("新建文件")).OnClick(func() {
-				d.newFile(h, d.filesDir)
+				d.newFile(h, v.filesDir)
 			})
 			m.Item(L("新建文件夹")).OnClick(func() {
 				d.newFolder(h)
 			})
 			m.Separator()
 			m.Item(L("刷新目录")).OnClick(func() {
-				d.refreshFiles(h.ID, d.filesDir)
+				d.refreshFiles(h.ID, v.filesDir)
 			})
 		})
 		card.Children(func() {
-			if d.filesLoading && len(d.files) == 0 {
+			if v.filesLoading && len(v.files) == 0 {
 				ui.Column().Style(s.Padding(30), s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Spinner().Style(s.Width(20), s.Height(20))
 					ui.Text(L("正在加载目录")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 				})
 				return
 			}
-			if len(d.files) == 0 {
-				if d.filesErr != "" {
+			if len(v.files) == 0 {
+				if v.filesErr != "" {
 					ui.Column().Style(s.Padding(30), s.Gap(8), s.Align(s.Center)).Children(func() {
 						ui.Icon(iconAlert).Style(s.Width(26), s.Height(26), s.TextColor(s.Palette.Danger))
 						ui.Text(L("无法列出这个目录")).Style(s.FontSize(13), s.FontWeight(s.Bold))
 						ui.Button(L("重试")).OnClick(func() {
-							d.refreshFiles(h.ID, d.filesDir)
+							d.refreshFiles(h.ID, v.filesDir)
 						})
 					})
 					return
@@ -279,23 +271,19 @@ func (d *desk) filesTab(h HostSummary) {
 				})
 				return
 			}
-			files := d.files
+			files := v.files
 			cols := []struct {
-				title  string
-				width  float32
-				align  s.Alignment
-				hidden bool
+				title string
+				width float32
+				align s.Alignment
 			}{
 				{title: L("名称"), align: s.Start},
 				{title: L("大小"), width: 64, align: s.End},
-				{title: L("修改"), width: 96, align: s.Start, hidden: d.sidePanelWidth < 320},
+				{title: L("修改"), width: 96, align: s.Start},
 			}
 			visible := make([]int, 0, len(cols))
 			nativeCols := make([]ui.TableColumn, 0, len(cols))
 			for i, col := range cols {
-				if col.hidden {
-					continue
-				}
 				visible = append(visible, i)
 				nativeCols = append(nativeCols, ui.TableColumn{
 					Title: col.title, Width: col.width, Align: col.align, Fixed: true,
@@ -312,14 +300,14 @@ func (d *desk) filesTab(h HostSummary) {
 			table := ui.Table(files, func(e FileEntry) string { return e.Path }, nativeCols, func(e FileEntry, vcol int) {
 				d.withViewLock(func() { d.fileTableCell(visible, e, vcol) })
 			})
-			table.Select(d.fileTableSelection()).
+			table.Select(d.fileTableSelectionFor(v)).
 				RowHeight(36).
 				RoundRows().
 				RowLabel(func(e FileEntry) string { return e.Name })
 			table.Rows.KeepAccent().
 				SelectionColor(s.Palette.Accent.Alpha(0.18)).
 				SelectionTextColor(s.Palette.Text)
-			table.Rows.TrackScroll(d.scrollState("files"))
+			table.Rows.TrackScroll(d.scrollState("files:" + h.ID))
 			table.DragRows(func(rows []int) any {
 				var picked []FileEntry
 				for _, row := range rows {
@@ -337,7 +325,7 @@ func (d *desk) filesTab(h HostSummary) {
 				if row < 0 {
 					return
 				}
-				d.fileAt = row
+				v.fileAt = row
 				if e.IsDir {
 					m.Item(L("新建文件")).OnClick(func() {
 						d.newFile(h, e.Path)
@@ -382,13 +370,14 @@ func (d *desk) filesTab(h HostSummary) {
 			})
 			table.OnActivate(func(e FileEntry) {
 				d.tableActivated = true
+				v.tableActivated = true
 				if e.IsDir {
 					d.loadFiles(h.ID, e.Path)
 				} else {
 					d.openFileEditor(h, e)
 				}
 			})
-			d.fileTableEl = table.Element
+			v.fileTableEl = table.Element
 			table.Style(s.Grow(1))
 		})
 		d.remoteDownloadDrop(h)

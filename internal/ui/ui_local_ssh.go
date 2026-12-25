@@ -47,7 +47,7 @@ func (d *desk) applyLocalSSHCommand(ls *localSession, line string) {
 	h := d.buildTempHost(ls, target)
 	id := h.ID
 	if cur, ok := d.host(ls.HostID); ok && d.isTempHost(ls.HostID) && cur.Address == h.Address && cur.Port == h.Port && cur.Username == h.Username {
-		d.openLocalSidePanel(ls, cur)
+		d.openLocalSFTP(ls, cur)
 		d.watchLocalControl(ls, cur.ID)
 		return
 	}
@@ -58,7 +58,7 @@ func (d *desk) applyLocalSSHCommand(ls *localSession, line string) {
 	ls.Title = L("本地 SSH") + " · " + target.Display()
 	d.ensureLocalTab(ls.ID, ls.Title)
 	cur, _ := d.host(id)
-	d.openLocalSidePanel(ls, cur)
+	d.openLocalSFTP(ls, cur)
 	d.watchLocalControl(ls, id)
 }
 
@@ -82,9 +82,13 @@ func (d *desk) watchLocalControl(ls *localSession, hostID string) {
 				return
 			}
 			d.app.Store.SetTempControl(hostID, socket)
-			d.filesLoaded = false
-			if d.sidePanel == sidePanelFiles {
-				d.loadFiles(hostID, d.filesDir)
+			v := d.sftpViewIf(hostID)
+			if v == nil {
+				return
+			}
+			v.filesLoaded = false
+			if d.sftpWindowOpen(hostID) {
+				d.loadFiles(hostID, v.filesDir)
 			}
 		})
 	}()
@@ -119,23 +123,15 @@ func (d *desk) buildTempHost(ls *localSession, target localssh.Target) HostConfi
 	}
 }
 
-func (d *desk) openLocalSidePanel(ls *localSession, h HostSummary) {
+// openLocalSFTP opens the temporary target's own SFTP window. A new ssh
+// command gets a new host ID, hence a new window; repeating the same target
+// raises the existing window. Until the control socket appears the window
+// shows the waiting state.
+func (d *desk) openLocalSFTP(ls *localSession, h HostSummary) {
 	if ls == nil || h.ID == "" {
 		return
 	}
-	// A new ssh command means a new SFTP session: show the file panel even
-	// if the previous target was showing host stats.
-	d.sidePanel = sidePanelFiles
-	d.resetFilePanelForHost(h.ID)
-	if d.tempTargetWaiting(h) {
-		return
-	}
-	switch d.sidePanel {
-	case sidePanelFiles:
-		d.loadFiles(h.ID, d.filesDir)
-	case sidePanelStats:
-		d.loadHostStats(h, true)
-	}
+	d.openSFTPWindow(h)
 }
 
 // clearLocalTarget drops the one-off target of a local terminal, its side
@@ -164,8 +160,8 @@ func (d *desk) clearLocalTarget(ls *localSession) {
 	delete(d.hostStats, id)
 	delete(d.status, id)
 	delete(d.connInfo, id)
-	d.dropFilePanel(id)
-	if d.sidePanel == sidePanelFiles || d.sidePanel == sidePanelStats {
+	d.dropSFTPView(id)
+	if d.sidePanel == sidePanelStats {
 		d.closeSidePanel()
 	}
 }

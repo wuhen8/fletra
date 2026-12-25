@@ -46,16 +46,12 @@ func (d *desk) openHost(id string) {
 	} else {
 		d.lastTermTab = "host:" + id
 	}
-	d.resetFilePanelForHost(id)
 	delete(d.connInfo, id)
 	if ts := d.terms[d.currentSession]; ts != nil {
 		ts.wantFocus = true
 		if ts.connInfo.Ok {
 			d.connInfo[id] = ts.connInfo
 		}
-	}
-	if d.sidePanel == "files" && !d.filesLoaded {
-		d.loadFiles(id, d.filesDir)
 	}
 }
 

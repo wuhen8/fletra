@@ -32,10 +32,10 @@ func (d *desk) hostView() {
 }
 
 // dockedTerminalWorkspace is the right-hand dock shared by host and local
-// terminals. The terminal is the first Split pane and the SFTP/stats drawer is
-// the second; the divider is a real, draggable boundary. This is deliberately
+// terminals. The terminal is the first Split pane and the host-overview
+// drawer is the second; the divider is a real, draggable boundary. This is deliberately
 // not an overlay: the drawer takes its own column, the terminal keeps its left
-// origin and gives up columns on the right, exactly like Motty's file dock.
+// origin and gives up columns on the right, exactly like Motty's side dock.
 func (d *desk) dockedTerminalWorkspace(h HostSummary, terminal func()) {
 	if d.sidePanelWidth < minRightPanelWidth {
 		d.sidePanelWidth = defaultRightPanelW

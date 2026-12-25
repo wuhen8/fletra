@@ -7,14 +7,8 @@ import (
 	"github.com/wuhen8/fletra/internal/hostproto"
 )
 
-const (
-	sidePanelFiles = "files"
-	sidePanelStats = "stats"
-)
-
-// switchSidePanelTo gives every terminal tab its own drawer state. A tab that
-// has SFTP or host stats open must not make the same drawer appear on the next
-// tab; switching back restores exactly what that tab had before.
+// switchSidePanelTo gives every terminal tab its own stats drawer state.
+// SFTP lives in its own per-host windows, so only host overview is tab-bound.
 func (d *desk) switchSidePanelTo(tabID string) {
 	if d.sidePanelByTab == nil {
 		d.sidePanelByTab = map[string]string{}
@@ -41,66 +35,35 @@ func (d *desk) forgetSidePanel(tabID string) {
 	}
 }
 
-// closeSidePanel hides the drawer and invalidates any directory listing that
-// is still in flight. A late SFTP callback must not mutate the file panel
-// after the drawer has been closed; reopening starts a fresh request.
+// closeSidePanel hides the host overview drawer. SFTP windows are separate
+// native windows and are closed by their own title-bar close button.
 func (d *desk) closeSidePanel() {
-	if d.sidePanel == "" {
-		return
-	}
 	d.sidePanel = ""
-	d.filesSeq++
-	d.filesLoading = false
 }
 
-// sidePanelView draws the drawer left of the icon rail. The rail itself stays
-// visible while the panel is open so the same icon can close it again. The
-// caller docks the panel as the second Split pane: opening it takes width from
-// the terminal's right edge, never from its left origin, and the divider lets
-// the user trade terminal columns for panel width.
+// sidePanelView draws the host overview drawer left of the icon rail. The
+// caller docks the panel as the second Split pane so opening it takes width
+// from the terminal's right edge and the divider stays draggable.
 func (d *desk) sidePanelView(h HostSummary) ui.Element {
-	title := "SFTP"
-	if hostproto.IsFTP(h.Protocol) {
-		title = "FTP"
-	}
+	title := L("主机概况")
+	subtitle := L("连接身份与 CPU、内存、磁盘、网络")
 	if hostproto.IsAgent(h.Protocol) {
 		title = L("Agent 概况")
+		subtitle = L("MQTT 状态、CPU、内存与网络")
 	}
-	subtitle := hostdisplay.ProtocolLine(h)
-	if d.sidePanel == sidePanelStats {
-		if hostproto.IsAgent(h.Protocol) {
-			title = L("Agent 概况")
-			subtitle = L("MQTT 状态、CPU、内存与网络")
-		} else {
-			title = L("主机概况")
-			subtitle = L("连接身份与 CPU、内存、磁盘、网络")
-		}
-	} else {
-		if d.isTempHost(h.ID) {
-			subtitle = L("临时 SSH") + " · " + hostdisplay.ProtocolLine(h)
-		}
-		if d.filesLoading {
-			subtitle += L(" · 读取中…")
-		} else if d.fileBusy != "" {
-			subtitle += " · " + d.fileBusy
-		} else if d.sidePanel == sidePanelFiles && d.tempTargetWaiting(h) {
-			subtitle += L(" · 等待连接")
-		}
+	if !hostproto.IsAgent(h.Protocol) {
+		subtitle = hostdisplay.ProtocolLine(h) + " · " + subtitle
 	}
 	return ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background), s.BorderColor(s.Palette.
 		Border), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 		ui.Row().Style(s.Padding(10, 10, 8, 10), s.Gap(6), s.Align(s.Center), s.BorderColor(s.Palette.
 			Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
-			if d.sidePanel == sidePanelFiles {
-				ui.Icon(iconTransfer).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
-			} else {
-				ui.Icon(iconActivity).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
-			}
+			ui.Icon(iconActivity).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Accent))
 			ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
 				ui.Text(title).Style(s.FontSize(12), s.FontWeight(s.Bold), s.SingleLine(true))
 				ui.Text(subtitle).Style(s.FontSize(9), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 			})
-			if d.sidePanel == sidePanelStats && hostproto.IsSSH(h.Protocol) {
+			if hostproto.IsSSH(h.Protocol) {
 				iconButton(iconRefresh, L("刷新主机概况")).OnClick(func() {
 					d.loadHostStats(h, true)
 				})
@@ -110,15 +73,10 @@ func (d *desk) sidePanelView(h HostSummary) ui.Element {
 			})
 		})
 		ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Padding(10)).Children(func() {
-			switch d.sidePanel {
-			case sidePanelFiles:
-				d.filesTab(h)
-			case sidePanelStats:
-				if hostproto.IsAgent(h.Protocol) {
-					d.agentStatsPanel(h)
-				} else {
-					d.statsPanel(h)
-				}
+			if hostproto.IsAgent(h.Protocol) {
+				d.agentStatsPanel(h)
+			} else {
+				d.statsPanel(h)
 			}
 		})
 	})

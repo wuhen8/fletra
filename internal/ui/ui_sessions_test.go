@@ -218,10 +218,7 @@ func TestClosingOneHostSessionKeepsTheOtherAlive(t *testing.T) {
 	d.status[h.ID] = "connected"
 	d.current = h.ID
 	d.currentSession = h.ID
-	if d.filePanels == nil {
-		d.filePanels = map[string]filePanelState{}
-	}
-	d.filePanels[h.ID] = filePanelState{}
+	d.prepareSFTPView(h.ID).filesDir = "/srv/shared"
 	d.openHostDoubleClick(h)
 
 	// Closing the active extra tab must close only that shell.
@@ -246,8 +243,8 @@ func TestClosingOneHostSessionKeepsTheOtherAlive(t *testing.T) {
 	if d.terms[extraID] != nil {
 		t.Fatal("closed session state was not removed")
 	}
-	if _, ok := d.filePanels[h.ID]; !ok {
-		t.Fatal("closing one session dropped the shared SFTP panel")
+	if d.sftpViewIf(h.ID) == nil || d.sftpViewIf(h.ID).filesDir != "/srv/shared" {
+		t.Fatal("closing one session dropped the host's SFTP view")
 	}
 
 	// Closing the primary while the extra remains must not mark the host
@@ -289,8 +286,8 @@ func TestClosingOneHostSessionKeepsTheOtherAlive(t *testing.T) {
 	if len(d.tabs) != 0 {
 		t.Fatalf("tabs after last close = %+v", d.tabs)
 	}
-	if _, ok := d.filePanels[h.ID]; ok {
-		t.Fatal("last session close kept the SFTP panel snapshot")
+	if d.sftpViewIf(h.ID) != nil {
+		t.Fatal("last session close kept the host's SFTP view")
 	}
 }
 
@@ -335,7 +332,7 @@ func TestHostSessionsUseIndependentSFTPConnections(t *testing.T) {
 	}
 }
 
-func TestSFTPPanelsAreScopedToSessions(t *testing.T) {
+func TestSFTPViewRebindsAcrossHostSessions(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	h := saveHost(t, d.app, HostInput{Name: "session-files", Address: "10.0.0.45", Port: 22, AuthMode: AuthAuto})
@@ -351,34 +348,30 @@ func TestSFTPPanelsAreScopedToSessions(t *testing.T) {
 	d.currentSession = h.ID
 	d.status[h.ID] = "connected"
 
-	d.resetFilePanelForSession(h.ID, h.ID)
-	d.filesLoaded = true
-	d.filesDir = "/srv/primary"
-	d.filesHome = "/srv"
+	v := d.prepareSFTPView(h.ID)
+	if v.filesSession != h.ID || v.filesKey != sessionConnKey(h.ID, h.ID) {
+		t.Fatalf("primary binding = session %q key %q", v.filesSession, v.filesKey)
+	}
+	v.filesLoaded = true
+	v.filesDir = "/srv/primary"
+	v.filesHome = "/srv"
+	v.files = []FileEntry{{Name: "a.txt", Path: "/srv/primary/a.txt"}}
 
-	d.resetFilePanelForSession(extraID, h.ID)
-	if d.filesLoaded || d.filesDir != "" {
-		t.Fatalf("extra session inherited the primary directory: loaded=%v dir=%q", d.filesLoaded, d.filesDir)
+	primaryTab := d.tabs[0]
+	d.closeTabsNow([]workTab{primaryTab})
+	if v.filesKey != "" || v.filesLoaded || v.filesDir != "/srv/primary" || v.files != nil {
+		t.Fatalf("closing the bound session did not reset the view: %+v", v)
 	}
-	if d.filesKey != sessionConnKey(h.ID, extraID) {
-		t.Fatalf("extra session key = %q", d.filesKey)
+	rebound := d.prepareSFTPView(h.ID)
+	if rebound != v {
+		t.Fatal("rebinding replaced the host's SFTP view")
 	}
-	d.filesLoaded = true
-	d.filesDir = "/srv/extra"
-
-	d.resetFilePanelForSession(h.ID, h.ID)
-	if d.filesDir != "/srv/primary" || !d.filesLoaded {
-		t.Fatalf("primary session directory was not restored: loaded=%v dir=%q", d.filesLoaded, d.filesDir)
-	}
-	if d.filesKey != sessionConnKey(h.ID, h.ID) {
-		t.Fatalf("primary session key = %q", d.filesKey)
+	if rebound.filesSession != extraID || rebound.filesKey != sessionConnKey(h.ID, extraID) {
+		t.Fatalf("rebound = session %q key %q, want %q", rebound.filesSession, rebound.filesKey, extraID)
 	}
 
-	d.closeHostSessionTab(workTab{ID: extraID, Kind: "host", HostID: h.ID, Session: extraID})
-	if _, ok := d.filePanels[extraID]; ok {
-		t.Fatal("closing the extra session kept its SFTP panel snapshot")
-	}
-	if _, ok := d.filePanels[h.ID]; !ok {
-		t.Fatal("closing the extra session removed the primary SFTP panel snapshot")
+	d.closeTabsNow([]workTab{d.tabs[0]})
+	if d.sftpViewIf(h.ID) != nil {
+		t.Fatal("closing the host's last session kept its SFTP view")
 	}
 }

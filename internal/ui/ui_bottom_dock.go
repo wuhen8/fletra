@@ -34,7 +34,7 @@ func (d *desk) toggleBottomPanel(panel string) {
 		d.bottomPanel = ""
 		return
 	}
-	// A bottom list and the right-hand file/stats drawer are both working
+	// A bottom list and the right-hand host-overview drawer are both working
 	// surfaces; showing one folds the other so the terminal keeps its space.
 	if d.sidePanel != "" {
 		d.closeSidePanel()
@@ -138,8 +138,18 @@ func (d *desk) bottomDock() {
 				d.invalidate()
 			})
 			ui.Row().Style(s.Grow(1))
-			dockButton(iconTransfer, d.sidePanel == sidePanelFiles, L("SFTP"), L("展开 SFTP 文件"), func() {
-				d.toggleDockSidePanel(sidePanelFiles)
+			sftpOpen := false
+			if h, ok := d.activeHostForTools(); ok {
+				sftpOpen = d.sftpWindowOpen(h.ID)
+			}
+			dockButton(iconTransfer, sftpOpen, L("SFTP"), L("打开 SFTP 窗口"), func() {
+				h, ok := d.activeHostForTools()
+				if !ok {
+					d.toast(L("请先连接一台主机，再打开 SFTP 或主机概况"))
+					d.invalidate()
+					return
+				}
+				d.openSFTPWindow(h)
 				d.invalidate()
 			})
 			dockButton(iconActivity, d.sidePanel == sidePanelStats, L("主机概况"), L("展开主机概况"), func() {
@@ -485,10 +495,6 @@ func (d *desk) toggleDockSidePanel(panel string) {
 		d.toast(L("请先连接一台主机，再打开 SFTP 或主机概况"))
 		return
 	}
-	if panel == sidePanelFiles && hostproto.IsAgent(h.Protocol) {
-		d.toast(L("Agent 主机不支持 SFTP；请使用 SSH 主机。"))
-		return
-	}
 	if d.screen == screenTerms {
 		d.openHost(h.ID)
 	}
@@ -500,15 +506,7 @@ func (d *desk) toggleDockSidePanel(panel string) {
 		}
 		d.sidePanelByTab[d.sidePanelTab] = panel
 	}
-	switch panel {
-	case sidePanelFiles:
-		d.resetFilePanelForHost(h.ID)
-		if !d.tempTargetWaiting(h) && !d.filesLoaded {
-			d.loadFiles(h.ID, d.filesDir)
-		}
-	case sidePanelStats:
-		if hostproto.IsSSH(h.Protocol) {
-			d.loadHostStats(h, true)
-		}
+	if panel == sidePanelStats && hostproto.IsSSH(h.Protocol) {
+		d.loadHostStats(h, true)
 	}
 }

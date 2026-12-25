@@ -31,12 +31,15 @@ func validRemoteEntryName(name string) bool {
 }
 
 func (d *desk) newFile(h HostSummary, dir string) {
+	v := d.prepareSFTPView(h.ID)
 	if dir == "" {
-		dir = d.filesDir
+		dir = v.filesDir
 	}
-	connKey := d.filesKey
+	connKey := v.filesKey
+	owner := d.sftpDialogOwner(h.ID)
 	d.prompt = promptState{
 		Open:  true,
+		Owner: owner,
 		Title: L("新建文件"),
 		Label: L("文件名"),
 		Action: func(name string) {
@@ -61,22 +64,23 @@ func (d *desk) newFile(h HostSummary, dir string) {
 					}
 					d.toast(L("文件已创建"))
 					d.invalidateDirectoryCache(h.ID)
-					if path.Clean(dir) == path.Clean(d.filesDir) {
-						d.loadFiles(h.ID, d.filesDir)
+					if cur := d.sftpViewIf(h.ID); cur == v && path.Clean(dir) == path.Clean(v.filesDir) {
+						d.loadFiles(h.ID, v.filesDir)
 					}
 				})
 			}()
 		},
 	}
 	d.invalidateModals()
-
 }
 
 func (d *desk) newFolder(h HostSummary) {
-	dir := d.filesDir
-	connKey := d.filesKey
+	v := d.prepareSFTPView(h.ID)
+	dir := v.filesDir
+	connKey := v.filesKey
 	d.prompt = promptState{
 		Open:  true,
+		Owner: d.sftpDialogOwner(h.ID),
 		Title: L("新建文件夹"),
 		Label: L("文件夹名称"),
 		Action: func(name string) {
@@ -101,19 +105,22 @@ func (d *desk) newFolder(h HostSummary) {
 					}
 					d.toast(L("文件夹已创建"))
 					d.invalidateDirectoryCache(h.ID)
-					d.loadFiles(h.ID, d.filesDir)
+					if cur := d.sftpViewIf(h.ID); cur == v {
+						d.loadFiles(h.ID, v.filesDir)
+					}
 				})
 			}()
 		},
 	}
 	d.invalidateModals()
-
 }
 
 func (d *desk) renameFile(h HostSummary, e FileEntry) {
-	connKey := d.filesKey
+	v := d.prepareSFTPView(h.ID)
+	connKey := v.filesKey
 	d.prompt = promptState{
 		Open:  true,
+		Owner: d.sftpDialogOwner(h.ID),
 		Title: L("重命名"),
 		Label: L("新名称"),
 		Value: e.Name,
@@ -139,20 +146,23 @@ func (d *desk) renameFile(h HostSummary, e FileEntry) {
 					}
 					d.toast(L("已重命名"))
 					d.invalidateDirectoryCache(h.ID)
-					d.loadFiles(h.ID, d.filesDir)
+					if cur := d.sftpViewIf(h.ID); cur == v {
+						d.loadFiles(h.ID, v.filesDir)
+					}
 				})
 			}()
 		},
 	}
 	d.invalidateModals()
-
 }
 
 func (d *desk) deleteFile(h HostSummary, e FileEntry) {
-	connKey := d.filesKey
+	v := d.prepareSFTPView(h.ID)
+	connKey := v.filesKey
 	d.confirm = confirmState{
 		Danger:  true,
 		Open:    true,
+		Owner:   d.sftpDialogOwner(h.ID),
 		Title:   L("删除 “") + e.Name + "”？",
 		Message: ternary(e.IsDir, L("文件夹及其全部内容会被递归删除，此操作无法撤销。"), L("这个文件会被永久删除，此操作无法撤销。")),
 		Action: func() {
@@ -168,17 +178,18 @@ func (d *desk) deleteFile(h HostSummary, e FileEntry) {
 					}
 					d.toast(L("已删除"))
 					d.invalidateDirectoryCache(h.ID)
-					d.loadFiles(h.ID, d.filesDir)
+					if cur := d.sftpViewIf(h.ID); cur == v {
+						d.loadFiles(h.ID, v.filesDir)
+					}
 				})
 			}()
 		},
 	}
 	d.invalidateModals()
-
 }
 
 func (d *desk) promptView() {
-	if !d.prompt.Open {
+	if !d.prompt.Open || !d.modalInScope(d.prompt.Owner) {
 		return
 	}
 	d.modalCard(modalOptions{Open: &d.prompt.Open, Width: 440, Title: d.prompt.Title}, func() {
@@ -207,6 +218,7 @@ func (d *desk) runPrompt() {
 	value := d.prompt.Value
 	d.closeModal(&d.prompt.Open)
 	d.prompt.Action = nil
+	d.prompt.Owner = ""
 	d.syncModalSignals()
 	if action != nil {
 		action(value)
@@ -226,7 +238,7 @@ func (d *desk) focusEditorAfterDialog() {
 }
 
 func (d *desk) confirmView() {
-	if !d.confirm.Open {
+	if !d.confirm.Open || !d.modalInScope(d.confirm.Owner) {
 		return
 	}
 	label := d.confirm.ConfirmLabel
@@ -252,6 +264,7 @@ func (d *desk) confirmView() {
 			d.confirm.Action = nil
 			d.confirm.CheckboxFunc = nil
 			d.confirm.FromEditor = false
+			d.confirm.Owner = ""
 			if fromEditor {
 				d.focusEditorAfterDialog()
 			}
@@ -264,6 +277,7 @@ func (d *desk) confirmView() {
 			d.confirm.Action = nil
 			d.confirm.CheckboxFunc = nil
 			d.confirm.FromEditor = false
+			d.confirm.Owner = ""
 			if checkbox != nil {
 				checkbox(checked)
 			}

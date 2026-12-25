@@ -7,22 +7,22 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func TestSFTPPanelXCollapseStates(t *testing.T) {
+func TestSFTPWindowStates(t *testing.T) {
 	cases := []struct {
 		name string
-		prep func(d *desk, h HostSummary)
+		prep func(v *sftpView)
 		w, h int
 	}{
-		{"empty", func(d *desk, h HostSummary) { d.filesLoaded = true }, 1200, 820},
-		{"loaded", func(d *desk, h HostSummary) {
-			d.filesLoaded = true
-			d.files = []FileEntry{{Name: "a", Path: "/root/a"}, {Name: "dir", Path: "/root/dir", IsDir: true}}
+		{"empty", func(v *sftpView) { v.filesLoaded = true }, 1200, 820},
+		{"loaded", func(v *sftpView) {
+			v.filesLoaded = true
+			v.files = []FileEntry{{Name: "a", Path: "/root/a"}, {Name: "dir", Path: "/root/dir", IsDir: true}}
 		}, 1200, 820},
-		{"loading", func(d *desk, h HostSummary) { d.filesLoading = true }, 1200, 820},
-		{"error", func(d *desk, h HostSummary) { d.filesLoaded = true; d.filesErr = "boom" }, 1200, 820},
-		{"bad-row", func(d *desk, h HostSummary) { d.filesLoaded = true; d.fileAt = 9 }, 1200, 820},
-		{"narrow", func(d *desk, h HostSummary) { d.filesLoaded = true; d.files = []FileEntry{{Name: "a", Path: "/a"}} }, 608, 300},
-		{"wide", func(d *desk, h HostSummary) { d.filesLoaded = true }, 1800, 1000},
+		{"loading", func(v *sftpView) { v.filesLoading = true }, 1200, 820},
+		{"error", func(v *sftpView) { v.filesLoaded = true; v.filesErr = "boom" }, 1200, 820},
+		{"bad-row", func(v *sftpView) { v.filesLoaded = true; v.fileAt = 9 }, 1200, 820},
+		{"narrow", func(v *sftpView) { v.filesLoaded = true; v.files = []FileEntry{{Name: "a", Path: "/a"}} }, 608, 300},
+		{"wide", func(v *sftpView) { v.filesLoaded = true }, 1800, 1000},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -34,43 +34,41 @@ func TestSFTPPanelXCollapseStates(t *testing.T) {
 			}
 			d.reloadHosts()
 			d.openHost(h.ID)
-			tc.prep(d, h)
-			d.sidePanel = sidePanelFiles
+			v := d.prepareSFTPView(h.ID)
+			tc.prep(v)
+			d.screen = screenSFTP
+			d.sftpHost = h.ID
 			tt := ui.NewTester(d.rootView, float32(tc.w), float32(tc.h))
 			frameT(d, tt)
-			// At the 608px window minimum the panel's X sits outside the
-			// viewport, which is not a reachable user state. Exercise the same
-			// close path directly there; use the real button everywhere else.
-			if tc.w < 948 {
-				d.closeSidePanel()
-			} else if err := clickT(d, tt, "收起侧栏"); err != nil {
-				t.Fatal(err)
-			}
-			frameT(d, tt)
-			if d.sidePanel != "" {
-				t.Fatalf("panel=%q", d.sidePanel)
+			if !tt.HasText("SFTP") {
+				t.Fatalf("SFTP window header missing at %dx%d: %v", tc.w, tc.h, tt.Texts())
 			}
 			tt.Advance(10 * time.Millisecond)
 		})
 	}
 }
 
-func TestCloseSidePanelInvalidatesInFlightListing(t *testing.T) {
+func TestDropSFTPViewClosesWindowAndDropsInFlightListing(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	d.sidePanel = sidePanelFiles
-	d.filesLoading = true
-	seq := d.filesSeq
-	d.closeSidePanel()
-	if d.sidePanel != "" || d.filesLoading {
-		t.Fatalf("panel=%q loading=%v", d.sidePanel, d.filesLoading)
+	h := saveHost(t, d.app, HostInput{Name: "drop-view", Address: "127.0.0.1", Port: 22})
+	d.reloadHosts()
+	d.openHost(h.ID)
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoading = true
+	v.filesDir = "/srv/keep"
+	d.screen = screenSFTP
+	d.sftpHost = h.ID
+	d.openSFTPWindow(h)
+
+	d.dropSFTPView(h.ID)
+	if d.sftpViewIf(h.ID) != nil {
+		t.Fatal("dropSFTPView kept the host's state")
 	}
-	if d.filesSeq != seq+1 {
-		t.Fatalf("filesSeq=%d, want %d", d.filesSeq, seq+1)
+	if d.sftpWindowOpen(h.ID) {
+		t.Fatal("dropSFTPView kept the host's window open")
 	}
-	// A second close is a no-op and must not keep bumping the sequence.
-	d.closeSidePanel()
-	if d.filesSeq != seq+1 {
-		t.Fatalf("second close bumped filesSeq to %d", d.filesSeq)
+	if d.screen != screenLocal || d.sftpHost != "" {
+		t.Fatalf("screen=%q sftpHost=%q, want fallback to local", d.screen, d.sftpHost)
 	}
 }

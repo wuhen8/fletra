@@ -66,6 +66,8 @@ func (d *desk) mainPage() {
 		d.batchView()
 	case screenSettings:
 		d.settingsView()
+	case screenSFTP:
+		d.sftpScreenView()
 	default:
 		d.localView()
 	}
@@ -229,41 +231,4 @@ func (d *desk) fileConnKeyFor(session, hostID string) string {
 		return sessionConnKey(hostID, session)
 	}
 	return hostID
-}
-
-func (d *desk) resetFilePanelForHost(id string) {
-	d.resetFilePanelForSession(d.sessionForHost(id), id)
-}
-
-func (d *desk) resetFilePanelForSession(session, id string) {
-	if session == "" {
-		session = id
-	}
-	if d.filesHost == id && d.filesSession == session {
-		return
-	}
-	d.stashFilePanel()
-	d.filesHost = id
-	d.filesSession = session
-	d.filesKey = d.fileConnKeyFor(session, id)
-	d.filesLoaded = false
-	d.filesLoading = false
-	d.filesSeq++
-	d.files = nil
-	d.filesErr = ""
-	d.fileAt = -1
-	d.filesDir = ""
-	d.filesPath = ""
-	d.filesHome = ""
-	d.filesParent = ""
-	if saved, ok := d.filePanels[session]; ok {
-		d.filesLoaded = saved.Loaded
-		d.filesDir = saved.Dir
-		d.filesPath = saved.Dir
-		d.filesHome = saved.Home
-		d.filesParent = saved.Parent
-		d.files = saved.Files
-		d.filesErr = saved.Err
-		d.fileAt = saved.At
-	}
 }

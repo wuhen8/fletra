@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -126,7 +127,8 @@ func (d *desk) enqueueUpload(h HostSummary, dir string, paths []string, session,
 }
 
 func (d *desk) enqueueDownload(h HostSummary, title, remotePath, localPath string, folder bool) {
-	d.enqueueDownloadAt(h, title, remotePath, localPath, folder, d.filesSession, d.filesKey)
+	v := d.prepareSFTPView(h.ID)
+	d.enqueueDownloadAt(h, title, remotePath, localPath, folder, v.filesSession, v.filesKey)
 }
 
 func (d *desk) enqueueDownloadAt(h HostSummary, title, remotePath, localPath string, folder bool, session, connKey string) {
@@ -390,14 +392,15 @@ func (d *desk) finishTransfer(t *transferTask, err error, ctrl *transferControl,
 		t.ETA = 0
 	}
 	if t.Status == transferDone {
+		v := d.sftpViewIf(t.HostID)
 		if t.Kind == transferUpload {
 			d.invalidateDirectoryCache(t.HostID)
-			if d.filesHost == t.HostID && d.filesSession == t.Session && d.sidePanel == sidePanelFiles {
-				d.loadFiles(t.HostID, t.RemoteDir)
+			if v != nil && v.filesSession == t.Session && path.Clean(v.filesDir) == path.Clean(t.RemoteDir) {
+				d.loadFiles(t.HostID, v.filesDir)
 			}
 		}
-		if d.filesHost == t.HostID && d.filesSession == t.Session && t.Kind != transferUpload && d.sidePanel == sidePanelFiles {
-			d.loadFiles(t.HostID, d.filesDir)
+		if v != nil && v.filesSession == t.Session && t.Kind != transferUpload {
+			d.loadFiles(t.HostID, v.filesDir)
 		}
 	}
 	d.refreshTransferActivity()
@@ -414,32 +417,14 @@ func transferActiveStatus(status string) bool {
 }
 
 func (d *desk) refreshTransferActivity() {
-	active := 0
 	unfinished := false
 	for _, t := range d.transfers {
-		if transferActiveStatus(t.Status) {
-			active++
-		}
 		switch t.Status {
 		case transferQueued, transferRunning, transferPausing, transferPaused, transferCancelling:
 			unfinished = true
 		}
 	}
 	d.transferRunning = unfinished
-	d.fileBusy = ""
-	if active == 0 {
-		return
-	}
-	for _, t := range d.transfers {
-		if transferActiveStatus(t.Status) {
-			if active == 1 {
-				d.fileBusy = transferBusyText(t)
-			} else {
-				d.fileBusy = fmt.Sprintf(L("%d 项传输中"), active)
-			}
-			return
-		}
-	}
 }
 
 func transferBusyText(t *transferTask) string {
@@ -565,13 +550,23 @@ func (d *desk) discardTransferParts(t *transferTask) {
 }
 
 func (d *desk) clearFinishedTransfers() {
+	d.clearFinishedTransfersFor("")
+}
+
+// clearFinishedTransfersFor drops finished rows for one host's SFTP window;
+// an empty host ID keeps the older all-hosts behavior.
+func (d *desk) clearFinishedTransfersFor(hostID string) {
 	kept := d.transfers[:0]
 	for _, t := range d.transfers {
 		switch t.Status {
 		case transferQueued, transferRunning, transferPausing, transferPaused, transferCancelling:
 			kept = append(kept, t)
 		default:
-			d.discardTransferParts(t)
+			if hostID == "" || t.HostID == hostID {
+				d.discardTransferParts(t)
+			} else {
+				kept = append(kept, t)
+			}
 		}
 	}
 	d.transfers = kept
@@ -579,11 +574,25 @@ func (d *desk) clearFinishedTransfers() {
 	d.saveTransferQueue()
 }
 
-func (d *desk) transferQueueReserve() float32 {
+func (d *desk) hostTransfers(hostID string) []*transferTask {
 	if len(d.transfers) == 0 {
+		return nil
+	}
+	out := make([]*transferTask, 0, len(d.transfers))
+	for _, t := range d.transfers {
+		if t.HostID == hostID {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func (d *desk) transferQueueReserveFor(hostID string) float32 {
+	tasks := d.hostTransfers(hostID)
+	if len(tasks) == 0 {
 		return 0
 	}
-	return transferQueueScrollHeight(len(d.transfers)) + 38
+	return transferQueueScrollHeight(len(tasks)) + 38
 }
 
 func transferQueueScrollHeight(n int) float32 {
@@ -598,11 +607,12 @@ func transferQueueScrollHeight(n int) float32 {
 }
 
 func (d *desk) transferQueueView(h HostSummary, pinned bool) {
-	if len(d.transfers) == 0 {
+	tasks := d.hostTransfers(h.ID)
+	if len(tasks) == 0 {
 		return
 	}
 	active := 0
-	for _, task := range d.transfers {
+	for _, task := range tasks {
 		if transferActiveStatus(task.Status) {
 			active++
 		}
@@ -621,11 +631,11 @@ func (d *desk) transferQueueView(h HostSummary, pinned bool) {
 			}
 			ui.Row().Style(s.Grow(1))
 			ui.Button(L("清理记录")).OnClick(func() {
-				d.clearFinishedTransfers()
+				d.clearFinishedTransfersFor(h.ID)
 			})
 		})
-		d.scrollPane("ui_transfer.go:1").Style(s.Height(transferQueueScrollHeight(len(d.transfers)))).Children(func() {
-			for _, task := range d.transfers {
+		d.scrollPane("ui_transfer.go:" + h.ID).Style(s.Height(transferQueueScrollHeight(len(tasks)))).Children(func() {
+			for _, task := range tasks {
 				d.transferQueueRow(task, h)
 			}
 		})

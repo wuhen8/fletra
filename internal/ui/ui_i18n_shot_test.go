@@ -118,19 +118,19 @@ func TestUIEnglishFTPHostShot(t *testing.T) {
 	})
 	d.reloadHosts()
 	d.openHost(h.ID)
-	d.filesHost = h.ID
-	d.filesLoaded = true
-	d.filesDir = "/home/deploy"
-	d.filesHome = "/home/deploy"
-	d.filesParent = "/"
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = "/home/deploy"
+	v.filesHome = "/home/deploy"
+	v.filesParent = "/"
 	now := time.Date(2026, 11, 22, 14, 30, 0, 0, time.Local)
-	d.files = []FileEntry{
+	v.files = []FileEntry{
 		{Name: "releases", Path: "/home/deploy/releases", IsDir: true, ModTime: now.Add(-2 * time.Hour)},
 		{Name: "shared", Path: "/home/deploy/shared", IsDir: true, ModTime: now.Add(-30 * time.Hour)},
 		{Name: "app.jar", Path: "/home/deploy/app.jar", Size: 48 << 20, ModTime: now.Add(-3 * time.Hour)},
 		{Name: "deploy.log", Path: "/home/deploy/deploy.log", Size: 12 << 10, ModTime: now.Add(-8 * time.Minute)},
 	}
-	d.fileAt = 2
+	v.fileAt = 2
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-en-ftp-host.png", tt)

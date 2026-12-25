@@ -450,18 +450,18 @@ func TestSFTPContextMenus(t *testing.T) {
 	defer d.app.Close()
 	h := saveHost(t, d.app, HostInput{Name: "sftp-menu", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
-	d.screen = screenHost
+	d.screen = screenSFTP
 	d.current = h.ID
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesLoaded = true
-	d.filesDir = "/"
-	d.filesHome = "/"
-	d.files = []FileEntry{
+	d.sftpHost = h.ID
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = "/"
+	v.filesHome = "/"
+	v.files = []FileEntry{
 		{Name: "notes.txt", Path: "/notes.txt"},
 		{Name: "logs", Path: "/logs", IsDir: true},
 	}
-	d.fileAt = -1
+	v.fileAt = -1
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
 	if tt.HasText("双击文件编辑 · 右键更多 · ⌘/Ctrl+R 刷新") {
@@ -493,15 +493,15 @@ func TestSFTPNewFileMenuAndEmptyAreaMenu(t *testing.T) {
 	defer d.app.Close()
 	h := saveHost(t, d.app, HostInput{Name: "sftp-newfile", Address: "127.0.0.1", Port: 22})
 	d.reloadHosts()
-	d.screen = screenHost
+	d.screen = screenSFTP
 	d.current = h.ID
-	d.sidePanel = sidePanelFiles
-	d.filesHost = h.ID
-	d.filesLoaded = true
-	d.filesDir = "/"
-	d.filesHome = "/"
-	d.files = []FileEntry{{Name: "logs", Path: "/logs", IsDir: true}}
-	d.fileAt = -1
+	d.sftpHost = h.ID
+	v := d.prepareSFTPView(h.ID)
+	v.filesLoaded = true
+	v.filesDir = "/"
+	v.filesHome = "/"
+	v.files = []FileEntry{{Name: "logs", Path: "/logs", IsDir: true}}
+	v.fileAt = -1
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
 
@@ -521,8 +521,8 @@ func TestSFTPNewFileMenuAndEmptyAreaMenu(t *testing.T) {
 	d.prompt.Action = nil
 	frameT(d, tt)
 
-	d.files = nil
-	d.fileAt = -1
+	v.files = nil
+	v.fileAt = -1
 	frameT(d, tt)
 	if !tt.HasText("这个目录是空的") {
 		t.Fatalf("empty state missing: %v", tt.Texts())
@@ -748,37 +748,41 @@ func tabTitles(tabs []workTab) []string {
 	}
 	return out
 }
-func TestSidePanelIsPerHostTab(t *testing.T) {
+func TestSFTPViewIsPerHostTab(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	a := saveHost(t, d.app, HostInput{Name: "panel-a", Address: "127.0.0.1", Port: 22})
-	b := saveHost(t, d.app, HostInput{Name: "panel-b", Address: "127.0.0.1", Port: 22})
+	a := saveHost(t, d.app, HostInput{Name: "panel-a", Address: "10.0.0.21", Port: 22})
+	b := saveHost(t, d.app, HostInput{Name: "panel-b", Address: "10.0.0.22", Port: 22})
 	d.reloadHosts()
 
 	d.openHost(a.ID)
-	d.sidePanel = sidePanelFiles
-	d.filesHost = a.ID
-	d.filesSession = a.ID
-	d.filesLoaded = true
+	va := d.prepareSFTPView(a.ID)
+	va.filesLoaded = true
+	va.filesDir = "/srv/a"
+	va.files = []FileEntry{{Name: "a.txt", Path: "/srv/a/a.txt"}}
+	d.openSFTPWindow(mustHost(t, d, a.ID))
 
 	d.openHost(b.ID)
 	if d.sidePanel != "" {
 		t.Fatalf("panel leaked into another host tab: %q", d.sidePanel)
 	}
-	d.openHost(a.ID)
-	if d.sidePanel != sidePanelFiles {
-		t.Fatalf("panel did not return with its host tab: %q", d.sidePanel)
-	}
+	vb := d.prepareSFTPView(b.ID)
+	vb.filesLoaded = true
+	vb.filesDir = "/srv/b"
+	vb.files = []FileEntry{{Name: "b.txt", Path: "/srv/b/b.txt"}}
+	d.openSFTPWindow(mustHost(t, d, b.ID))
 
-	d.openHost(b.ID)
-	d.sidePanel = sidePanelStats
-	d.openHost(a.ID)
-	if d.sidePanel != sidePanelFiles {
-		t.Fatalf("stats state replaced host A panel: %q", d.sidePanel)
+	if sftpToolKind(a.ID) != "sftp:"+a.ID || sftpToolKind(b.ID) != "sftp:"+b.ID {
+		t.Fatalf("SFTP windows share a kind")
 	}
-	d.openHost(b.ID)
-	if d.sidePanel != sidePanelStats {
-		t.Fatalf("stats state did not return with host B tab: %q", d.sidePanel)
+	if va.filesDir != "/srv/a" || len(va.files) != 1 || va.files[0].Name != "a.txt" {
+		t.Fatalf("host A SFTP state was overwritten: %+v", va)
+	}
+	if vb.filesDir != "/srv/b" || len(vb.files) != 1 || vb.files[0].Name != "b.txt" {
+		t.Fatalf("host B SFTP state was overwritten: %+v", vb)
+	}
+	if d.sftpViewIf(a.ID) != va || d.sftpViewIf(b.ID) != vb {
+		t.Fatal("hosts did not keep independent SFTP views")
 	}
 }
 

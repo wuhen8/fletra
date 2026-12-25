@@ -99,7 +99,7 @@ func (d *desk) localView() {
 				ui.Icon(iconTerminal).Style(s.Width(24), s.Height(24), s.TextColor(s.Palette.Accent))
 			})
 			ui.Text(L("打开本地终端")).Style(s.FontSize(15), s.FontWeight(s.Bold))
-			ui.Text(L("在当前电脑启动交互式 Shell；输入 ssh 后，右侧会自动打开这次临时连接的 SFTP 与主机概况。")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			ui.Text(L("在当前电脑启动交互式 Shell；输入 ssh 后会为这次临时连接打开独立的 SFTP 窗口，并在右侧提供主机概况。")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			primaryIconButton(iconPlay, L("新建本地终端")).OnClick(func() {
 				d.openLocalTerminal()
 			})
@@ -207,15 +207,8 @@ func (d *desk) localToolbar(ls *localSession) {
 		ui.Textf("%s · %s:%d", valueOr(h.Username, L("默认用户")), h.Address, h.Port).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		ui.Row().Style(s.Grow(1))
 		ui.Button(L("SFTP")).OnClick(func() {
-			if d.sidePanel == sidePanelFiles {
-				d.closeSidePanel()
-			} else {
-				d.sidePanel = sidePanelFiles
-				d.resetFilePanelForHost(h.ID)
-				if !d.tempTargetWaiting(h) && !d.filesLoaded {
-					d.loadFiles(h.ID, d.filesDir)
-				}
-			}
+			d.openSFTPWindow(h)
+			d.invalidate()
 		})
 		ui.Button(L("主机概况")).OnClick(func() {
 			if d.sidePanel == sidePanelStats {
@@ -224,6 +217,7 @@ func (d *desk) localToolbar(ls *localSession) {
 				d.sidePanel = sidePanelStats
 				d.loadHostStats(h, true)
 			}
+			d.invalidate()
 		})
 		ui.Button(L("关闭临时连接")).OnClick(func() {
 			d.clearLocalTarget(ls)
@@ -292,22 +286,16 @@ func (d *desk) focusLocalSession(id string) {
 	}
 }
 
-// syncLocalSidePanel keeps the shared side panel consistent when local tabs
-// switch temporary targets. A closed panel stays closed; an open one reloads
-// the file list or stats for the target of this local shell.
+// syncLocalSidePanel keeps the tab-bound host overview drawer consistent
+// when local tabs switch temporary targets. SFTP windows are independent and
+// stay with their own temporary host.
 func (d *desk) syncLocalSidePanel(ls *localSession) {
 	h, ok := d.localBoundHost(ls)
 	if !ok {
 		d.closeSidePanel()
 		return
 	}
-	switch d.sidePanel {
-	case sidePanelFiles:
-		d.resetFilePanelForHost(h.ID)
-		if !d.tempTargetWaiting(h) && !d.filesLoaded {
-			d.loadFiles(h.ID, d.filesDir)
-		}
-	case sidePanelStats:
+	if d.sidePanel == sidePanelStats {
 		d.loadHostStats(h, true)
 	}
 }

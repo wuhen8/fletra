@@ -28,11 +28,11 @@ func TestLocalSSHCreatesTemporaryTarget(t *testing.T) {
 	if len(d.hosts) != 0 || len(d.app.Store.Hosts()) != 0 {
 		t.Fatalf("temporary target polluted host list: d=%d store=%d", len(d.hosts), len(d.app.Store.Hosts()))
 	}
-	if d.sidePanel != sidePanelFiles {
-		t.Fatalf("side panel = %q, want files", d.sidePanel)
+	if !d.sftpWindowOpen(ls.HostID) || d.sftpViewIf(ls.HostID) == nil {
+		t.Fatalf("SFTP window was not opened for %q (open=%v)", ls.HostID, d.sftpWindowOpen(ls.HostID))
 	}
-	if d.filesHost != ls.HostID {
-		t.Fatalf("files host = %q, want %q", d.filesHost, ls.HostID)
+	if got := d.sftpViewIf(ls.HostID).HostID; got != ls.HostID {
+		t.Fatalf("SFTP view host = %q, want %q", got, ls.HostID)
 	}
 	if !d.tempTargetWaiting(h) {
 		t.Fatal("target should wait for the terminal's ssh control socket")
@@ -157,16 +157,17 @@ func TestUILocalSSHFilesShot(t *testing.T) {
 	ls.Term.shell = &fakeTermWriter{}
 	ls.Term.emu.WriteString("$ ssh root@10.0.0.5\r\nroot@10.0.0.5's password: \r\nWelcome to Ubuntu 24.04 LTS\r\nroot@prod-web:~# ")
 	d.applyLocalSSHCommand(ls, "ssh root@10.0.0.5")
-	d.filesHost = ls.HostID
-	d.filesLoaded = true
-	d.filesDir = "/root"
-	d.filesHome = "/root"
-	d.filesParent = "/"
-	d.files = []FileEntry{
+	v := d.prepareSFTPView(ls.HostID)
+	v.filesLoaded = true
+	v.filesDir = "/root"
+	v.filesHome = "/root"
+	v.filesParent = "/"
+	v.files = []FileEntry{
 		{Name: "app", Path: "/root/app", Mode: "drwxr-xr-x", ModTime: time.Now()},
 		{Name: "notes.txt", Path: "/root/notes.txt", Size: 128, Mode: "-rw-r--r--", ModTime: time.Now()},
 	}
-	d.sidePanel = sidePanelFiles
+	d.screen = screenSFTP
+	d.sftpHost = ls.HostID
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-local-ssh-files.png", tt)
