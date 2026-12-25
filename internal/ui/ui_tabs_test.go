@@ -146,7 +146,7 @@ func TestDeleteHostsClearsTabsAndSelection(t *testing.T) {
 	if len(d.tabs) != 0 {
 		t.Fatalf("tabs not cleaned: %+v", d.tabs)
 	}
-	if d.screen != screenOverview {
+	if d.screen != screenLocal {
 		t.Fatalf("screen = %s, want overview", d.screen)
 	}
 }
@@ -378,6 +378,9 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	}
 	d.ensureHostTab("b")
 	frameT(d, tt)
+	if d.screen != screenHost {
+		t.Fatalf("second tab changed screen early: %s", d.screen)
+	}
 	tt.RightClickAt(ui.Point{X: 700, Y: 450})
 	if err := tt.ChooseMenuItem("平铺视图"); err != nil {
 		t.Fatal(err)
@@ -386,7 +389,12 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 		t.Fatalf("view not applied: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
 	}
 	frameT(d, tt)
-	tt.RightClickAt(ui.Point{X: 700, Y: 450})
+	termRect, ok := tt.Find("主机终端 term")
+	if !ok {
+		t.Fatalf("active tiled terminal missing: %v", tt.Texts())
+	}
+	tt.RightClickAt(ui.Point{X: termRect.X + termRect.W/2, Y: termRect.Y + termRect.H/2})
+	frameT(d, tt)
 	if len(tt.Menu()) == 0 {
 		t.Fatal("terminal context menu did not reopen")
 	}
@@ -603,7 +611,7 @@ func TestClosingActiveTabSelectsPreviousTab(t *testing.T) {
 		t.Fatalf("closing first tab current=%s, want %s", d.current, ids[2])
 	}
 	d.closeTabsNow([]workTab{d.tabs[0]})
-	if d.screen != screenOverview || len(d.tabs) != 0 {
+	if d.screen != screenLocal || len(d.tabs) != 0 {
 		t.Fatalf("after last close screen=%s tabs=%+v", d.screen, d.tabs)
 	}
 }
@@ -655,27 +663,6 @@ func TestCommandBlocksPanelIsSeparateFromInput(t *testing.T) {
 	}
 	if tt.HasText("磁盘") {
 		t.Fatal("code block panel still visible after opening command input")
-	}
-}
-
-func TestSettingsOpensAsClosableTab(t *testing.T) {
-	d := newTestDesk(t)
-	defer d.app.Close()
-	d.openSettings()
-	if d.screen != screenSettings || d.tabIndex("settings") < 0 || d.activeTabID() != "settings" {
-		t.Fatalf("settings not opened as a tab: screen=%s tab=%d active=%s", d.screen, d.tabIndex("settings"), d.activeTabID())
-	}
-	tt := ui.NewTester(d.rootView, 1358, 855)
-	frameT(d, tt)
-	if !tt.HasText("关闭标签") || !tt.HasText("复制、右键与命令发送") {
-		t.Fatalf("settings tab or content missing: %v", tt.Texts())
-	}
-	if tt.HasText("所有主机与运行状态") {
-		t.Fatalf("settings still shows the old page header: %v", tt.Texts())
-	}
-	d.closeTabsNow([]workTab{{ID: "settings", Kind: "settings", Title: L("设置")}})
-	if d.screen != screenOverview || len(d.tabs) != 0 {
-		t.Fatalf("closing the last settings tab should return to overview: screen=%s tabs=%d", d.screen, len(d.tabs))
 	}
 }
 

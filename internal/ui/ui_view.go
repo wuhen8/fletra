@@ -43,12 +43,8 @@ func (d *desk) viewContent() {
 	d.showPendingToast()
 	d.appShortcuts()
 	root := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip)).Children(func() {
-		ui.Dynamic(func() {
-			d.buildRegion(func() {
-				d.navVer.Get()
-				d.sidebar()
-			})
-		})
+		// Terminal-first shell: no left navigation or page header. Hosts,
+		// flows and tasks live in the bottom dock's expandable lists.
 		d.main()
 	})
 	root.OnKey(d.terminalTabFallback)

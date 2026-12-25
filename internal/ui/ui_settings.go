@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,20 +11,32 @@ import (
 	"github.com/wuhen8/fletra/internal/theme"
 )
 
-func (d *desk) ensureSettingsTab() {
-	d.ensureTab(workTab{ID: "settings", Kind: "settings", Title: L("设置")})
-}
-
 func (d *desk) openSettings() {
 	d.closeSelectPopups()
-	d.ensureSettingsTab()
+	if d.useToolWindows() {
+		if d.toolWindowOpen(toolSettings) {
+			d.showToolWindow(toolSettings)
+			return
+		}
+		d.reloadSettingsState()
+		d.bottomPanel = ""
+		d.showToolWindow(toolSettings)
+		return
+	}
+	d.reloadSettingsState()
 	d.screen = screenSettings
+}
+
+// reloadSettingsState refreshes the settings form from the store. Settings
+// never occupies a main terminal tab: in a real window it opens in its own
+// native window, while headless tests render the same view in the test root.
+func (d *desk) reloadSettingsState() {
 	d.trimTerminalFrameCaches()
 	d.settings = d.app.Store.Settings()
 	d.settings.Theme = theme.NormalizeMode(d.settings.Theme)
 	d.applyThemeSource()
 	if !validSettingsTab(d.settingsTab) {
-		d.setSettingsTab("terminal")
+		d.settingsTab = "terminal"
 	}
 	d.termViewMode = normalizeTerminalView(d.settings.TerminalView)
 	d.settingsErr = ""
@@ -36,9 +47,10 @@ func (d *desk) openSettings() {
 	d.reloadCredentials()
 }
 
-// chooseThemeMode previews the appearance immediately and stores just this
-// preference, so a theme picked on the settings page survives a restart even
-// when the rest of the form is left unsaved.
+// openSettingsState refreshes the settings form from the store. The legacy
+// main-page path also owns a settings tab; the native tool window does not,
+// because settings never replaces the terminal.
+
 func (d *desk) chooseThemeMode(mode string) {
 	mode = theme.NormalizeMode(mode)
 	if d.settings.Theme == mode {
@@ -268,25 +280,6 @@ func (d *desk) syncSSHNow() {
 	}()
 }
 
-func (d *desk) settingsSummary() string {
-	terminal, flow := L("关闭"), L("关闭")
-	if d.settings.LogEnabled {
-		terminal = L("开启")
-	}
-	if d.settings.TaskLogEnabled {
-		flow = L("开启")
-	}
-	return fmt.Sprintf(L("日志：终端%s · 任务%s"), terminal, flow)
-}
-
-func (d *desk) settingsTerminalSummary() string {
-	sync := L("同步输入仅平铺视图")
-	if d.settings.SyncTerminalInput {
-		sync = L("同步输入已开启（仅平铺视图）")
-	}
-	return fmt.Sprintf(L("终端：%s · %s · 常用命令 %d 个"), terminalViewLabel(d.settings.TerminalView), sync, len(d.settings.CommandBlocks))
-}
-
 func containsSSHGroup(groups []string, want string) bool {
 	for _, group := range groups {
 		if group == want {
@@ -294,12 +287,4 @@ func containsSSHGroup(groups []string, want string) bool {
 		}
 	}
 	return false
-}
-
-func (d *desk) settingsSSHSummary() string {
-	group := strings.TrimSpace(d.settings.SSHConfigGroup)
-	if group == "" {
-		group = "ssh_config"
-	}
-	return fmt.Sprintf(L("SSH 同步：启动时 → %s"), groupDisplayName(group))
 }

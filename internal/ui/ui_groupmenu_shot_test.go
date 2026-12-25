@@ -57,7 +57,7 @@ func TestUIDarkSelectionShot(t *testing.T) {
 	d.reloadHosts()
 	d.hostSelection().Add(a.ID)
 	d.hostSelection().Add(b.ID)
-	d.goOverview()
+	d.goHome()
 	tt := ui.NewTesterWith(d.rootView, 1358, 855, ui.TesterOptions{Dark: true})
 	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-selection-dark.png", tt)

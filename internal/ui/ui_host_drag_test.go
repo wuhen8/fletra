@@ -133,7 +133,11 @@ func TestHostSidebarBlankMenuWithoutHosts(t *testing.T) {
 	defer d.app.Close()
 	tt := ui.NewTester(d.rootView, 1200, 800)
 	frameT(d, tt)
-	tt.RightClickAt(ui.Point{X: 100, Y: 320})
+	panel, ok := tt.Find("底栏面板")
+	if !ok {
+		t.Fatalf("bottom panel missing: %v", tt.Texts())
+	}
+	tt.RightClickAt(ui.Point{X: panel.X + 60, Y: panel.Y + panel.H - 30})
 	frameT(d, tt)
 	menu := tt.Menu()
 	if !slices.Contains(menu, "新建分组") || !slices.Contains(menu, "新建连接") {

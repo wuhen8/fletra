@@ -2,13 +2,6 @@ package ui
 
 import "github.com/egoist/mygo/ui"
 
-func (d *desk) hostTableSelection() *ui.Signal[string] {
-	if d.hostSel == nil {
-		d.hostSel = ui.NewSignal("")
-	}
-	return d.hostSel
-}
-
 func (d *desk) fileTableSelection() *ui.Signal[string] {
 	if d.fileSel == nil {
 		key := ""
@@ -72,9 +65,6 @@ func (d *desk) tableDataHit(x, y float32) string {
 	if in(d.fileTableEl) {
 		return "files"
 	}
-	if d.screen == screenOverview && in(d.hostTableEl) {
-		return "hosts"
-	}
 	if d.screen == screenSettings && d.settingsNavEl.Valid() {
 		r := d.settingsNavEl.Bounds()
 		if x >= r.X && x <= r.X+r.W && y >= r.Y && y <= r.Y+r.H {
@@ -82,14 +72,4 @@ func (d *desk) tableDataHit(x, y float32) string {
 		}
 	}
 	return ""
-}
-
-// markTableAction tags a button inside a table cell so a click on it still
-// rebuilds the view after its own handler runs.
-func (d *desk) markTableAction(el ui.Element) ui.Element {
-	return el.ObserveInput(func(ev ui.InputEvent) {
-		if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
-			d.tablePointerAction = true
-		}
-	})
 }

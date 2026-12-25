@@ -194,7 +194,7 @@ func (d *desk) activateMainNeighbor(tabID string) {
 			return
 		}
 	}
-	d.goOverview()
+	d.goHome()
 }
 
 // focusDetachedTerminal gives a detached window's terminal the keyboard focus

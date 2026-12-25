@@ -125,7 +125,7 @@ func (d *desk) batchEmpty() {
 				ui.Icon(iconLayers).Style(style.Width(25), style.Height(25), style.TextColor(style.Palette.Accent))
 			})
 			ui.Text(L("先选择要操作的主机")).Style(style.FontSize(18), style.FontWeight(style.Bold))
-			ui.Text(L("在左侧用 ⌘/Ctrl 点击选择主机或分组后，再使用批量登录、批量执行或批量上传。")).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+			ui.Text(L("在底部主机列表中用 ⌘/Ctrl 点击选择主机或分组后，再使用批量登录、批量执行或批量上传。")).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			ui.Row().Style(style.Gap(8), style.Align(style.End)).Children(func() {
 				d.batchGroupPicker(200)
 				primaryIconButton(iconCheck, L("全选所有主机")).OnClick(func() {
@@ -134,8 +134,8 @@ func (d *desk) batchEmpty() {
 					}
 					d.prepareBatch(d.selectedIDs(), d.batchKind)
 				})
-				ui.Button(L("返回总览")).OnClick(func() {
-					d.goOverview()
+				ui.Button(L("返回终端")).OnClick(func() {
+					d.goHome()
 				})
 			})
 		})

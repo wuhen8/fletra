@@ -9,8 +9,7 @@ import (
 func (d *desk) hostView() {
 	h, ok := d.host(d.current)
 	if !ok {
-		d.screen = screenOverview
-		d.overviewView()
+		d.goHome()
 		return
 	}
 	if hostproto.IsFTP(h.Protocol) {
@@ -20,15 +19,14 @@ func (d *desk) hostView() {
 	ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		if d.sidePanel != "" && hostproto.IsSSH(h.Protocol) {
 			d.dockedTerminalWorkspace(h, func() {
-				ui.Column().Style(s.Height(s.Fill), s.Padding(0, 10, 10, 10)).Children(func() {
+				ui.Column().Style(s.Height(s.Fill), s.Padding(0, 10, 6, 10)).Children(func() {
 					d.terminalTab(h)
 				})
 			})
 		} else {
-			ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Padding(0, 10, 10, 10)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Padding(0, 10, 6, 10)).Children(func() {
 				d.terminalTab(h)
 			})
-			d.hostRail(h)
 		}
 	})
 }
@@ -64,7 +62,6 @@ func (d *desk) dockedTerminalWorkspace(h HostSummary, terminal func()) {
 			SecondMin: minRightPanelWidth,
 			SecondMax: maxRightPanelWidth,
 		}).Style(s.Grow(1), s.Height(s.Fill))
-	d.hostRail(h)
 }
 
 // dropTermState stops a terminal's workers and forgets it. Callers use it

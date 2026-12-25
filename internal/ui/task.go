@@ -74,7 +74,6 @@ func (d *desk) newTaskForFlow(flowID string) {
 		return
 	}
 	d.section = "tasks"
-	d.screen = screenTask
 	d.currentTask = ""
 	d.taskDraft = TaskConfig{
 		Name:        d.defaultTaskName(flow),
@@ -84,6 +83,13 @@ func (d *desk) newTaskForFlow(flowID string) {
 	d.taskScroll.Y = 0
 	d.taskRightScroll.Y = 0
 	d.resetTaskRun()
+	if d.useToolWindows() {
+		d.bottomPanel = ""
+		d.showToolWindow(toolTask)
+		d.bumpToolWindow(toolTask)
+		return
+	}
+	d.screen = screenTask
 	d.invalidate()
 }
 
@@ -129,7 +135,6 @@ func (d *desk) openTask(id string) {
 		return
 	}
 	d.section = "tasks"
-	d.screen = screenTask
 	d.currentTask = id
 	d.taskDraft = cloneTask(t)
 	d.taskDraft.Concurrency = taskConcurrency(d.taskDraft.Concurrency)
@@ -141,12 +146,23 @@ func (d *desk) openTask(id string) {
 			d.taskResult = t.LastResult
 		}
 	}
+	if d.useToolWindows() {
+		d.bottomPanel = ""
+		d.showToolWindow(toolTask)
+		d.bumpToolWindow(toolTask)
+		return
+	}
+	d.screen = screenTask
 }
 
 func (d *desk) openTasks() {
 	d.closeSelectPopups()
-	d.leftCollapsed = false
 	d.section = "tasks"
+	if d.useToolWindows() {
+		d.toggleBottomPanel(bottomPanelTasks)
+		d.invalidate()
+		return
+	}
 	if d.taskRunning {
 		d.screen = screenTask
 		return
@@ -207,6 +223,9 @@ func (d *desk) saveTaskDraft(quiet bool) bool {
 	}
 	d.currentTask = t.ID
 	d.reloadTasks()
+	if d.useToolWindows() {
+		d.bumpToolWindow(toolTask)
+	}
 	if !quiet {
 		d.toast(L("任务已保存，可以重复运行"))
 	}

@@ -60,12 +60,15 @@ func Run() {
 			Title:     "Fletra",
 			Width:     1360,
 			Height:    880,
-			MinWidth:  608,
-			MinHeight: 300,
+			MinWidth:  360,
+			MinHeight: 260,
 			StateKey:  "main",
 			Content:   ui.View(d.rootView),
 		})
 		d.win = win
+		// Terminal-first startup: opening Fletra lands directly in a live
+		// local shell, just like opening Terminal.app.
+		d.openLocalTerminal()
 		// Coming back from another app, a minimized window or an occluded
 		// window can leave the GPU textures behind the terminal's cached rows
 		// stale. Drop that cache before the first frame is drawn again.

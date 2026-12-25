@@ -247,7 +247,7 @@ func (d *desk) setTerminalViewMode(view string) {
 			} else if d.current != "" {
 				d.openHost(d.current)
 			} else {
-				d.goOverview()
+				d.goHome()
 			}
 		}
 	}

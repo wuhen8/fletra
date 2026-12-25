@@ -11,6 +11,6 @@ func TestUISelectionShot(t *testing.T) {
 	d.reloadHosts()
 	d.hostSelection().Add(a.ID)
 	d.hostSelection().Add(b.ID)
-	d.goOverview()
+	d.goHome()
 	writeShot(t, "/tmp/ui-selection-new.png", d.view, 1358, 855)
 }

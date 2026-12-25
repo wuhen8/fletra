@@ -16,7 +16,6 @@ func TestUITerminalThemeShot(t *testing.T) {
 	d.settings.TerminalCursorStyle = "bar"
 	h := saveHost(t, d.app, HostInput{Name: "theme-test", Address: "127.0.0.1", Port: 22, Username: "deploy", AuthMode: AuthPassword})
 	d.reloadHosts()
-	d.leftCollapsed = true
 	d.openHost(h.ID)
 	ts := d.termFor(h.ID)
 	ts.shell = stubTermWriter{}

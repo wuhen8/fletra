@@ -92,7 +92,7 @@ func TestClosingConnectingTabReturnsImmediately(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
 		t.Fatalf("closing a connecting tab blocked for %s", elapsed)
 	}
-	if len(d.tabs) != 0 || d.screen != screenOverview || d.status[h.ID] != "" {
+	if len(d.tabs) != 0 || d.screen != screenLocal || d.status[h.ID] != "" {
 		t.Fatalf("tab did not close cleanly: tabs=%d screen=%s status=%q", len(d.tabs), d.screen, d.status[h.ID])
 	}
 }

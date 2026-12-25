@@ -71,7 +71,7 @@ func TestUIModalShot(t *testing.T) {
 	writeTesterShot(t, "/tmp/ui-modal-secret.png", tt)
 
 	d.secretModal = false
-	d.screen = screenOverview
+	d.screen = screenLocal
 	d.csvModal = true
 	frameT(d, tt)
 	writeTesterShot(t, "/tmp/ui-modal-csv.png", tt)

@@ -141,6 +141,7 @@ func (d *desk) showPendingToast() {
 // appShortcuts registers the window-wide keys. Dialogs build their own
 // shortcuts, so a save in the file editor wins over the page shortcut.
 func (d *desk) appShortcuts() {
+	ui.Shortcut(ui.Cmd, ui.KeyT, func() { d.openLocalTerminal() })
 	ui.Shortcut(ui.Cmd, ui.KeyN, func() { d.openNewHost() })
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyN, func() { d.newFlow() })
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyT, func() { d.newTask() })
@@ -210,26 +211,21 @@ func (d *desk) appShortcuts() {
 // remain, so the window can shrink to a normal terminal size; expanding a
 // sidebar raises the floor again instead of squeezing the terminal to nothing.
 func (d *desk) windowMinimum() (int, int) {
-	left := int(leftRailWidth)
-	if !d.leftCollapsed {
-		left += int(leftSidebarWidth)
-	}
-	// The right drawer is a real dock. Its minimum keeps the Split pane
-	// usable when the window is resized, while the divider can still widen it
-	// up to maxRightPanelWidth.
-	right := int(rightRailWidth)
+	// No left rail or sidebar in the terminal-first layout. The right SFTP /
+	// stats drawer is still a real Split pane, so only its width is added.
+	right := 0
 	if d.sidePanel != "" {
-		right += int(minRightPanelWidth)
+		right = int(minRightPanelWidth)
 	}
-	width := left + right + int(terminalMinWidth)
-	height := 300
+	width := right + int(terminalMinWidth)
+	height := 260
 	if d.sidePanel != "" && height < 440 {
 		height = 440
 	}
 	switch d.screen {
 	case screenHost, screenLocal, screenTerms:
-		if d.screen == screenTerms && len(d.terminalTabs()) > 1 && width < 640 {
-			width = 640
+		if d.screen == screenTerms && len(d.terminalTabs()) > 1 && width < 620 {
+			width = 620
 		}
 	default:
 		if width < 760 {
@@ -242,8 +238,8 @@ func (d *desk) windowMinimum() (int, int) {
 	if width < 360 {
 		width = 360
 	}
-	if height < 300 {
-		height = 300
+	if height < 260 {
+		height = 260
 	}
 	return width, height
 }

@@ -54,7 +54,7 @@ func TestSidebarModifierSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !d.hostSelection().Has(a.ID) || d.hostSelection().Len() != 1 || d.screen != screenOverview {
+	if !d.hostSelection().Has(a.ID) || d.hostSelection().Len() != 1 || d.screen != screenLocal {
 		t.Fatalf("cmd-click select: selected=%v screen=%s", d.selectedIDs(), d.screen)
 	}
 	if _, ok := tt.Find("选择 prod-a"); !ok {
@@ -91,7 +91,7 @@ func TestSidebarModifierSelection(t *testing.T) {
 	if d.hostSelection().Len() != 1 || !d.hostSelection().Has(b.ID) || d.multiSelecting {
 		t.Fatalf("plain click selection: selected=%v multi=%v", d.selectedIDs(), d.multiSelecting)
 	}
-	if d.screen != screenOverview || d.tabIndex("host:"+b.ID) >= 0 {
+	if d.screen != screenLocal || d.tabIndex("host:"+b.ID) >= 0 {
 		t.Fatalf("plain click opened a session: screen=%s current=%s tabs=%+v", d.screen, d.current, d.tabs)
 	}
 	if _, ok := tt.Find("连接所选"); ok {
@@ -146,7 +146,7 @@ func TestModifierClickDoesNotOpenHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	frameT(d, tt)
-	if d.screen != screenOverview || d.tabIndex("host:"+a.ID) >= 0 {
+	if d.screen != screenLocal || d.tabIndex("host:"+a.ID) >= 0 {
 		t.Fatalf("modifier click opened host: screen=%s tabs=%+v", d.screen, d.tabs)
 	}
 	if d.hostSelection().Len() != 0 || d.multiSelecting {

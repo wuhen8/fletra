@@ -159,7 +159,7 @@ func (d *desk) deleteHostsNow(ids []string) error {
 		d.currentSession = ""
 	}
 	if activeDeleted || d.screen == screenHost && d.current == "" {
-		d.goOverview()
+		d.goHome()
 	}
 	d.reloadHosts()
 	if len(errs) > 0 {

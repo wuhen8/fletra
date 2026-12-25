@@ -283,12 +283,3 @@ func (d *desk) mainTabs() []workTab {
 	}
 	return out
 }
-
-func (d *desk) hasMainTabs() bool {
-	for _, t := range d.tabs {
-		if !t.Detached {
-			return true
-		}
-	}
-	return false
-}

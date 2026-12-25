@@ -91,7 +91,6 @@ func (d *desk) taskTargetCount(t TaskConfig) int {
 func (d *desk) newFlow() {
 	d.closeSelectPopups()
 	d.section = "flows"
-	d.screen = screenFlow
 	d.currentFlow = ""
 	d.flowDraft = OrchestrationConfig{
 		ScriptType: FlowShell,
@@ -102,6 +101,13 @@ func (d *desk) newFlow() {
 	d.flowArtifactText = ""
 	d.flowScroll.Y = 0
 	d.flowRightScroll.Y = 0
+	if d.useToolWindows() {
+		d.bottomPanel = ""
+		d.showToolWindow(toolFlow)
+		d.bumpToolWindow(toolFlow)
+		return
+	}
+	d.screen = screenFlow
 	d.invalidate()
 }
 
@@ -112,7 +118,6 @@ func (d *desk) openFlow(id string) {
 		return
 	}
 	d.section = "flows"
-	d.screen = screenFlow
 	d.currentFlow = id
 	d.flowDraft = cloneOrchestration(o)
 	if d.flowDraft.ScriptType == "" {
@@ -124,14 +129,25 @@ func (d *desk) openFlow(id string) {
 	d.flowArtifactText = flowpkg.JoinPathLines(d.flowDraft.ArtifactPaths)
 	d.flowScroll.Y = 0
 	d.flowRightScroll.Y = 0
+	if d.useToolWindows() {
+		d.bottomPanel = ""
+		d.showToolWindow(toolFlow)
+		d.bumpToolWindow(toolFlow)
+		return
+	}
+	d.screen = screenFlow
 	d.invalidate()
 }
 
 func (d *desk) openFlows() {
 	d.closeSelectPopups()
-	defer d.bumpView()
-	d.leftCollapsed = false
 	d.section = "flows"
+	if d.useToolWindows() {
+		d.toggleBottomPanel(bottomPanelFlows)
+		d.invalidate()
+		return
+	}
+	defer d.bumpView()
 	if d.screen == screenFlow || d.flowDraft.ID != "" {
 		d.screen = screenFlow
 		d.bumpView()
@@ -191,6 +207,9 @@ func (d *desk) saveFlowDraft(quiet bool) bool {
 	}
 	d.currentFlow = o.ID
 	d.reloadFlows()
+	if d.useToolWindows() {
+		d.bumpToolWindow(toolFlow)
+	}
 	if !quiet {
 		d.toast(L("编排包已保存，可在任务中引用"))
 	}

@@ -156,8 +156,8 @@ func (d *desk) termsView() {
 			})
 			ui.Text(L("还没有已打开的终端")).Style(s.FontSize(15), s.FontWeight(s.Bold))
 			ui.Text(L("打开主机或本地终端后，可以在这里平铺显示。")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-			ui.Button(L("返回总览")).OnClick(func() {
-				d.goOverview()
+			primaryIconButton(iconTerminal, L("新建本地终端")).OnClick(func() {
+				d.openLocalTerminal()
 			})
 		})
 		return
@@ -183,13 +183,12 @@ func (d *desk) termsView() {
 		}
 	}
 	cols, rows := gridShape(len(tabs))
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Padding(10, 12, 8, 12), s.Gap(8)).Children(func() {
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 10, 6, 10), s.Gap(8)).Children(func() {
 		ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Gap(8), s.Columns(s.Tracks(gridTracks(cols)...)), s.Rows(s.Tracks(gridTracks(rows)...))).Children(func() {
 			for _, tab := range tabs {
 				d.termTile(tab)
 			}
 		})
-		d.commandDock(d.current)
 	})
 }
 
@@ -377,26 +376,6 @@ func (d *desk) terminalCanvas(hostID, session string, ts *termState, focused boo
 	return canvas
 }
 
-const (
-	defaultDockHeight float32 = 280
-	minDockHeight     float32 = 180
-	maxDockHeight     float32 = 420
-)
-
-func (d *desk) dockAreaHeight() float32 {
-	h := d.dockHeight
-	if h <= 0 {
-		h = defaultDockHeight
-	}
-	if h < minDockHeight {
-		return minDockHeight
-	}
-	if h > maxDockHeight {
-		return maxDockHeight
-	}
-	return h
-}
-
 func (d *desk) commandInputPanel(activeID string) {
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Gap(6), s.Padding(8, 10, 8, 10), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.
 		Border)).Label(L("底栏面板")).Children(func() {
@@ -499,122 +478,6 @@ func (d *desk) commandTargetSegmented() {
 			d.setCommandTarget("all")
 		} else {
 			d.setCommandTarget("active")
-		}
-	})
-}
-
-func (d *desk) toggleBottomPanel(panel string) {
-	if d.bottomPanel == panel {
-		d.bottomPanel = ""
-		return
-	}
-	d.bottomPanel = panel
-}
-
-func (d *desk) commandDock(activeID string) {
-	commandsActive := d.bottomPanel == bottomPanelCommands
-	blocksActive := d.bottomPanel == bottomPanelBlocks
-	expanded := d.bottomPanel != ""
-	// The dock is a row of feature icons, right to left. The selected icon
-	// owns the panel below it; opening one panel closes the other.
-	barBG := s.RGBA(14, 17, 22, 1)
-	barEdge := s.RGBA(40, 44, 50, 1)
-	barHover := s.RGBA(29, 34, 41, 1)
-	iconFG := s.RGBA(151, 157, 166, 1)
-	activeBG := s.RGBA(196, 167, 231, 0.14)
-	activeFG := s.RGBA(196, 167, 231, 1)
-
-	dockButton := func(icon *ui.SVG, active bool, label, tip string, panel string) {
-		var glyph ui.Element
-		b := ui.Button("").Label(label).Tooltip(tip)
-		b = b.Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(6), s.Background(barBG), s.BorderWidth(0), s.BorderColor(barBG), s.TextColor(iconFG), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			glyph = ui.Icon(icon).Style(s.Width(18), s.Height(18), s.TextColor(iconFG))
-		})
-		b.OnHover(func(in bool) { d.tipHold = in })
-		if active {
-			b.Style(s.Background(activeBG))
-			glyph.Style(s.TextColor(activeFG))
-		} else {
-			b.Style(s.Hover(s.Background(barHover)))
-		}
-		b.OnClick(func() {
-			d.toggleBottomPanel(panel)
-		})
-	}
-
-	dockAttrs := []s.Attr{s.Width(s.Fill), s.Overflow(s.Clip), s.Background(barBG), s.Radius(0, 0, 14, 14)}
-	if expanded {
-		dockAttrs = append(dockAttrs, s.Height(func() float32 {
-			if d.dockHeightSig != nil {
-				d.dockHeightSig.Get()
-			}
-			return d.dockAreaHeight()
-		}))
-	}
-	dock := ui.Column().Style(dockAttrs...)
-	dock.Children(func() {
-		if expanded {
-			var grip ui.Element
-			handle := ui.Row().Style(s.Height(10), s.Width(s.Fill), s.Cursor(s.CursorResizeNS), s.Justify(s.Center)).
-				Label(L("调整底栏高度")).Tooltip(L("拖动调整底栏高度")).
-				Children(func() {
-					grip = ui.Row().Style(s.Width(46), s.Height(3), s.Radius(2), s.Background(s.Palette.Border))
-				})
-			handle.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.10))))
-			grip.Style(s.Hover(s.Background(s.Palette.Accent.Alpha(0.55))))
-			handle.OnPointer(func(ev ui.PointerEvent) {
-				switch ev.Kind {
-				case ui.PointerPress:
-					d.dockDragY = ev.Window.Y
-					d.dockDragStartH = d.dockAreaHeight()
-				case ui.PointerMove:
-					if ev.Button != 0 {
-						return
-					}
-					dy := ev.Window.Y - d.dockDragY
-					h := d.dockDragStartH - dy
-					if h < minDockHeight {
-						h = minDockHeight
-					}
-					if h > maxDockHeight {
-						h = maxDockHeight
-					}
-					if h == d.dockHeight {
-						return
-					}
-					d.dockHeight = h
-					if d.dockHeightSig != nil {
-						d.dockHeightSig.Set(h)
-					} else {
-						d.invalidate()
-					}
-				}
-			})
-		}
-		ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(barEdge))
-		ui.Row().Style(s.Height(30), s.Width(s.Fill), s.Padding(0, 6), s.Gap(3), s.Align(s.Center), s.Justify(s.End)).
-			Label(L("终端工具栏")).Children(func() {
-			blockLabel, blockTip := L("展开代码块"), L("展开已保存的代码块列表")
-			if blocksActive {
-				blockLabel, blockTip = L("收起代码块"), L("收起代码块列表")
-			}
-			dockButton(iconCode, blocksActive, blockLabel, blockTip, bottomPanelBlocks)
-
-			commandLabel, commandTip := L("展开命令输入"), L("展开命令输入框")
-			if commandsActive {
-				commandLabel, commandTip = L("收起命令输入"), L("收起命令输入框")
-			}
-			dockButton(iconKeyboard, commandsActive, commandLabel, commandTip, bottomPanelCommands)
-		})
-		switch d.bottomPanel {
-		case bottomPanelCommands:
-			ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Padding(0, 6, 6, 6)).Children(func() {
-				d.commandInputPanel(activeID)
-			})
-		case bottomPanelBlocks:
-			ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Padding(0, 6, 6, 6)).Children(func() {
-				d.commandBlocksPanel(activeID)
-			})
 		}
 	})
 }

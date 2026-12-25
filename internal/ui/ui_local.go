@@ -118,9 +118,6 @@ func (d *desk) localView() {
 			ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Padding(0, 10, 10, 10)).Children(func() {
 				d.localTerminalPane(ls)
 			})
-			if h, ok := d.localBoundHost(ls); ok {
-				d.hostRail(h)
-			}
 		}
 	})
 }
@@ -150,8 +147,9 @@ func (d *desk) localTerminalPane(ls *localSession) {
 						primaryIconButton(iconRefresh, L("重试")).OnClick(func() {
 							d.startLocalSession(ls)
 						})
-						ui.Button(L("返回总览")).OnClick(func() {
-							d.goOverview()
+						ui.Button(L("查看终端设置")).OnClick(func() {
+							d.openSettings()
+							d.setSettingsTab("terminal")
 						})
 					})
 				})
@@ -185,7 +183,6 @@ func (d *desk) localTerminalPane(ls *localSession) {
 					canvas.AutoFocus()
 				}
 			}
-			d.commandDock(ls.ID)
 		})
 	})
 }

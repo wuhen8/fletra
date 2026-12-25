@@ -35,6 +35,7 @@ func TestUIHostDockTooltipShot(t *testing.T) {
 	ts.shell = shotTermWriter{}
 	ts.emu.Write([]byte("deploy@prod-web-1:~$ "))
 	d.status[h.ID] = "connected"
+	showTabBarForTest(d, "host:"+h.ID)
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
 	r, ok := tt.Find("展开命令输入")
@@ -130,6 +131,7 @@ func TestUITabCloseConfirmShot(t *testing.T) {
 	ts.shell = shotTermWriter{}
 	ts.emu.Write([]byte("deploy@prod-web-1:~$ "))
 	d.status[h.ID] = "connected"
+	showTabBarForTest(d, "host:"+h.ID)
 	tt := ui.NewTester(d.rootView, 1358, 855)
 	frameT(d, tt)
 	if err := clickT(d, tt, "关闭标签"); err != nil {
@@ -149,6 +151,7 @@ func TestUITabCloseConfirmDarkShot(t *testing.T) {
 	ts.shell = shotTermWriter{}
 	ts.emu.Write([]byte("deploy@prod-web-1:~$ "))
 	d.status[h.ID] = "connected"
+	showTabBarForTest(d, "host:"+h.ID)
 	tt := ui.NewTesterWith(d.rootView, 1358, 855, ui.TesterOptions{Dark: true})
 	frameT(d, tt)
 	if err := clickT(d, tt, "关闭标签"); err != nil {

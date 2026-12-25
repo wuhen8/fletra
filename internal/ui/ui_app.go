@@ -15,7 +15,6 @@ import (
 )
 
 const (
-	screenOverview = "overview"
 	screenHost     = "host"
 	screenTerms    = "terms"
 	screenBatch    = "batch"
@@ -28,9 +27,6 @@ const (
 // The chrome stays compact so the terminal keeps the workspace. These widths
 // are shared by layout, the window resize floor and the side panel drawer.
 const (
-	leftRailWidth      float32 = 44
-	leftSidebarWidth   float32 = 248
-	rightRailWidth     float32 = 36
 	defaultRightPanelW float32 = 340
 	minRightPanelWidth float32 = 300
 	maxRightPanelWidth float32 = 520
@@ -43,6 +39,9 @@ const (
 const (
 	bottomPanelCommands = "commands"
 	bottomPanelBlocks   = "blocks"
+	bottomPanelHosts    = "hosts"
+	bottomPanelFlows    = "flows"
+	bottomPanelTasks    = "tasks"
 )
 
 // hostForm holds the host editor's values. Password fields start empty on
@@ -256,9 +255,7 @@ type desk struct {
 	taskScroll      scrollPos
 	taskRightScroll scrollPos
 
-	hostSel            *ui.Signal[string]
 	fileSel            *ui.Signal[string]
-	hostTableEl        ui.Element
 	fileTableEl        ui.Element
 	settingsNavEl      ui.Element
 	settingsNavSel     *ui.Signal[string]
@@ -332,7 +329,6 @@ type desk struct {
 	currentLocal string
 	localSeq     int
 
-	leftCollapsed    bool
 	filesHost        string
 	filesSession     string
 	filesKey         string
@@ -350,6 +346,7 @@ type desk struct {
 	fileBusy         string
 	filePanels       map[string]filePanelState
 	editor           *editorWindow
+	toolWindows      map[string]*toolWindow
 	detachedTabs     map[string]*detachedTabWindow
 	detachedMergeTab string
 	transfers        []*transferTask
@@ -476,8 +473,9 @@ func newDesk(dir string) (*desk, error) {
 		commandTarget:     "active",
 		dockHeight:        defaultDockHeight,
 		sidePanelWidth:    defaultRightPanelW,
+		toolWindows:       map[string]*toolWindow{},
 		settingsTab:       "terminal",
-		screen:            screenOverview,
+		screen:            screenLocal,
 		fileAt:            -1,
 	}
 	d.settings = app.Store.Settings()

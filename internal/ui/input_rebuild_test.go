@@ -23,7 +23,8 @@ func TestSidebarSearchTypingOnlyBumpsList(t *testing.T) {
 			query: "LocalHost",
 			setup: func(t *testing.T, d *desk) {
 				saveHost(t, d.app, HostInput{Name: "LocalHost", Address: "127.0.0.1", Port: 22, Username: "root", AuthMode: AuthAuto})
-				d.openHostsSection()
+				d.bottomPanel = bottomPanelHosts
+				d.invalidate()
 			},
 			get: func(d *desk) string { return d.search },
 		},
@@ -36,7 +37,9 @@ func TestSidebarSearchTypingOnlyBumpsList(t *testing.T) {
 					t.Fatal(err)
 				}
 				d.reloadFlows()
-				d.openFlows()
+				d.screen = screenLocal
+				d.bottomPanel = bottomPanelFlows
+				d.invalidate()
 			},
 			get: func(d *desk) string { return d.flowSearch },
 		},
@@ -54,7 +57,9 @@ func TestSidebarSearchTypingOnlyBumpsList(t *testing.T) {
 				}
 				d.reloadFlows()
 				d.reloadTasks()
-				d.openTasks()
+				d.screen = screenLocal
+				d.bottomPanel = bottomPanelTasks
+				d.invalidate()
 			},
 			get: func(d *desk) string { return d.taskSearch },
 		},

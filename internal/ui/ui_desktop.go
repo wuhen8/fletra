@@ -483,6 +483,7 @@ func (d *desk) refreshAuxWindows() {
 			bump(dw.Win, dw.Ver, "window.detached.refresh")
 		}
 	}
+	d.refreshToolWindows()
 }
 
 // invalidateEditor refreshes the editor's own window after its model changed
@@ -636,6 +637,11 @@ func (d *desk) invalidatePage() {
 		return
 	}
 	if d.win != nil && !d.win.IsDestroyed() {
+		// Settings, flow and task editing live in their own native windows;
+		// their state changes must not rebuild the terminal page behind them.
+		if d.refreshToolWindows() {
+			return
+		}
 		d.bumpPage()
 	}
 	d.refreshAuxWindows()

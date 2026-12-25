@@ -228,7 +228,7 @@ func (d *desk) closeTabsNow(tabs []workTab) {
 		return
 	}
 	if len(d.tabs) == 0 {
-		d.goOverview()
+		d.goHome()
 		return
 	}
 

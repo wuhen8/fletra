@@ -18,7 +18,6 @@ func TestTerminalFocusAfterTabClick(t *testing.T) {
 	d.termFor(h2.ID).shell = stubTermWriter{}
 	// Keep the host list collapsed so the tab named tab-a is the only
 	// clickable tab-a label; the sidebar row would now only select, not open.
-	d.leftCollapsed = true
 	tt := ui.NewTester(d.rootView, 1200, 800)
 	frameT(d, tt)
 	if err := clickT(d, tt, "展开命令输入"); err != nil {

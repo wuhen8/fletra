@@ -1894,5 +1894,22 @@
   "终端输入积压：远端暂未读取输入，已丢弃部分按键": "Terminal input backlog: the remote is not reading input, some keys were dropped",
   "保活探测超时": "Keepalive probe timed out",
   "SSH 握手超时：%s 未在 %s 内完成协商": "SSH handshake timed out: %s did not finish negotiation within %s",
-  "终端会话已结束，输入未发送": "The terminal session has ended, so the input was not sent"
+  "终端会话已结束，输入未发送": "The terminal session has ended, so the input was not sent",
+  "在底部主机列表中用 ⌘/Ctrl 点击选择主机或分组后，再使用批量登录、批量执行或批量上传。": "Select hosts or groups in the bottom host list with ⌘/Ctrl-click, then use batch login, batch run, or batch upload.",
+  "返回终端": "Back to terminal",
+  "展开主机列表": "Show host list",
+  "展开编排列表": "Show flow list",
+  "展开任务列表": "Show task list",
+  "展开 SFTP 文件": "Show SFTP files",
+  "展开主机概况": "Show host overview",
+  "打开设置窗口": "Open settings window",
+  "先在列表中按住 ⌘/Ctrl 点击选择主机": "Hold ⌘/Ctrl and click hosts in the list to select them first",
+  "没有匹配的主机": "No matching hosts",
+  "点上方「新建编排」创建脚本、输入文件和结果路径": "Use “New flow” above to create a script, input files, and result path",
+  "%s · %d 个输入 · %d 个任务 · 更新于 %s": "%s · %d input(s) · %d task(s) · updated %s",
+  "点上方「新建任务」选择编排包和主机": "Use “New task” above to choose a flow and hosts",
+  "%s · %d 台 · %s": "%s · %d host(s) · %s",
+  "请先连接一台主机，再打开 SFTP 或主机概况": "Connect to a host before opening SFTP or host overview",
+  "查看终端设置": "View terminal settings",
+  "终端与主机工作台": "Terminal and host workspace"
 }

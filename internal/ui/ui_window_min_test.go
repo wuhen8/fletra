@@ -6,21 +6,12 @@ func TestWindowMinimumFollowsChrome(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	d.screen = screenHost
-	d.leftCollapsed = true
-	if w, h := d.windowMinimum(); w != 360 || h != 300 {
-		t.Fatalf("terminal-only minimum = %dx%d, want 360x300", w, h)
-	}
-	d.leftCollapsed = false
-	if w, h := d.windowMinimum(); w != 608 || h != 300 {
-		t.Fatalf("left sidebar minimum = %dx%d, want 608x300", w, h)
+	if w, h := d.windowMinimum(); w != 360 || h != 260 {
+		t.Fatalf("terminal-only minimum = %dx%d, want 360x260", w, h)
 	}
 	d.sidePanel = sidePanelFiles
-	if w, h := d.windowMinimum(); w != 908 || h != 440 {
-		t.Fatalf("docked drawer minimum = %dx%d, want 908x440", w, h)
-	}
-	d.leftCollapsed = true
-	if w, h := d.windowMinimum(); w != 660 || h != 440 {
-		t.Fatalf("docked drawer with collapsed left minimum = %dx%d, want 620x440", w, h)
+	if w, h := d.windowMinimum(); w != 580 || h != 440 {
+		t.Fatalf("docked drawer minimum = %dx%d, want 580x440", w, h)
 	}
 	d.sidePanel = ""
 	d.screen = screenSettings

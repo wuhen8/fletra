@@ -36,7 +36,7 @@ func TestThemeAppearanceShots(t *testing.T) {
 	d.settings.Theme = theme.System
 	writeThemeShot(t, "/tmp/theme-settings-system-dark.png", d.view, 1200, 820, true)
 
-	d.goOverview()
+	d.goHome()
 	d.settings.Theme = theme.Dark
 	writeThemeShot(t, "/tmp/theme-overview-dark.png", d.view, 1358, 855, false)
 	d.settings.Theme = theme.Light

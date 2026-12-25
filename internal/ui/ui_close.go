@@ -220,6 +220,7 @@ func (d *desk) shutdown() {
 	d.shutdownOnce.Do(func() {
 		d.shuttingDown.Store(true)
 		d.closeAllLocalTerminals()
+		d.closeToolWindows()
 		d.win = nil
 		if d.app != nil {
 			d.app.Close()

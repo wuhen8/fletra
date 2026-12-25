@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/wuhen8/fletra/internal/hostdisplay"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -25,22 +23,32 @@ func (d *desk) main() {
 				d.mainPage()
 			})
 		})
+		ui.Dynamic(func() {
+			d.buildRegion(func() {
+				d.ver.Get()
+				if isTerminalScreen(d.screen) {
+					d.bottomDock()
+				}
+			})
+		})
 	})
 }
 
-// mainTop is the header and tab strip, the part above the page. It follows
-// the main version; the page below has a version of its own, so a change
-// that only affects one of them does not rebuild the other.
+func isTerminalScreen(screen string) bool {
+	return screen == screenHost || screen == screenTerms || screen == screenLocal
+}
+
+// mainTop is the part above the terminal. Like Terminal.app, a single tab
+// has no tab strip at all; only the second tab brings the strip back. The
+// old page header is kept for the batch screen and the headless fallbacks
+// used by tests.
 func (d *desk) mainTop() {
 	switch d.screen {
-	case screenFlow, screenTask, screenBatch:
+	case screenFlow, screenTask, screenSettings, screenBatch:
 		d.mainHeader()
 	}
-	switch d.screen {
-	case screenHost, screenTerms, screenLocal, screenBatch, screenSettings:
-		if d.hasMainTabs() {
-			d.tabBar()
-		}
+	if (isTerminalScreen(d.screen) || d.screen == screenBatch) && len(d.mainTabs()) > 1 {
+		d.tabBar()
 	}
 }
 
@@ -56,33 +64,55 @@ func (d *desk) mainPage() {
 		d.taskView()
 	case screenBatch:
 		d.batchView()
-	case screenLocal:
-		d.localView()
 	case screenSettings:
 		d.settingsView()
 	default:
-		d.overviewView()
+		d.localView()
+	}
+}
+
+func (d *desk) flowHeaderActions() {
+	labeledIconButton(iconCheck, L("保存")).OnClick(func() {
+		d.saveFlowDraft(false)
+	})
+	labeledIconButton(iconDownload, L("导出")).OnClick(func() {
+		d.exportCurrentFlow()
+	})
+	if d.flowDraft.ID != "" {
+		primaryIconButton(iconPlay, L("创建任务")).OnClick(func() {
+			d.newTaskForFlow(d.flowDraft.ID)
+		})
+		iconButton(iconTrash, L("删除编排")).OnClick(func() {
+			d.deleteFlow(d.flowDraft.ID)
+		})
+	}
+}
+
+func (d *desk) taskHeaderActions() {
+	if d.taskRunning {
+		stop := labeledIconButton(iconStop, ternary(d.taskStopping, L("停止中…"), L("停止")))
+		stop.Disabled(d.taskStopping)
+		stop.OnClick(func() {
+			d.stopTaskRun()
+		})
+		return
+	}
+	labeledIconButton(iconCheck, L("保存")).OnClick(func() {
+		d.saveTaskDraft(false)
+	})
+	primaryIconButton(iconPlay, L("运行任务")).OnClick(func() {
+		d.startTaskRun()
+	})
+	if d.taskDraft.ID != "" {
+		iconButton(iconTrash, L("删除任务")).OnClick(func() {
+			d.deleteTask(d.taskDraft.ID)
+		})
 	}
 }
 
 func (d *desk) mainHeader() {
-	title, subtitle := L("总览"), L("所有主机与运行状态")
+	title, subtitle := L("Fletra"), L("终端与主机工作台")
 	switch d.screen {
-	case screenHost:
-		if h, ok := d.host(d.current); ok {
-			title = h.Name
-			subtitle = hostdisplay.ProtocolLine(h) + " · " + statusText(d.status[h.ID])
-			if h.Group != "" {
-				subtitle += " · " + h.Group
-			}
-		}
-	case screenTerms:
-		title = L("全部主机")
-		syncState := L("同步输入关闭")
-		if d.settings.SyncTerminalInput {
-			syncState = L("同步输入开启")
-		}
-		subtitle = fmt.Sprintf(L("%d 个已打开终端 · %s"), len(d.terminalTabs()), syncState)
 	case screenFlow:
 		if strings.TrimSpace(d.flowDraft.Name) != "" {
 			title = d.flowDraft.Name
@@ -104,18 +134,6 @@ func (d *desk) mainHeader() {
 	case screenBatch:
 		title = L("批量操作")
 		subtitle = fmt.Sprintf(L("已选择 %d 台主机"), len(d.selectedHosts()))
-	case screenLocal:
-		title = L("本地终端")
-		subtitle = L("当前电脑")
-		if ls := d.currentLocalSession(); ls != nil {
-			title = ls.Title
-			if ls.ShellPath != "" {
-				subtitle = ls.ShellPath + L(" · 当前电脑")
-			}
-			if h, ok := d.localBoundHost(ls); ok {
-				subtitle = L("临时 SSH") + " · " + hostdisplay.Login(h) + " · " + hostdisplay.ProtocolLine(h)
-			}
-		}
 	case screenSettings:
 		title = L("设置")
 		subtitle = L("终端、连接、凭据与日志偏好")
@@ -123,136 +141,56 @@ func (d *desk) mainHeader() {
 
 	ui.Row().Style(s.Padding(14, 22), s.Gap(12), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(s.Palette.
 		Border), s.BorderWidth(0, 0, 1, 0)).Children(func() {
-		if d.screen != screenOverview && d.screen != screenFlow && d.screen != screenTask {
-			iconButton(iconArrowLeft, L("返回总览")).OnClick(func() {
-				d.goOverview()
+		if d.screen == screenBatch {
+			iconButton(iconArrowLeft, L("返回终端")).OnClick(func() {
+				d.goHome()
 			})
 		}
 		ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
 			ui.Text(title).Style(s.FontSize(20), s.FontWeight(s.Bold), s.SingleLine(true))
 			ui.Text(subtitle).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
-		if d.screen == screenTask {
+		switch d.screen {
+		case screenFlow:
+			d.flowHeaderActions()
+		case screenTask:
 			ui.Dynamic(func() {
 				d.taskRunVer.Get()
 				taskRunStateBadge(d, d.taskDraft)
 			})
-		}
-
-		if len(d.tabs) == 0 && d.screen != screenFlow && d.screen != screenTask {
-			iconButton(iconTerminal, L("新建本地终端")).OnClick(func() {
-				d.openLocalTerminal()
-			})
-		}
-
-		switch d.screen {
-		case screenOverview:
-			labeledIconButton(iconSettings, L("设置")).OnClick(func() {
-				d.openSettings()
-			})
-			primaryIconButton(iconPlus, L("新建主机")).OnClick(func() {
-				d.openNewHost()
-			})
-		case screenHost:
-			if h, ok := d.host(d.current); ok {
-				labeledIconButton(iconEdit, L("编辑")).OnClick(func() {
-					d.editHost(h)
-				})
-				labeledIconButton(iconTrash, L("删除")).OnClick(func() {
-					d.confirmDeleteHost(h)
-				})
-			}
-		case screenTerms:
-			if h, ok := d.host(d.current); ok {
-				labeledIconButton(iconActivity, L("主机概况")).OnClick(func() {
-					d.openHost(h.ID)
-					d.sidePanel = sidePanelStats
-					d.loadHostStats(h, true)
-				})
-			}
-		case screenFlow:
-			labeledIconButton(iconCheck, L("保存")).OnClick(func() {
-				d.saveFlowDraft(false)
-			})
-			labeledIconButton(iconDownload, L("导出")).OnClick(func() {
-				d.exportCurrentFlow()
-			})
-			if d.flowDraft.ID != "" {
-				primaryIconButton(iconPlay, L("创建任务")).OnClick(func() {
-					d.newTaskForFlow(d.flowDraft.ID)
-				})
-				iconButton(iconTrash, L("删除编排")).OnClick(func() {
-					d.deleteFlow(d.flowDraft.ID)
-				})
-			}
-		case screenTask:
-			if d.taskRunning {
-				stop := labeledIconButton(iconStop, ternary(d.taskStopping, L("停止中…"), L("停止")))
-				stop.Disabled(d.taskStopping)
-				stop.OnClick(func() {
-					d.stopTaskRun()
-				})
-			} else {
-				labeledIconButton(iconCheck, L("保存")).OnClick(func() {
-					d.saveTaskDraft(false)
-				})
-				primaryIconButton(iconPlay, L("运行任务")).OnClick(func() {
-					d.startTaskRun()
-				})
-				if d.taskDraft.ID != "" {
-					iconButton(iconTrash, L("删除任务")).OnClick(func() {
-						d.deleteTask(d.taskDraft.ID)
-					})
-				}
-			}
+			d.taskHeaderActions()
 		case screenBatch:
 			if d.batchRunning {
-				ui.Button(L("停止")).OnClick(d.stopBatch).OnClick(func() {
-				})
+				ui.Button(L("停止")).OnClick(d.stopBatch)
 			} else {
 				labeledIconButton(iconLayers, L("重新选择")).OnClick(func() {
-					d.goOverview()
-				})
-			}
-		case screenLocal:
-			if ls := d.currentLocalSession(); ls != nil {
-				if h, ok := d.localBoundHost(ls); ok {
-					labeledIconButton(iconTransfer, L("SFTP")).OnClick(func() {
-						d.sidePanel = sidePanelFiles
-						d.resetFilePanelForHost(h.ID)
-						if !d.tempTargetWaiting(h) && !d.filesLoaded {
-							d.loadFiles(h.ID, d.filesDir)
-						}
-					})
-					labeledIconButton(iconActivity, L("概况")).OnClick(func() {
-						d.sidePanel = sidePanelStats
-						d.loadHostStats(h, true)
-					})
-				}
-				if d.localSessionRunning(ls) {
-					labeledIconButton(iconRefresh, L("重启")).OnClick(func() {
-						d.restartLocalSession(ls.ID)
-					})
-				} else {
-					primaryIconButton(iconPlay, L("启动")).OnClick(func() {
-						d.startLocalSession(ls)
-					})
-				}
-			} else {
-				primaryIconButton(iconPlay, L("新建")).OnClick(func() {
-					d.openLocalTerminal()
+					d.goHome()
+					d.toggleBottomPanel(bottomPanelHosts)
 				})
 			}
 		}
 	})
 }
 
-func (d *desk) goOverview() {
+// goHome returns to the active terminal. There is no overview page any more:
+// if no terminal tab exists yet in a real window, a local terminal is created;
+// headless tests land on the empty local workspace.
+func (d *desk) goHome() {
 	d.closeSelectPopups()
 	d.rememberLastTerminal()
-	d.section = "hosts"
-	d.screen = screenOverview
 	d.trimTerminalFrameCaches()
+	if t, ok := d.lastTerminalTab(); ok {
+		d.activateTab(t)
+		return
+	}
+	if d.useToolWindows() {
+		d.openLocalTerminal()
+		return
+	}
+	d.screen = screenLocal
+	d.currentLocal = ""
+	d.bottomPanel = ""
+	d.bumpView()
 }
 
 // rememberLastTerminal records the terminal tab being left so the app logo can
@@ -284,39 +222,6 @@ func (d *desk) lastTerminalTab() (workTab, bool) {
 		}
 	}
 	return workTab{}, false
-}
-
-func (d *desk) restoreLastTerminal() bool {
-	t, ok := d.lastTerminalTab()
-	if !ok {
-		return false
-	}
-	d.activateTab(t)
-	return true
-}
-
-// homeAction is a two-way home control: from the overview it returns to the
-// last terminal tab; from that tab it goes back to the overview. From other
-// pages (settings, tasks, flows) it jumps straight to the last terminal.
-func (d *desk) homeAction() {
-	t, ok := d.lastTerminalTab()
-	if !ok {
-		d.goOverview()
-		return
-	}
-	if d.screen != screenOverview && d.activeTabID() == t.ID {
-		d.goOverview()
-		return
-	}
-	d.activateTab(t)
-}
-
-func (d *desk) homeTooltip() string {
-	t, ok := d.lastTerminalTab()
-	if !ok || (d.screen != screenOverview && d.activeTabID() == t.ID) {
-		return L("返回总览")
-	}
-	return L("返回当前终端")
 }
 
 func (d *desk) fileConnKeyFor(session, hostID string) string {

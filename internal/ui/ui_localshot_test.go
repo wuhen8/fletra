@@ -52,8 +52,7 @@ func TestUILocalTerminalCommandShot(t *testing.T) {
 func TestUISettingsShellShot(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	d.ensureSettingsTab()
-	d.screen = screenSettings
+	d.openSettings()
 	d.settingsTab = "terminal"
 	writeShot(t, "/tmp/ui-settings-shell.png", d.view, 1358, 980)
 }
@@ -79,8 +78,7 @@ func TestUILocalTargetMenuShot(t *testing.T) {
 func TestUISettingsLogsShot(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
-	d.ensureSettingsTab()
-	d.screen = screenSettings
+	d.openSettings()
 	d.settingsTab = "logs"
 	d.settings.LogEnabled = true
 	d.settings.LogDir = "/Users/me/Library/Logs/Fletra"

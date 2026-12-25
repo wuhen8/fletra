@@ -58,17 +58,17 @@ func TestHostSideRailPanels(t *testing.T) {
 	}}
 	tt := ui.NewTester(d.rootView, 1200, 820)
 	frameT(d, tt)
-	if !tt.HasText("SFTP 文件") || !tt.HasText("主机概况") {
-		t.Fatalf("host rail missing: %q", tt.Texts())
+	if !tt.HasText("SFTP") || !tt.HasText("主机概况") {
+		t.Fatalf("bottom dock host tools missing: %q", tt.Texts())
 	}
-	if err := clickT(d, tt, "SFTP 文件"); err != nil {
+	if err := clickT(d, tt, "SFTP"); err != nil {
 		t.Fatal(err)
 	}
 	frameT(d, tt)
 	if d.sidePanel != sidePanelFiles || !tt.HasText("远程目录") {
 		t.Fatalf("SFTP panel missing: panel=%q texts=%q", d.sidePanel, tt.Texts())
 	}
-	if err := clickT(d, tt, "SFTP 文件"); err != nil {
+	if err := clickT(d, tt, "SFTP"); err != nil {
 		t.Fatal(err)
 	}
 	frameT(d, tt)

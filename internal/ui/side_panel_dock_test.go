@@ -31,7 +31,7 @@ func TestSidePanelDocksAndKeepsTerminalLeftEdge(t *testing.T) {
 	frameT(d, tt)
 	before := ts.geom
 
-	if err := clickT(d, tt, "SFTP 文件"); err != nil {
+	if err := clickT(d, tt, "SFTP"); err != nil {
 		t.Fatal(err)
 	}
 	frameT(d, tt)

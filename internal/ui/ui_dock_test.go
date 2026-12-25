@@ -10,6 +10,7 @@ import (
 func TestBottomDockResizeAppliesToCommandAndBlockPanels(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
+	d.dockHeight = defaultDockHeight
 	h := saveHost(t, d.app, HostInput{Name: "dock-host", Address: "10.0.0.40", Port: 22, AuthMode: AuthAuto})
 	d.reloadHosts()
 	d.openHost(h.ID)

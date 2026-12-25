@@ -108,9 +108,13 @@ func (d *desk) setSettingsTab(tab string) {
 	if !validSettingsTab(tab) {
 		tab = "terminal"
 	}
+	changed := d.settingsTab != tab
 	d.settingsTab = tab
 	if d.settingsNavSel != nil && d.settingsNavSel.Peek() != tab {
 		d.settingsNavSel.Set(tab)
+	}
+	if changed {
+		d.bumpSettingsContent()
 	}
 }
 

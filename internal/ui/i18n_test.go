@@ -45,11 +45,12 @@ func TestEnglishUIHasNoChineseText(t *testing.T) {
 		t.Fatalf("language = %q, want English", currentLocale())
 	}
 
+	d.bottomPanel = bottomPanelHosts
 	tt := ui.NewTester(d.rootView, 1200, 800)
 	frameT(d, tt)
-	assertNoHan(t, "overview", tt.Texts())
-	if tt.HasText("Overview") || !tt.HasText("Packages define content; tasks choose hosts") || !tt.HasText("No hosts yet") {
-		t.Fatalf("English overview missing its content or still has a header: %q", tt.Texts())
+	assertNoHan(t, "terminal", tt.Texts())
+	if tt.HasText("Overview") || !tt.HasText("Hosts") || !tt.HasText("No hosts yet") {
+		t.Fatalf("English terminal shell missing bottom list content: %q", tt.Texts())
 	}
 	if err := clickT(d, tt, "New host"); err != nil {
 		t.Fatal(err)

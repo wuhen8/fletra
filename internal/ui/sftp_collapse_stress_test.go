@@ -27,6 +27,7 @@ func TestSFTPPanelCollapseStress(t *testing.T) {
 		ts.emu.WriteString("history line with wide 中文 and a tail\r\n")
 	}
 	d.screen, d.current = screenHost, h.ID
+	d.bottomPanel = ""
 	d.sidePanel = sidePanelFiles
 	tt := ui.NewTester(d.rootView, 948, 440)
 	frameT(d, tt)

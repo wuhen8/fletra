@@ -53,53 +53,6 @@ func (d *desk) closeSidePanel() {
 	d.filesLoading = false
 }
 
-// hostRail is the narrow icon rail on the right of the host workspace.
-func (d *desk) hostRail(h HostSummary) ui.Element {
-	if !hostproto.IsSSH(h.Protocol) && !hostproto.IsAgent(h.Protocol) {
-		return ui.Element{}
-	}
-
-	return ui.Column().Style(s.Width(rightRailWidth), s.NoShrink(true), s.Height(s.Fill), s.Padding(4, 4), s.Gap(4), s.Background(s.Palette.
-		Surface), s.BorderColor(s.Palette.
-		Border), s.BorderWidth(1, 0, 0, 0)).
-		Children(func() {
-			railButton := func(icon *ui.SVG, label, panel string) {
-				active := d.sidePanel == panel
-				b := ui.Button("").Label(label).Tooltip(label).Style(s.Width(26), s.Height(26), s.Padding(0), s.Radius(7), s.Align(s.Center), s.Justify(s.Center))
-				if active {
-					b.Style(s.Background(s.Palette.Accent.Alpha(0.14)), s.BorderWidth(1), s.BorderColor(s.Palette.Accent.Alpha(0.4)), s.TextColor(s.Palette.Accent))
-				} else {
-					b.Style(s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.TextColor(s.Palette.TextMuted))
-				}
-				b.Children(func() {
-					ui.Icon(icon).Style(s.Width(15), s.Height(15))
-				})
-				b.OnClick(func() {
-					if active {
-						d.closeSidePanel()
-					} else {
-						d.sidePanel = panel
-					}
-				})
-			}
-			if hostproto.IsAgent(h.Protocol) {
-				b := ui.Button("").Label(L("SFTP 文件")).Tooltip(L("Agent 主机不支持 SFTP")).Style(s.Width(26), s.Height(26), s.Padding(0), s.Radius(7), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.
-					Background), s.BorderWidth(1), s.BorderColor(s.Palette.
-					Border), s.TextColor(s.Palette.
-					TextMuted))
-				b.Children(func() {
-					ui.Icon(iconTransfer).Style(s.Width(15), s.Height(15))
-				})
-				b.OnClick(func() {
-					d.toast(L("Agent 主机不支持 SFTP；请使用 SSH 主机。"))
-				})
-				return
-			}
-			railButton(iconTransfer, L("SFTP 文件"), sidePanelFiles)
-			railButton(iconActivity, L("主机概况"), sidePanelStats)
-		})
-}
-
 // sidePanelView draws the drawer left of the icon rail. The rail itself stays
 // visible while the panel is open so the same icon can close it again. The
 // caller docks the panel as the second Split pane: opening it takes width from

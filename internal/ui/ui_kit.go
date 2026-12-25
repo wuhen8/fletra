@@ -33,7 +33,6 @@ var (
 	iconRefresh     = makeIcon(`<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6 8a7 7 0 0 1 11-1l3 4"/><path d="M18 16a7 7 0 0 1-11 1l-3-4"/>`)
 	iconX           = makeIcon(`<path d="m6 6 12 12M18 6 6 18"/>`)
 	iconChevron     = makeIcon(`<path d="m9 6 6 6-6 6"/>`)
-	iconChevronLeft = makeIcon(`<path d="m15 6-6 6 6 6"/>`)
 	iconChevronDown = makeIcon(`<path d="m6 9 6 6 6-6"/>`)
 	iconCheck       = makeIcon(`<path d="m5 12 5 5 9-10"/>`)
 	iconAlert       = makeIcon(`<path d="M12 3 2 20h20Z"/><path d="M12 9v5M12 17h.01"/>`)
@@ -49,7 +48,6 @@ var (
 	iconCopy        = makeIcon(`<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>`)
 	iconNetwork     = makeIcon(`<circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="m7 7 3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/>`)
 	iconActivity    = makeIcon(`<path d="M3 12h4l2-6 4 12 2-6h6"/>`)
-	iconEyeOff      = makeIcon(`<path d="m3 3 18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.4 5.4A10 10 0 0 1 12 5c5 0 9 5 9 7a12 12 0 0 1-2.6 3.2"/><path d="M6.6 6.6A12 12 0 0 0 3 12c0 2 4 7 9 7a10 10 0 0 0 4-1"/>`)
 	iconTransfer    = makeIcon(`<path d="M4 8h16"/><path d="m7 5-3 3 3 3"/><path d="M20 16H4"/><path d="m17 13 3 3-3 3"/>`)
 	iconCode        = makeIcon(`<path d="m8 9-3 3 3 3"/><path d="m16 9 3 3-3 3"/><path d="m14 4-4 16"/>`)
 	iconKeyboard    = makeIcon(`<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"/>`)
@@ -67,15 +65,6 @@ func cardFlat(fn func()) ui.Element {
 	return ui.Column().Style(style.Padding(14), style.Gap(10), style.Radius(14), style.Background(style.Palette.
 		Surface), style.BorderWidth(1), style.BorderColor(style.Palette.
 		Border)).Children(fn)
-}
-
-func sectionTitle(title, subtitle string) {
-	ui.Column().Style(style.Gap(3)).Children(func() {
-		ui.Text(title).Style(style.FontSize(15), style.FontWeight(style.Bold))
-		if subtitle != "" {
-			ui.Text(subtitle).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
-		}
-	})
 }
 
 func statusColor(status string) style.Color {
@@ -174,17 +163,6 @@ func hostPresence(status string) (style.Color, bool) {
 func hostPresenceColor(status string) style.Color {
 	col, _ := hostPresence(status)
 	return col
-}
-
-func hostPresenceDot(status string) ui.Element {
-	color, filled := hostPresence(status)
-	attrs := []style.Attr{style.Width(7), style.Height(7), style.Radius(3.5)}
-	if filled {
-		attrs = append(attrs, style.Background(color))
-	} else {
-		attrs = append(attrs, style.BorderWidth(1), style.BorderColor(color.Alpha(0.55)))
-	}
-	return ui.Box().Style(attrs...)
 }
 
 // hostProtocolTile is the compact protocol identity used by host lists. A

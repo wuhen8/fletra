@@ -22,7 +22,6 @@ func (d *desk) terminalTab(h HostSummary) {
 			d.terminalConnRegion(ts, func() {
 				d.hostTerminalBody(h, ts)
 			})
-			d.commandDock(h.ID)
 		})
 	})
 }

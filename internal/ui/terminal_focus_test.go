@@ -22,6 +22,7 @@ func TestTerminalFocusRequestAfterConnect(t *testing.T) {
 	})
 	d.reloadHosts()
 	d.openHost(h.ID)
+	d.bottomPanel = bottomPanelHosts
 	ts := d.termFor(h.ID)
 	ts.shell = stubTermWriter{}
 
@@ -58,6 +59,7 @@ func TestTerminalFocusFollowsTabSwitch(t *testing.T) {
 	d.openHost(h1.ID)
 	d.termFor(h1.ID).shell = stubTermWriter{}
 	d.openHost(h2.ID)
+	d.bottomPanel = bottomPanelHosts
 	d.termFor(h2.ID).shell = stubTermWriter{}
 
 	tt := ui.NewTester(d.rootView, 1200, 800)
@@ -100,6 +102,7 @@ func TestTerminalFocusFollowsSplitTabSwitch(t *testing.T) {
 	d.openHost(h1.ID)
 	d.termFor(h1.ID).shell = stubTermWriter{}
 	d.openHost(h2.ID)
+	d.bottomPanel = bottomPanelHosts
 	d.termFor(h2.ID).shell = stubTermWriter{}
 	d.openTermsView()
 

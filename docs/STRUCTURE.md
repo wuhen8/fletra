@@ -41,10 +41,10 @@
 | `internal/atomicfile/` | 原子写文件 |
 | `internal/textenc/` | 文本编码转换 |
 
-`internal/ui` 内部按 `ui_*.go`、`terminal*.go`、`orchestration*.go`、`task*.go` 等文件名分组，只做界面和交互，不直接持有 SSH/SFTP 客户端。较大的模块已按职责拆分：终端拆为状态、渲染、会话、事件和指针等文件，键盘/鼠标协议编码位于 `internal/termproto`；应用壳拆为状态、桌面操作、生命周期、视图、侧栏、主区和总览；文件页拆为浏览、导航、编辑器状态、编辑器渲染和文件操作；主机页拆为终端、弹窗、表单和删除；标签栏与编排也各自按操作、渲染、运行和报告分文件。`internal/service` 通过 `core.App` 访问连接与存储，UI 只调用服务方法。
+`internal/ui` 内部按 `ui_*.go`、`terminal*.go`、`orchestration*.go`、`task*.go` 等文件名分组，只做界面和交互，不直接持有 SSH/SFTP 客户端。较大的模块已按职责拆分：终端拆为状态、渲染、会话、事件和指针等文件，键盘/鼠标协议编码位于 `internal/termproto`；应用壳拆为状态、桌面操作、生命周期、视图、底栏面板、工具窗口、列表行和主区；文件页拆为浏览、导航、编辑器状态、编辑器渲染和文件操作；主机页拆为终端、弹窗、表单和删除；标签栏与编排也各自按操作、渲染、运行和报告分文件。`internal/service` 通过 `core.App` 访问连接与存储，UI 只调用服务方法。
 
 根目录 `architecture_test.go` 会校验 `internal/` 的分层依赖方向（分层表见测试内的 `packageLayers`，依赖只能指向更低层），要求新增内部包必须登记分层且目录与登记保持一致，禁止 UI 反向依赖独立的 `agent` 进程代码，并限制只有 `internal/ui` 与 `internal/theme` 可以导入 MyGo 界面框架；同时要求每个内部包保留带说明的 `doc.go`。交互式命令块解析已从 `internal/ui` 抽到 `internal/commandblock`，加密变量命名与掩码分别抽到 `internal/secretname`、`internal/secretmask`，终端输入队列抽到 `internal/inputqueue`，传输格式化与终端链接识别抽到 `internal/transferfmt`、`internal/termlink`，OSC 扫描、终端搜索和粘贴文本处理抽到 `internal/termosc`、`internal/termsearch`、`internal/pastetext`，终端键盘（Kitty/传统 xterm/Win32 输入模式）、鼠标上报、括号粘贴与 DEC 私有模式跟踪抽到 `internal/termproto`，本地 SSH 命令解析并入 `internal/localssh`，主机展示文本、终端文本清理和编排包导入导出分别抽到 `internal/hostdisplay`、`internal/ansitext`、`internal/flowpkg`，这些包均不依赖界面对象。
 
 每个内部包在 `doc.go` 中声明职责说明。依赖保持单向：`ui → service/core → store/model`，底层协议与工具包（`term`、`textenc`、`atomicfile`、`i18n` 等）不反向依赖界面或服务层。单元测试优先放在实现所在包内，跨层集成与原生界面测试放在 `internal/ui`；测试不通过生产桥接导出反向侵入其他包。
 
-界面框架是 MyGo `v1.0.0-beta.16`（GTK 4 原生渲染，无 WebView）。视图只在结构变化时构建，输入框和终端直接写 signal；窗口壳常驻，侧栏、主区头部与页面正文按区域版本重建；主窗口弹窗使用常驻原生 `DialogBase` 与稳定打开信号，只刷新内容槽位；主机多选使用原生 `ui.Set[string]`，列表和表格使用原生 `ui.List`/`ui.Table`。桥接边界见 [MYGO-1.0-PORT.md](MYGO-1.0-PORT.md)。
+界面框架是 MyGo `v1.0.0-beta.16`（GTK 4 原生渲染，无 WebView）。视图只在结构变化时构建，输入框和终端直接写 signal；窗口壳常驻，主区标签栏、终端/页面正文、底栏面板与独立工具窗口按区域版本重建；主机/编排/任务底部列表使用原生 `ui.List`，空列表支持右键新建；主窗口弹窗使用常驻原生 `DialogBase` 与稳定打开信号，只刷新内容槽位；主机多选使用原生 `ui.Set[string]`，列表和表格使用原生 `ui.List`/`ui.Table`。桥接边界见 [MYGO-1.0-PORT.md](MYGO-1.0-PORT.md)。
