@@ -69,8 +69,8 @@ func TestLocalShellEnvForcesUTF8Locale(t *testing.T) {
 	if _, ok := envValue(env, "LC_ALL"); ok {
 		t.Fatal("non-UTF-8 LC_ALL should be removed")
 	}
-	if v, ok := envValue(env, "LC_CTYPE"); !ok || v != localShellUTF8CType() {
-		t.Fatalf("LC_CTYPE = %q ok=%v, want %q", v, ok, localShellUTF8CType())
+	if v, ok := envValue(env, "LC_CTYPE"); ok {
+		t.Fatalf("LC_CTYPE should not be synthesized for ssh forwarding, got %q", v)
 	}
 	if v, _ := envValue(env, "LANG"); v != localShellUTF8Lang() {
 		t.Fatalf("LANG = %q, want %q", v, localShellUTF8Lang())
@@ -84,8 +84,22 @@ func TestLocalShellEnvKeepsUTF8AndDropsCTypeOverride(t *testing.T) {
 	env := NormalizeEnv([]string{
 		"PATH=/bin", "LANG=zh_CN.UTF-8", "LC_CTYPE=C",
 	}, "/bin/sh")
-	if v, ok := envValue(env, "LC_CTYPE"); !ok || v != localShellUTF8CType() {
-		t.Fatalf("LC_CTYPE = %q ok=%v, want UTF-8 fallback", v, ok)
+	if v, ok := envValue(env, "LC_CTYPE"); ok {
+		t.Fatalf("non-UTF-8 LC_CTYPE should be removed without a synthetic override, got %q", v)
+	}
+	if v, _ := envValue(env, "LANG"); v != "zh_CN.UTF-8" {
+		t.Fatalf("LANG = %q", v)
+	}
+}
+
+func TestLocalShellEnvDropsBareUTF8Alias(t *testing.T) {
+	env := NormalizeEnv([]string{
+		"PATH=/bin", "LANG=zh_CN.UTF-8", "LC_CTYPE=UTF-8", "LC_ALL=utf8",
+	}, "/bin/sh")
+	for _, key := range []string{"LC_ALL", "LC_CTYPE"} {
+		if v, ok := envValue(env, key); ok {
+			t.Fatalf("bare %s alias should be dropped, got %q", key, v)
+		}
 	}
 	if v, _ := envValue(env, "LANG"); v != "zh_CN.UTF-8" {
 		t.Fatalf("LANG = %q", v)

@@ -353,8 +353,10 @@ func cloneEnv(env []string) []string {
 // launched from Finder on macOS can inherit no LANG or LC_CTYPE at all; then
 // Vim starts with encoding=latin1 and garbles Chinese even though cat passes
 // UTF-8 bytes through fine. Non-UTF-8 LC_ALL/LC_CTYPE/LANG values are removed
-// so they cannot override a good value, and a terminal-valid UTF-8 locale is
-// supplied when missing.
+// so they cannot override a good value, and a standard UTF-8 LANG is supplied
+// when missing. The macOS-only bare "UTF-8" alias is dropped and no LC_CTYPE
+// override is synthesized: OpenSSH forwards LANG and LC_* to the remote host,
+// where glibc rejects "UTF-8" and bash prints setlocale warnings on every ssh.
 func NormalizeEnv(env []string, shell string) []string {
 	lcAll, lcCtype, lang := "", "", ""
 	for _, kv := range env {
@@ -398,9 +400,6 @@ func NormalizeEnv(env []string, shell string) []string {
 	if !isUTF8Locale(lang) {
 		out = append(out, "LANG="+localShellUTF8Lang())
 	}
-	if !isUTF8Locale(lcAll) && !isUTF8Locale(lcCtype) {
-		out = append(out, "LC_CTYPE="+localShellUTF8CType())
-	}
 	out = append(out,
 		"TERM=xterm-256color",
 		"COLORTERM=truecolor",
@@ -415,19 +414,14 @@ func NormalizeEnv(env []string, shell string) []string {
 }
 
 func isUTF8Locale(value string) bool {
-	value = strings.ToLower(value)
-	return strings.Contains(value, "utf-8") || strings.Contains(value, "utf8")
-}
-
-func localShellUTF8CType() string {
-	switch runtime.GOOS {
-	case "darwin":
-		return "UTF-8"
-	case "windows":
-		return "UTF-8"
-	default:
-		return "C.UTF-8"
+	value = strings.ToLower(strings.TrimSpace(value))
+	if !strings.Contains(value, "utf-8") && !strings.Contains(value, "utf8") {
+		return false
 	}
+	// Bare "UTF-8"/"utf8" has no charset suffix and is only an alias on some
+	// macOS tools. Keep standard names like en_US.UTF-8 / C.UTF-8 that local
+	// and remote setlocale implementations both understand.
+	return strings.Contains(value, ".")
 }
 
 func localShellUTF8Lang() string {
