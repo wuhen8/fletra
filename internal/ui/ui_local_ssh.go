@@ -29,6 +29,28 @@ func (d *desk) tempTargetWaiting(h HostSummary) bool {
 	return d.isTempHost(h.ID) && d.app.Store.TempControl(h.ID) == ""
 }
 
+// hostStatus reports connection state for status dots. A temporary target's
+// connection lives in the local terminal's ssh process, not the connection
+// manager, so its presence is tracked by the control socket instead.
+func (d *desk) hostStatus(id string) string {
+	if d.isTempHost(id) {
+		if d.app.Store.TempControl(id) == "" {
+			return "connecting"
+		}
+		return "connected"
+	}
+	return d.status[id]
+}
+
+// tempStatusText labels temporary targets explicitly instead of showing the
+// saved-host "disconnected" wording while their terminal is waiting or live.
+func (d *desk) tempStatusText(id string) string {
+	if d.app.Store.TempControl(id) == "" {
+		return L("等待本地终端连接")
+	}
+	return L("已连接")
+}
+
 // applyLocalSSHCommand turns a typed ssh command into an in-memory target
 // for this local terminal. The target never enters the saved host list and
 // goes away with the session.
@@ -84,13 +106,16 @@ func (d *desk) watchLocalControl(ls *localSession, hostID string) {
 				return
 			}
 			d.app.Store.SetTempControl(hostID, socket)
-			v := d.sftpViewIf(hostID)
-			if v == nil {
-				return
+			if v := d.sftpViewIf(hostID); v != nil {
+				v.filesLoaded = false
+				if d.sftpWindowOpen(hostID) {
+					d.loadFiles(hostID, v.filesDir)
+				}
 			}
-			v.filesLoaded = false
-			if d.sftpWindowOpen(hostID) {
-				d.loadFiles(hostID, v.filesDir)
+			if ls := d.currentLocalSession(); ls != nil && ls.HostID == hostID && d.sidePanel == sidePanelStats {
+				if h, ok := d.host(hostID); ok {
+					d.loadHostStats(h, true)
+				}
 			}
 		})
 	}()

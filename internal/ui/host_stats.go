@@ -44,6 +44,14 @@ func (d *desk) hostStatsFor(id string) *hostStatsState {
 
 func (d *desk) loadHostStats(h HostSummary, force bool) {
 	st := d.hostStatsFor(h.ID)
+	if d.tempTargetWaiting(h) {
+		// A temporary ssh target gets its authentication from the user's
+		// local ssh control socket. Keep the overview in its waiting state
+		// instead of trying saved credentials and reporting none.
+		st.Loading = false
+		st.Err = ""
+		return
+	}
 	if st.Loading {
 		return
 	}
@@ -62,23 +70,29 @@ func (d *desk) loadHostStats(h HostSummary, force bool) {
 		defer d.recoverBackground("host.stats")
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		target, cleanup, err := d.app.ExecClient(ctx, h.ID, ExecAsUser)
 		var out string
-		if err == nil {
-			defer cleanup()
-			var mu sync.Mutex
-			var b strings.Builder
-			_, err = target.Run(ctx, hostStatsCommand, func(kind string, data []byte) {
-				if kind != "stdout" {
-					return
-				}
+		var err error
+		if d.isTempHost(h.ID) {
+			out, err = d.app.Hub.RunTempCommand(ctx, h.ID, hostStatsCommand)
+		} else {
+			target, cleanup, execErr := d.app.ExecClient(ctx, h.ID, ExecAsUser)
+			err = execErr
+			if err == nil {
+				defer cleanup()
+				var mu sync.Mutex
+				var b strings.Builder
+				_, err = target.Run(ctx, hostStatsCommand, func(kind string, data []byte) {
+					if kind != "stdout" {
+						return
+					}
+					mu.Lock()
+					b.Write(data)
+					mu.Unlock()
+				}, time.Now(), nil)
 				mu.Lock()
-				b.Write(data)
+				out = b.String()
 				mu.Unlock()
-			}, time.Now(), nil)
-			mu.Lock()
-			out = b.String()
-			mu.Unlock()
+			}
 		}
 		d.updateSidePanel(func() {
 			st.Loading = false
@@ -152,12 +166,24 @@ func parseHostStats(text string) (hostStats, error) { return hoststats.Parse(tex
 
 func (d *desk) statsPanel(h HostSummary) {
 	st := d.hostStatsFor(h.ID)
-	if st.FetchedAt.IsZero() || time.Since(st.FetchedAt) >= hostStatsRefresh {
+	waiting := d.tempTargetWaiting(h)
+	if waiting {
+		st.Loading = false
+		st.Err = ""
+	} else if st.FetchedAt.IsZero() || time.Since(st.FetchedAt) >= hostStatsRefresh {
 		d.loadHostStats(h, false)
 	}
 	d.scrollPane("host_stats.go:1").Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
 		ui.Column().Style(s.Gap(9)).Children(func() {
 			d.hostConnectionCard(h)
+			if waiting {
+				ui.Column().Style(s.Padding(30), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Spinner()
+					ui.Text(L("等待本地终端的 ssh 建立连接…")).Style(s.FontSize(12), s.FontWeight(s.Bold))
+					ui.Text(L("连接建立后会自动读取主机概况。")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
+				})
+				return
+			}
 			if st.Err != "" {
 				ui.Row().Style(s.Padding(9, 10), s.Gap(7), s.Align(s.Center), s.Radius(8), s.Background(s.Palette.
 					Danger.Alpha(0.08)), s.BorderWidth(1), s.BorderColor(s.Palette.
@@ -183,7 +209,7 @@ func (d *desk) statsPanel(h HostSummary) {
 				fresh += L(" · 刷新中…")
 			}
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-				statusDot(d.status[h.ID], 6)
+				statusDot(d.hostStatus(h.ID), 6)
 				ui.Text(fresh).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 				ui.Text(L("每 5 秒刷新")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			})
@@ -277,13 +303,17 @@ func (d *desk) statsPanel(h HostSummary) {
 }
 
 func (d *desk) hostConnectionCard(h HostSummary) {
-	st := d.status[h.ID]
+	st := d.hostStatus(h.ID)
 	info := d.connInfo[h.ID]
+	statusLabel := statusText(st)
+	if d.isTempHost(h.ID) {
+		statusLabel = d.tempStatusText(h.ID)
+	}
 	ui.Column().Style(s.Padding(14), s.Gap(7), s.Radius(14), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(L("连接与身份")).Style(s.FontSize(11), s.FontWeight(s.Bold), s.Grow(1))
 			statusDot(st, 6)
-			ui.Text(statusText(st)).Style(s.FontSize(10), s.TextColor(statusColor(st)))
+			ui.Text(statusLabel).Style(s.FontSize(10), s.TextColor(statusColor(st)))
 		})
 		statLine(L("地址"), hostdisplay.Login(h))
 		statLine(L("认证"), valueOr(h.AuthLabel, hostdisplay.AuthShort(h)))

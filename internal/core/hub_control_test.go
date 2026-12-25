@@ -1,6 +1,9 @@
 package core
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLocalSSHTargetBracketsIPv6(t *testing.T) {
 	cases := []struct {
@@ -37,5 +40,21 @@ func TestLocalSSHTargetRejectsAmbiguousTargets(t *testing.T) {
 		if got, err := localSSHTarget(host); err == nil {
 			t.Fatalf("localSSHTarget(%+v) = %q, want error", host, got)
 		}
+	}
+}
+
+func TestTempCommandArgsReuseControlSocket(t *testing.T) {
+	args, err := tempCommandArgs("/tmp/fletra-ctl.sock", HostConfig{Address: "example.com", Port: 2222, Username: "deploy"}, "echo one\necho two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(args, " ")
+	for _, want := range []string{"-S /tmp/fletra-ctl.sock", "-T", "ControlMaster=no", "ControlPath=/tmp/fletra-ctl.sock", "-p 2222", "deploy@example.com", "echo one\necho two"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("args = %q, missing %q", got, want)
+		}
+	}
+	if args[len(args)-1] != "echo one\necho two" {
+		t.Fatalf("command was split: %q", args)
 	}
 }

@@ -99,7 +99,7 @@ func (d *desk) localView() {
 				ui.Icon(iconTerminal).Style(s.Width(24), s.Height(24), s.TextColor(s.Palette.Accent))
 			})
 			ui.Text(L("打开本地终端")).Style(s.FontSize(15), s.FontWeight(s.Bold))
-			ui.Text(L("在当前电脑启动交互式 Shell；输入 ssh 后会显示临时 SSH 提示栏，可手动打开 SFTP 和主机概况。")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			ui.Text(L("在当前电脑启动交互式 Shell；输入 ssh 后可通过底栏手动打开 SFTP 和主机概况。")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			primaryIconButton(iconPlay, L("新建本地终端")).OnClick(func() {
 				d.openLocalTerminal()
 			})
@@ -130,9 +130,6 @@ func (d *desk) localTerminalPane(ls *localSession) {
 	}
 	running := d.localSessionRunning(ls)
 
-	if _, bound := d.localBoundHost(ls); bound {
-		d.localToolbar(ls)
-	}
 	d.termSearchBar(ts)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(terminalSurface), s.Overflow(s.Clip)).Label(L("终端区域")).Children(func() {
@@ -202,37 +199,6 @@ func (d *desk) localTerminalCanvas(ls *localSession, ts *termState, focused bool
 		d.currentLocal = ls.ID
 	})
 	return d.withTerminalMenu(canvas, ts, func(m *ui.Menu) { d.localTerminalMenuFor(m, ls) })
-}
-
-func (d *desk) localToolbar(ls *localSession) {
-	h, bound := d.localBoundHost(ls)
-	ui.Row().Style(s.Gap(7), s.Align(s.Center), s.Padding(0, 2, 0, 1)).Children(func() {
-		if !bound {
-			return
-		}
-		ui.Icon(iconActivity).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Accent))
-		ui.Text(L("临时 SSH")).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
-		ui.Text(h.Name).Style(s.FontSize(12), s.FontWeight(s.Bold), s.SingleLine(true))
-		ui.Textf("%s · %s:%d", valueOr(h.Username, L("默认用户")), h.Address, h.Port).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
-		ui.Row().Style(s.Grow(1))
-		ui.Button(L("SFTP")).OnClick(func() {
-			d.openSFTPWindow(h)
-			d.invalidate()
-		})
-		ui.Button(L("主机概况")).OnClick(func() {
-			if d.sidePanel == sidePanelStats {
-				d.closeSidePanel()
-			} else {
-				d.sidePanel = sidePanelStats
-				d.loadHostStats(h, true)
-			}
-			d.invalidate()
-		})
-		ui.Button(L("关闭临时连接")).OnClick(func() {
-			d.clearLocalTarget(ls)
-			d.invalidate()
-		})
-	})
 }
 
 func localStatusTextFor(ls *localSession) string {

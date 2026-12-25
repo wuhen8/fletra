@@ -138,13 +138,36 @@ func TestLocalSSHViewAndKeyboard(t *testing.T) {
 	if ls.HostID == "" {
 		t.Fatalf("typing ssh did not create target; terminal got %q", w.String())
 	}
-	for _, want := range []string{"临时 SSH", "SFTP", "主机概况", "db.example.com"} {
+	for _, want := range []string{"SFTP", "主机概况"} {
 		if !tt.HasText(want) {
 			t.Fatalf("view missing %q: %v", want, tt.Texts())
 		}
 	}
+	if !strings.Contains(ls.Title, "db.example.com") {
+		t.Fatalf("tab title = %q", ls.Title)
+	}
+	if tt.HasText("临时 SSH") || tt.HasText("关闭临时连接") {
+		t.Fatalf("temporary SSH top bar should be gone: %v", tt.Texts())
+	}
 	if tt.HasText("关联主机") {
 		t.Fatalf("temporary target still offers saved-host picker: %v", tt.Texts())
+	}
+	// Host overview for a temporary target must wait for the ssh control
+	// socket instead of trying saved credentials and reporting none.
+	if err := tt.Click("主机概况"); err != nil {
+		t.Fatal(err)
+	}
+	if d.sidePanel != sidePanelStats {
+		t.Fatalf("host overview did not open: sidePanel=%q", d.sidePanel)
+	}
+	if !tt.HasText("等待本地终端的 ssh 建立连接…") {
+		t.Fatalf("waiting overview missing: %v", tt.Texts())
+	}
+	if !tt.HasText("等待本地终端连接") {
+		t.Fatalf("temporary target status should wait for local terminal: %v", tt.Texts())
+	}
+	if tt.HasText("没有可用的凭据") {
+		t.Fatalf("temporary overview asked for saved credentials: %v", tt.Texts())
 	}
 }
 

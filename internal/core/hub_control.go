@@ -55,6 +55,62 @@ func localSSHTarget(host HostConfig) (string, error) {
 	return address, nil
 }
 
+// tempCommandArgs builds the system ssh invocation that reuses the local
+// terminal's control socket for a one-off command. The remote shell receives
+// the whole command as one argument, so multiline scripts stay intact.
+func tempCommandArgs(socket string, host HostConfig, command string) ([]string, error) {
+	target, err := localSSHTarget(host)
+	if err != nil {
+		return nil, err
+	}
+	args := []string{"-S", socket, "-T", "-o", "ControlMaster=no", "-o", "ControlPath=" + socket}
+	if host.Port != 0 && host.Port != 22 {
+		args = append(args, "-p", strconv.Itoa(host.Port))
+	}
+	args = append(args, target, command)
+	return args, nil
+}
+
+// RunTempCommand runs a shell command through the OpenSSH control socket
+// created by the user's own local ssh command. It never authenticates again:
+// the master connection already did, so temporary targets can provide host
+// overview without saved passwords, keys or a default credential.
+func (h *Hub) RunTempCommand(ctx context.Context, hostID, command string) (string, error) {
+	if h.store == nil || !h.store.IsTempHost(hostID) {
+		return "", errors.New(L("不是临时 SSH 目标"))
+	}
+	socket := h.store.TempControl(hostID)
+	if socket == "" {
+		return "", errors.New(L("等待临时 SSH 建立连接…"))
+	}
+	host, err := h.store.Host(hostID)
+	if err != nil {
+		return "", err
+	}
+	sshPath, err := exec.LookPath("ssh")
+	if err != nil {
+		return "", fmt.Errorf(L("找不到系统 ssh：%w"), err)
+	}
+	args, err := tempCommandArgs(socket, host, command)
+	if err != nil {
+		return "", err
+	}
+	cmd := exec.CommandContext(ctx, sshPath, args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		if ctx != nil && ctx.Err() == context.DeadlineExceeded {
+			return "", errors.New(L("读取主机概况超时"))
+		}
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			return "", errors.New(msg)
+		}
+		return "", fmt.Errorf(L("命令执行失败：%w"), err)
+	}
+	return stdout.String(), nil
+}
+
 func (h *Hub) controlClient(ctx context.Context, hostID, socket string) (*sftp.Client, error) {
 	h.mu.Lock()
 	if c := h.controls[hostID]; c != nil && c.client != nil {
