@@ -131,3 +131,67 @@ func TestBatchStatusUsesHostSignals(t *testing.T) {
 		t.Fatalf("batch status did not refresh host signals: host %d->%d list %d->%d", hostVer, d.hostStatusVer.Peek(), navListVer, d.navListVer.Peek())
 	}
 }
+
+func TestCmdTShortcutOpensNewLocalTerminal(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	d.bottomPanel = ""
+	tt := ui.NewTester(d.rootView, 1200, 800)
+	frameT(d, tt)
+	before := len(d.tabs)
+	tt.Key(ui.Cmd, ui.KeyT)
+	frameT(d, tt)
+	if len(d.tabs) != before+1 || d.screen != screenLocal || d.currentLocal == "" {
+		t.Fatalf("first Cmd/Ctrl+T did not open a local terminal: tabs=%d screen=%s current=%q", len(d.tabs), d.screen, d.currentLocal)
+	}
+	tt.Key(ui.Cmd, ui.KeyT)
+	frameT(d, tt)
+	if len(d.tabs) != before+2 || !tt.HasText("关闭标签") {
+		t.Fatalf("second Cmd/Ctrl+T did not add a tab and reveal the tab bar: tabs=%d texts=%v", len(d.tabs), tt.Texts())
+	}
+}
+
+func TestLocalTerminalHasNoHintRowOrOuterBorder(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	d.bottomPanel = ""
+	ls := d.addLocalSession()
+	d.ensureLocalTab(ls.ID, ls.Title)
+	d.screen = screenLocal
+	d.currentLocal = ls.ID
+	tt := ui.NewTester(d.rootView, 1200, 800)
+	frameT(d, tt)
+	if tt.HasText("本地终端 · 输入 ssh") {
+		t.Fatalf("local terminal still shows the hint row: %v", tt.Texts())
+	}
+	card, ok := tt.Find("终端区域")
+	if !ok {
+		t.Fatal("local terminal area not found")
+	}
+	if card.X > 0.5 || card.Y > 0.5 || card.W < 1199 || card.H < 770 {
+		t.Fatalf("local terminal does not fill the window: %+v", card)
+	}
+}
+
+func TestBottomPanelExpandsBelowToolbar(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	d.bottomPanel = ""
+	tt := ui.NewTester(d.rootView, 1200, 800)
+	frameT(d, tt)
+	if err := clickT(d, tt, "主机"); err != nil {
+		t.Fatal(err)
+	}
+	frameT(d, tt)
+	bar, ok := tt.Find("终端工具栏")
+	if !ok {
+		t.Fatal("bottom toolbar not found")
+	}
+	panel, ok := tt.Find("底栏面板")
+	if !ok {
+		t.Fatal("bottom panel not found")
+	}
+	if panel.Y < bar.Y+bar.H-1 {
+		t.Fatalf("bottom panel should open below the toolbar: bar=%+v panel=%+v", bar, panel)
+	}
+}

@@ -108,7 +108,7 @@ func TestDockHeightDefaultsAndClamps(t *testing.T) {
 	}
 }
 
-func TestTerminalCardClipsRoundedCorners(t *testing.T) {
+func TestTerminalFillsWindowWithoutBorder(t *testing.T) {
 	d := newTestDesk(t)
 	defer d.app.Close()
 	h := saveHost(t, d.app, HostInput{Name: "corner-host", Address: "10.0.0.41", Port: 22, AuthMode: AuthAuto})
@@ -120,19 +120,19 @@ func TestTerminalCardClipsRoundedCorners(t *testing.T) {
 	frameT(d, tt)
 	card, ok := tt.Find("终端区域")
 	if !ok {
-		t.Fatal("terminal card not found")
+		t.Fatal("terminal area not found")
+	}
+	if card.X > 0.5 || card.Y > 0.5 || card.W < 1199 || card.H < 700 {
+		t.Fatalf("terminal does not fill the window: %+v", card)
 	}
 	img := tt.Image()
 	if img == nil {
 		t.Fatal("no terminal frame")
 	}
-	for _, point := range [][2]float32{
-		{card.X + 3, card.Y + 3},
-		{card.X + card.W - 3, card.Y + 3},
-	} {
-		r, g, b, _ := img.At(int(point[0]), int(point[1])).RGBA()
-		if r>>8 < 80 && g>>8 < 80 && b>>8 < 80 {
-			t.Fatalf("terminal square background leaks outside rounded corner at (%.0f, %.0f)", point[0], point[1])
+	for _, point := range [][2]int{{0, 0}, {1199, 0}, {0, 700}, {1199, 700}} {
+		r, g, b, _ := img.At(point[0], point[1]).RGBA()
+		if r>>8 >= 80 && g>>8 >= 80 && b>>8 >= 80 {
+			t.Fatalf("light border leaked into terminal at (%d, %d)", point[0], point[1])
 		}
 	}
 }

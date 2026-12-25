@@ -121,9 +121,6 @@ func (d *desk) bottomDock() {
 					}
 				}
 			})
-			ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Padding(0, 6, 0, 6)).Children(func() {
-				d.bottomDockPanel(activeID)
-			})
 		}
 		ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(barEdge))
 		ui.Row().Style(s.Height(24), s.Width(s.Fill), s.Padding(0, 4), s.Gap(2), s.Align(s.Center)).
@@ -170,9 +167,13 @@ func (d *desk) bottomDock() {
 				d.invalidate()
 			})
 		})
+		if expanded {
+			ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Padding(0, 6, 0, 6)).Children(func() {
+				d.bottomDockPanel(activeID)
+			})
+		}
 	})
 }
-
 func (d *desk) bottomDockPanel(activeID string) {
 	switch d.bottomPanel {
 	case bottomPanelCommands:

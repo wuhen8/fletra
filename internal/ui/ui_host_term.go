@@ -16,9 +16,8 @@ func (d *desk) terminalTab(h HostSummary) {
 	ts := d.currentHostTerm()
 
 	d.termSearchBar(ts)
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(2), s.Gap(0), s.Radius(16), s.Background(terminalSurface), s.BorderWidth(1), s.BorderColor(s.Palette.
-			Border), s.Overflow(s.Clip)).Label(L("终端区域")).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(terminalSurface), s.Overflow(s.Clip)).Label(L("终端区域")).Children(func() {
 			d.terminalConnRegion(ts, func() {
 				d.hostTerminalBody(h, ts)
 			})

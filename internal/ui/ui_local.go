@@ -110,12 +110,12 @@ func (d *desk) localView() {
 	ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		if h, ok := d.localBoundHost(ls); ok && d.sidePanel != "" {
 			d.dockedTerminalWorkspace(h, func() {
-				ui.Column().Style(s.Height(s.Fill), s.Padding(0, 10, 10, 10)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 					d.localTerminalPane(ls)
 				})
 			})
 		} else {
-			ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Padding(0, 10, 10, 10)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Height(s.Fill)).Children(func() {
 				d.localTerminalPane(ls)
 			})
 		}
@@ -130,11 +130,12 @@ func (d *desk) localTerminalPane(ls *localSession) {
 	}
 	running := d.localSessionRunning(ls)
 
-	d.localToolbar(ls)
+	if _, bound := d.localBoundHost(ls); bound {
+		d.localToolbar(ls)
+	}
 	d.termSearchBar(ts)
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(2), s.Gap(0), s.Radius(16), s.Background(terminalSurface), s.BorderWidth(1), s.BorderColor(s.Palette.
-			Border), s.Overflow(s.Clip)).Label(L("终端区域")).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(terminalSurface), s.Overflow(s.Clip)).Label(L("终端区域")).Children(func() {
 			switch {
 			case ls.Err != "":
 				ui.Column().Style(s.Grow(1), s.Padding(28), s.Gap(10), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
@@ -198,12 +199,6 @@ func (d *desk) localToolbar(ls *localSession) {
 	h, bound := d.localBoundHost(ls)
 	ui.Row().Style(s.Gap(7), s.Align(s.Center), s.Padding(0, 2, 0, 1)).Children(func() {
 		if !bound {
-			ui.Icon(iconPlug).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
-			hint := L("本地终端 · 输入 ssh 后自动打开右侧 SFTP，目标只保留到本次会话结束")
-			if ls.ControlErr != "" {
-				hint = ls.ControlErr
-			}
-			ui.Text(hint).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true))
 			return
 		}
 		ui.Icon(iconActivity).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Accent))

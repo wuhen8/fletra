@@ -44,7 +44,9 @@ func terminalAppShortcut(k ui.KeyEvent) bool {
 	case ui.KeyN:
 		return k.Mods == ui.Cmd || k.Mods == ui.Cmd|ui.Shift
 	case ui.KeyT:
-		return k.Mods == ui.Cmd|ui.Shift
+		// Cmd/Ctrl+T opens a new local terminal; Cmd/Ctrl+Shift+T creates a
+		// new task. Both belong to the window, not to the shell.
+		return k.Mods == ui.Cmd || k.Mods == ui.Cmd|ui.Shift
 	case ui.KeyS, ui.KeyR:
 		return k.Mods == ui.Cmd
 	}

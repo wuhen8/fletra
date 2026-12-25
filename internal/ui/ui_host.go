@@ -19,12 +19,12 @@ func (d *desk) hostView() {
 	ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		if d.sidePanel != "" && hostproto.IsSSH(h.Protocol) {
 			d.dockedTerminalWorkspace(h, func() {
-				ui.Column().Style(s.Height(s.Fill), s.Padding(0, 10, 6, 10)).Children(func() {
+				ui.Column().Style(s.Height(s.Fill), s.Padding(0)).Children(func() {
 					d.terminalTab(h)
 				})
 			})
 		} else {
-			ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Padding(0, 10, 6, 10)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Padding(0)).Children(func() {
 				d.terminalTab(h)
 			})
 		}
