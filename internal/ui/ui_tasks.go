@@ -243,7 +243,7 @@ func (d *desk) taskSettingsCard() {
 					if iv, err := strconv.Atoi(n); err == nil {
 						d.taskDraft.Concurrency = taskConcurrency(iv)
 					}
-					d.invalidate()
+					d.invalidatePage()
 				}).Label(L("任务并发数")).Style(s.Width(90))
 				sel.Disabled(d.taskRunning)
 			}).Style(s.Width(90))

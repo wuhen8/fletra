@@ -88,7 +88,7 @@ func (d *desk) settingsSecretsPanel() {
 						d.settingsErr = err.Error()
 						return
 					}
-					d.update(func() { d.settings = d.app.Store.Settings() })
+					d.settings = d.app.Store.Settings()
 					d.toast(L("加密变量已删除"))
 				})
 			})

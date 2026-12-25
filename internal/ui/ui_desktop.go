@@ -252,6 +252,39 @@ func (d *desk) update(fn func()) {
 	d.runOnUI(fn, true)
 }
 
+// updateSettingsPage applies a background edit that only the right-hand
+// settings panel shows, keeping the native navigation list mounted.
+func (d *desk) updateSettingsPage(fn func()) {
+	if d.shuttingDown.Load() {
+		return
+	}
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.runOnUI(func() {
+			fn()
+			d.bumpSettingsContent()
+			d.refreshAuxWindows()
+		}, false)
+		return
+	}
+	d.update(fn)
+}
+
+// updateModal applies a background edit inside an open dialog without
+// rebuilding the page behind it.
+func (d *desk) updateModal(fn func()) {
+	if d.shuttingDown.Load() {
+		return
+	}
+	if d.win != nil && !d.win.IsDestroyed() {
+		d.runOnUI(func() {
+			fn()
+			d.bumpModalBody()
+		}, false)
+		return
+	}
+	d.update(fn)
+}
+
 // updateFrame runs fn on the window's thread and lets the frame it asks for
 // draw, without rebuilding the view: a terminal scroll or selection only
 // changes pixels the terminal canvas draws itself.

@@ -102,7 +102,7 @@ func (d *desk) setDefaultCredential(id string) {
 	go func() {
 		defer d.recoverBackground("ui_credentials")
 		err := NewCredentials(d.app).SetDefault(id)
-		d.update(func() {
+		d.updateSettingsPage(func() {
 			if err != nil {
 				d.credErr = err.Error()
 				return

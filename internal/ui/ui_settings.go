@@ -86,7 +86,7 @@ func (d *desk) pickDirectory(target *string) {
 		if err != nil || len(paths) == 0 {
 			return
 		}
-		d.update(func() { *target = paths[0] })
+		d.updateSettingsPage(func() { *target = paths[0] })
 	}()
 }
 
@@ -102,7 +102,7 @@ func (d *desk) pickFile(target *string, title string) {
 		if err != nil || len(paths) == 0 {
 			return
 		}
-		d.update(func() { *target = paths[0] })
+		d.updateSettingsPage(func() { *target = paths[0] })
 	}()
 }
 

@@ -197,10 +197,10 @@ func (d *desk) settingsAgentPanel() {
 					d.toastErr(err.Error())
 					return
 				}
-				d.update(func() {
-					d.settings = d.app.Store.Settings()
-					d.reloadHosts()
-				})
+				// The hidden list is owned by AgentHub; refresh only that
+				// field so unsaved edits elsewhere in the settings form survive.
+				d.settings.MQTTIgnoredAgents = d.app.Store.Settings().MQTTIgnoredAgents
+				d.reloadHosts()
 				d.toast(L("已恢复自动发现"))
 			})
 		}

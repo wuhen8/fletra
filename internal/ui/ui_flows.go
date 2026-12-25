@@ -195,13 +195,13 @@ func (d *desk) flowSettingsCard() {
 					if oldDefault {
 						d.flowDraft.Script = flowpkg.DefaultScript(d.flowDraft.ScriptType)
 					}
-					d.invalidate()
+					d.invalidatePageAndHeader()
 				}).Label(L("脚本类型")).Style(s.Width(126))
 			}).Style(s.Width(126))
 			ui.Field(L("执行身份"), func() {
 				d.selectValue("flow.run_as", flowRunAsLabel(d.flowDraft.RunAs), []string{L("普通用户"), L("root 执行")}, func(v string) {
 					d.flowDraft.RunAs = flowRunAsFromLabel(v)
-					d.invalidate()
+					d.invalidatePage()
 				}).Label(L("执行身份")).Style(s.Width(136))
 			}).Style(s.Width(136))
 		})

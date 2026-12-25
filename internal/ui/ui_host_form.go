@@ -260,7 +260,7 @@ func (d *desk) pickCertificate(target *string, valid func() bool) {
 		if err != nil || len(paths) == 0 {
 			return
 		}
-		d.update(func() {
+		d.updateModal(func() {
 			if valid == nil || valid() {
 				*target = paths[0]
 			}
@@ -282,7 +282,7 @@ func (d *desk) pickKey(target *string, valid func() bool) {
 		if err != nil || len(paths) == 0 {
 			return
 		}
-		d.update(func() {
+		d.updateModal(func() {
 			if valid == nil || valid() {
 				*target = paths[0]
 			}
