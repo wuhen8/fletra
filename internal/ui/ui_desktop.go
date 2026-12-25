@@ -517,7 +517,9 @@ func (d *desk) invalidate() {
 	if d.shuttingDown.Load() {
 		return
 	}
-	if d.win != nil && !d.win.IsDestroyed() {
+	// A nil window is the headless Tester path: bumping its version signals
+	// is how those tests see the same rebuild a real window gets.
+	if d.win == nil || !d.win.IsDestroyed() {
 		d.bumpView()
 	}
 	d.refreshAuxWindows()

@@ -28,11 +28,8 @@ func TestLocalSSHCreatesTemporaryTarget(t *testing.T) {
 	if len(d.hosts) != 0 || len(d.app.Store.Hosts()) != 0 {
 		t.Fatalf("temporary target polluted host list: d=%d store=%d", len(d.hosts), len(d.app.Store.Hosts()))
 	}
-	if !d.sftpWindowOpen(ls.HostID) || d.sftpViewIf(ls.HostID) == nil {
-		t.Fatalf("SFTP window was not opened for %q (open=%v)", ls.HostID, d.sftpWindowOpen(ls.HostID))
-	}
-	if got := d.sftpViewIf(ls.HostID).HostID; got != ls.HostID {
-		t.Fatalf("SFTP view host = %q, want %q", got, ls.HostID)
+	if d.sftpWindowOpen(ls.HostID) || d.sftpViewIf(ls.HostID) != nil {
+		t.Fatalf("typing ssh must not open SFTP automatically (open=%v)", d.sftpWindowOpen(ls.HostID))
 	}
 	if !d.tempTargetWaiting(h) {
 		t.Fatal("target should wait for the terminal's ssh control socket")
@@ -136,7 +133,8 @@ func TestLocalSSHViewAndKeyboard(t *testing.T) {
 	}
 	tt.Type("ssh -p 2200 deploy@db.example.com")
 	tt.Key(0, ui.KeyEnter)
-	frameT(d, tt)
+	// No extra click or explicit frameT: the temporary-SSH bar must appear
+	// on the keystroke's own frame after Enter.
 	if ls.HostID == "" {
 		t.Fatalf("typing ssh did not create target; terminal got %q", w.String())
 	}
@@ -147,6 +145,88 @@ func TestLocalSSHViewAndKeyboard(t *testing.T) {
 	}
 	if tt.HasText("关联主机") {
 		t.Fatalf("temporary target still offers saved-host picker: %v", tt.Texts())
+	}
+}
+
+func TestLocalSFTOpensManuallyForActiveLocalTerminal(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	one := seedLocalSession(t, d)
+	one.Term.shell = &fakeTermWriter{}
+	d.applyLocalSSHCommand(one, "ssh root@one.example.com")
+	two := seedLocalSession(t, d)
+	two.Term.shell = &fakeTermWriter{}
+	d.applyLocalSSHCommand(two, "ssh root@two.example.com")
+	oneHost, ok := d.localBoundHost(one)
+	if !ok {
+		t.Fatal("first local target missing")
+	}
+	twoHost, ok := d.localBoundHost(two)
+	if !ok {
+		t.Fatal("second local target missing")
+	}
+	if oneHost.ID == twoHost.ID {
+		t.Fatalf("two local terminals shared one temp target: %q", oneHost.ID)
+	}
+	if d.sftpWindowOpen(oneHost.ID) || d.sftpWindowOpen(twoHost.ID) {
+		t.Fatal("typing ssh in either local terminal opened SFTP automatically")
+	}
+	d.screen = screenLocal
+	d.termFocus = "local"
+	d.currentLocal = one.ID
+	if got, ok := d.activeHostForTools(); !ok || got.ID != oneHost.ID {
+		t.Fatalf("active host for first local = %+v ok=%v, want %q", got, ok, oneHost.ID)
+	}
+	d.openSFTPWindow(oneHost)
+	if !d.sftpWindowOpen(oneHost.ID) || d.sftpWindowOpen(twoHost.ID) {
+		t.Fatalf("manual SFTP opened wrong windows: one=%v two=%v", d.sftpWindowOpen(oneHost.ID), d.sftpWindowOpen(twoHost.ID))
+	}
+	d.currentLocal = two.ID
+	if got, ok := d.activeHostForTools(); !ok || got.ID != twoHost.ID {
+		t.Fatalf("active host for second local = %+v ok=%v, want %q", got, ok, twoHost.ID)
+	}
+	d.openSFTPWindow(twoHost)
+	if !d.sftpWindowOpen(oneHost.ID) || !d.sftpWindowOpen(twoHost.ID) {
+		t.Fatalf("each local terminal needs its own SFTP window: one=%v two=%v", d.sftpWindowOpen(oneHost.ID), d.sftpWindowOpen(twoHost.ID))
+	}
+}
+
+func TestLocalTiledClickSelectsActiveSFTPTarget(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.app.Close()
+	one := seedLocalSession(t, d)
+	one.Term.shell = &fakeTermWriter{}
+	one.Term.emu.WriteString("one ready")
+	d.applyLocalSSHCommand(one, "ssh root@one.example.com")
+	two := seedLocalSession(t, d)
+	two.Term.shell = &fakeTermWriter{}
+	two.Term.emu.WriteString("two ready")
+	d.applyLocalSSHCommand(two, "ssh root@two.example.com")
+	oneHost, _ := d.localBoundHost(one)
+	twoHost, _ := d.localBoundHost(two)
+	d.termViewMode = "tiles"
+	d.termFocus = "host"
+	d.currentLocal = one.ID
+	d.openTermsView()
+	tt := ui.NewTester(d.rootView, 1200, 800)
+	frameT(d, tt)
+	// openTermsView() with host focus selects the first local tile; the two
+	// tiles split the 1200px test window left/right. Click the second tile's
+	// terminal canvas (not the tab bar label above).
+	tt.ClickAt(ui.Point{X: 900, Y: 250})
+	if d.termFocus != "local" || d.currentLocal != two.ID {
+		t.Fatalf("active terminal = focus %q local %q, want local %q", d.termFocus, d.currentLocal, two.ID)
+	}
+	if got, ok := d.activeHostForTools(); !ok || got.ID != twoHost.ID {
+		t.Fatalf("active host for tiled local = %+v ok=%v, want %q (one=%q)", got, ok, twoHost.ID, oneHost.ID)
+	}
+	// The dock SFTP button has no per-tile toolbar to help it here; it must
+	// follow the active tile and open only that local terminal's SFTP window.
+	if err := tt.Click("SFTP"); err != nil {
+		t.Fatal(err)
+	}
+	if !d.sftpWindowOpen(twoHost.ID) || d.sftpWindowOpen(oneHost.ID) {
+		t.Fatalf("dock SFTP opened wrong windows: one=%v two=%v", d.sftpWindowOpen(oneHost.ID), d.sftpWindowOpen(twoHost.ID))
 	}
 }
 

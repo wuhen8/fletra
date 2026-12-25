@@ -38,6 +38,7 @@ func (d *desk) applyLocalSSHCommand(ls *localSession, line string) {
 	}
 	if localssh.IsExitCommand(line) {
 		d.clearLocalTarget(ls)
+		d.invalidate()
 		return
 	}
 	target, ok := localssh.ParseCommand(line)
@@ -47,8 +48,8 @@ func (d *desk) applyLocalSSHCommand(ls *localSession, line string) {
 	h := d.buildTempHost(ls, target)
 	id := h.ID
 	if cur, ok := d.host(ls.HostID); ok && d.isTempHost(ls.HostID) && cur.Address == h.Address && cur.Port == h.Port && cur.Username == h.Username {
-		d.openLocalSFTP(ls, cur)
 		d.watchLocalControl(ls, cur.ID)
+		d.invalidate()
 		return
 	}
 	d.clearLocalTarget(ls)
@@ -57,9 +58,10 @@ func (d *desk) applyLocalSSHCommand(ls *localSession, line string) {
 	ls.InputLine = ""
 	ls.Title = L("本地 SSH") + " · " + target.Display()
 	d.ensureLocalTab(ls.ID, ls.Title)
-	cur, _ := d.host(id)
-	d.openLocalSFTP(ls, cur)
 	d.watchLocalControl(ls, id)
+	// Typing in the terminal does not rebuild the view, so refresh here to
+	// show the temporary-SSH bar and the updated tab title immediately.
+	d.invalidate()
 }
 
 // watchLocalControl waits for the ssh command to create its OpenSSH control
@@ -121,17 +123,6 @@ func (d *desk) buildTempHost(ls *localSession, target localssh.Target) HostConfi
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
-}
-
-// openLocalSFTP opens the temporary target's own SFTP window. A new ssh
-// command gets a new host ID, hence a new window; repeating the same target
-// raises the existing window. Until the control socket appears the window
-// shows the waiting state.
-func (d *desk) openLocalSFTP(ls *localSession, h HostSummary) {
-	if ls == nil || h.ID == "" {
-		return
-	}
-	d.openSFTPWindow(h)
 }
 
 // clearLocalTarget drops the one-off target of a local terminal, its side

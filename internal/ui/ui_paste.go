@@ -32,6 +32,11 @@ func (d *desk) openPastePrompt(ts *termState, raw string) {
 		TrailingLine:   pastetext.TrailingNewline(text),
 		OriginalLength: len(raw),
 	}
+	// The prompt lives in the shared modal host (or the detached window's
+	// direct dialog tree). Without a declaration refresh the host never sees
+	// the new slot until some later input rebuilds the view, which made the
+	// dialog appear only after clicking the window again.
+	d.invalidateModals()
 }
 
 func (d *desk) closePastePrompt() {
@@ -97,6 +102,7 @@ func (d *desk) confirmPastePrompt() {
 	}
 	p.Target.wantFocus = true
 	d.writeTerm(p.Target, termproto.PasteBytes(text, p.Target != nil && p.Target.modes.Bracketed))
+	d.finishTerminalPaste(p.Target)
 }
 
 func (d *desk) terminalStateOpen(ts *termState) bool {

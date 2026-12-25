@@ -99,7 +99,7 @@ func (d *desk) localView() {
 				ui.Icon(iconTerminal).Style(s.Width(24), s.Height(24), s.TextColor(s.Palette.Accent))
 			})
 			ui.Text(L("打开本地终端")).Style(s.FontSize(15), s.FontWeight(s.Bold))
-			ui.Text(L("在当前电脑启动交互式 Shell；输入 ssh 后会为这次临时连接打开独立的 SFTP 窗口，并在右侧提供主机概况。")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			ui.Text(L("在当前电脑启动交互式 Shell；输入 ssh 后会显示临时 SSH 提示栏，可手动打开 SFTP 和主机概况。")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			primaryIconButton(iconPlay, L("新建本地终端")).OnClick(func() {
 				d.openLocalTerminal()
 			})
@@ -191,6 +191,16 @@ func (d *desk) localTerminalPane(ls *localSession) {
 func (d *desk) localTerminalCanvas(ls *localSession, ts *termState, focused bool) ui.Element {
 	_ = d.localSessionRunning(ls)
 	canvas := d.terminalCanvasBox(L("本地终端 ")+filepathBase(ls.ShellPath), ts, func(ev ui.InputEvent) { d.localTerminalInput(ls, ts, ev) })
+	canvas.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind != ui.PointerPress || ev.Button != 0 || ls == nil {
+			return
+		}
+		// Clicking inside a terminal in the tiled view makes that local
+		// session the active one, so the bottom SFTP/overview buttons target
+		// its temporary SSH connection.
+		d.termFocus = "local"
+		d.currentLocal = ls.ID
+	})
 	return d.withTerminalMenu(canvas, ts, func(m *ui.Menu) { d.localTerminalMenuFor(m, ls) })
 }
 
@@ -220,6 +230,7 @@ func (d *desk) localToolbar(ls *localSession) {
 		})
 		ui.Button(L("关闭临时连接")).OnClick(func() {
 			d.clearLocalTarget(ls)
+			d.invalidate()
 		})
 	})
 }

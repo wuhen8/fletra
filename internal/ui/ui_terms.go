@@ -333,9 +333,6 @@ func (d *desk) hostTermTile(tab workTab, h HostSummary, ts *termState) {
 					})
 				})
 			default:
-				d.current = tab.HostID
-				d.currentSession = tabSession(tab)
-				d.termFocus = "host"
 				if focused {
 					d.termSearchBar(ts)
 				}
