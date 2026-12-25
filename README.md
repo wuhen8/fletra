@@ -68,7 +68,7 @@ make govulncheck  # 依赖漏洞扫描（主模块 + agent）
 make ci           # vet + staticcheck + govulncheck + test + race + agent
 ```
 
-`.github/workflows/ci.yml` 会在 push 和 pull request 时运行 `test`、`vet`、`staticcheck`、`govulncheck`、`race`（含 Agent 模块），并交叉构建 macOS arm64、Linux amd64、Windows amd64 三个包。
+`.github/workflows/ci.yml` 仅在手动触发（Actions → CI → Run workflow）时运行 `test`、`vet`、`staticcheck`、`govulncheck`、`race`（含 Agent 模块），并交叉构建 macOS arm64、Linux amd64、Windows amd64 三个包；推送 `main` 或本地打包不会自动运行 CI。`.github/workflows/release.yml` 只在推送 `v*` 标签时触发版本校验、三平台构建和 GitHub Release 发布。
 
 ## 数据与安全
 
