@@ -85,10 +85,10 @@ func TestLocalTerminalContextMenuViewSwitch(t *testing.T) {
 	tt := ui.NewTester(d.rootView, 1200, 800)
 	frameT(d, tt)
 	tt.RightClickAt(ui.Point{X: 700, Y: 200})
-	if !menuHas(tt.Menu(), "标签视图") || !menuHas(tt.Menu(), "平铺视图") {
-		t.Fatalf("local terminal menu missing view options: %v", tt.Menu())
+	if !tt.HasText("标签视图") || !tt.HasText("平铺视图") {
+		t.Fatalf("local terminal menu missing view options: %v", tt.Texts())
 	}
-	if err := tt.ChooseMenuItem("平铺视图"); err != nil {
+	if err := tt.Click("平铺视图"); err != nil {
 		t.Fatal(err)
 	}
 	frameT(d, tt)
@@ -96,17 +96,20 @@ func TestLocalTerminalContextMenuViewSwitch(t *testing.T) {
 		t.Fatalf("local context menu did not enter tiles: mode=%q stored=%q screen=%q", d.termViewMode, d.app.Store.Settings().TerminalView, d.screen)
 	}
 	tt.RightClickAt(ui.Point{X: 700, Y: 200})
-	if !menuHas(tt.Menu(), "同步输入") {
-		t.Fatalf("local tiled menu missing sync option: %v", tt.Menu())
+	if !tt.HasText("同步输入") {
+		t.Fatalf("local tiled menu missing sync option: %v", tt.Texts())
 	}
-	if err := tt.ChooseMenuItem("同步输入"); err != nil {
+	if err := tt.Click("同步输入"); err != nil {
 		t.Fatal(err)
 	}
 	if !d.settings.SyncTerminalInput || !d.app.Store.Settings().SyncTerminalInput {
 		t.Fatal("sync input not enabled from local menu")
 	}
 	tt.RightClickAt(ui.Point{X: 700, Y: 200})
-	if err := tt.ChooseMenuItem("标签视图"); err != nil {
+	if !tt.HasText("标签视图") {
+		t.Fatalf("local terminal menu missing tab view: %v", tt.Texts())
+	}
+	if err := tt.Click("标签视图"); err != nil {
 		t.Fatal(err)
 	}
 	frameT(d, tt)

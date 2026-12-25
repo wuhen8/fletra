@@ -64,9 +64,9 @@ func (d *desk) terminalOptionsMenuFor(m *ui.Menu, hostID, session string) {
 }
 
 // terminalViewMenu adds the shared tab/tile view switch and, while tiles are
-// showing, the synchronized-input toggle. A context menu runs outside the
-// window's input observer, so each action must invalidate after changing only
-// view state; otherwise the native menu closes without repainting the page.
+// showing, the synchronized-input toggle. Each action still invalidates after
+// changing only view state so the page repaints deterministically when the
+// in-window popover menu closes.
 func (d *desk) terminalViewMenu(m *ui.Menu) {
 	view := d.currentTerminalView()
 	m.Item(L("标签视图")).Checked(view == "tabs").OnClick(func() {

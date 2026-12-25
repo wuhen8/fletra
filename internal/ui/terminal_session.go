@@ -431,22 +431,52 @@ func (d *desk) clearTerminal(ts *termState) {
 	ts.selScrollTimer = false
 }
 
-func (d *desk) pasteTerminal(ts *termState) {
+func (d *desk) readClipboardText() (string, error) {
+	if d.clipboardRead != nil {
+		return d.clipboardRead()
+	}
 	data, err := mygo.Clipboard.Read(transfer.Text)
+	if err != nil {
+		return "", err
+	}
+	raw, err := data.Read(transfer.Text)
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
+}
+
+func (d *desk) pasteTerminal(ts *termState) {
+	text, err := d.readClipboardText()
 	if err != nil {
 		d.toastErr(L("读取剪贴板失败：") + err.Error())
 		return
 	}
-	raw, err := data.Read(transfer.Text)
-	if err != nil {
+	if text == "" {
 		d.toastErr(L("剪贴板没有文本"))
 		return
 	}
-	if !d.settings.SkipMultilinePasteConfirm && pastetext.HasMultiline(string(raw)) {
-		d.openPastePrompt(ts, string(raw))
+	if !d.settings.SkipMultilinePasteConfirm && pastetext.HasMultiline(text) {
+		d.openPastePrompt(ts, text)
 		return
 	}
-	d.writeTerm(ts, termproto.PasteBytes(string(raw), ts.modes.Bracketed))
+	d.writeTerm(ts, termproto.PasteBytes(text, ts.modes.Bracketed))
+	d.finishTerminalPaste(ts)
+}
+
+// finishTerminalPaste returns focus to the terminal and asks MyGo for a
+// frame after a paste. A native menu callback used to leave the window waiting
+// for the next pointer event before drawing the pasted input.
+func (d *desk) finishTerminalPaste(ts *termState) {
+	if d == nil || d.shuttingDown.Load() || ts == nil {
+		return
+	}
+	d.updateOutput(func() {
+		if ts.handle.Valid() {
+			ts.handle.Focus()
+			ts.handle.Repaint()
+		}
+	})
 }
 
 func (d *desk) terminalCommand(ts *termState, command string) bool {

@@ -259,10 +259,10 @@ func TestTileButtonUsesTiledViewMode(t *testing.T) {
 	}
 	frameT(d, tt)
 	tt.RightClickAt(ui.Point{X: 700, Y: 450})
-	if !menuHas(tt.Menu(), "同步输入") {
-		t.Fatalf("sync option missing after tile button: %v", tt.Menu())
+	if !tt.HasText("同步输入") {
+		t.Fatalf("sync option missing after tile button: %v", tt.Texts())
 	}
-	if err := tt.ChooseMenuItem("同步输入"); err != nil {
+	if err := tt.Click("同步输入"); err != nil {
 		t.Fatal(err)
 	}
 	if !d.settings.SyncTerminalInput {
@@ -359,22 +359,19 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 	tt := ui.NewTester(d.rootView, 1200, 820)
 	frameT(d, tt)
 	tt.RightClickAt(ui.Point{X: 700, Y: 450})
-	if len(tt.Menu()) == 0 {
-		t.Fatalf("terminal context menu missing: %v", tt.Texts())
+	if !tt.HasText("平铺视图") {
+		t.Fatalf("terminal context menu missing view option: %v", tt.Texts())
 	}
-	if !menuHas(tt.Menu(), "平铺视图") {
-		t.Fatalf("terminal view option missing: %v", tt.Menu())
-	}
-	if menuHas(tt.Menu(), "同步输入") {
-		t.Fatalf("sync input must not appear in tab view: %v", tt.Menu())
+	if tt.HasText("同步输入") {
+		t.Fatalf("sync input must not appear in tab view: %v", tt.Texts())
 	}
 	for _, want := range []string{"粘贴", "复制全部", "清屏"} {
-		if !menuHas(tt.Menu(), want) {
-			t.Fatalf("terminal menu missing %q: %v", want, tt.Menu())
+		if !tt.HasText(want) {
+			t.Fatalf("terminal menu missing %q: %v", want, tt.Texts())
 		}
 	}
-	if menuHas(tt.Menu(), "命令发送到激活窗口") || menuHas(tt.Menu(), "新建代码块…") {
-		t.Fatalf("command-bar options leaked into terminal menu: %v", tt.Menu())
+	if tt.HasText("命令发送到激活窗口") || tt.HasText("新建代码块…") {
+		t.Fatalf("command-bar options leaked into terminal menu: %v", tt.Texts())
 	}
 	d.ensureHostTab("b")
 	frameT(d, tt)
@@ -382,7 +379,10 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 		t.Fatalf("second tab changed screen early: %s", d.screen)
 	}
 	tt.RightClickAt(ui.Point{X: 700, Y: 450})
-	if err := tt.ChooseMenuItem("平铺视图"); err != nil {
+	if !tt.HasText("平铺视图") {
+		t.Fatalf("terminal context menu did not reopen: %v", tt.Texts())
+	}
+	if err := tt.Click("平铺视图"); err != nil {
 		t.Fatal(err)
 	}
 	if d.termViewMode != "tiles" || d.app.Store.Settings().TerminalView != "tiles" || d.screen != screenTerms {
@@ -394,14 +394,10 @@ func TestTerminalOptionsContextMenu(t *testing.T) {
 		t.Fatalf("active tiled terminal missing: %v", tt.Texts())
 	}
 	tt.RightClickAt(ui.Point{X: termRect.X + termRect.W/2, Y: termRect.Y + termRect.H/2})
-	frameT(d, tt)
-	if len(tt.Menu()) == 0 {
-		t.Fatal("terminal context menu did not reopen")
+	if !tt.HasText("同步输入") {
+		t.Fatalf("sync option missing from tiled menu: %v", tt.Texts())
 	}
-	if !menuHas(tt.Menu(), "同步输入") {
-		t.Fatalf("sync option missing from tiled menu: %v", tt.Menu())
-	}
-	if err := tt.ChooseMenuItem("同步输入"); err != nil {
+	if err := tt.Click("同步输入"); err != nil {
 		t.Fatal(err)
 	}
 	if !d.settings.SyncTerminalInput || !d.app.Store.Settings().SyncTerminalInput {

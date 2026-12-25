@@ -191,8 +191,7 @@ func (d *desk) localTerminalPane(ls *localSession) {
 func (d *desk) localTerminalCanvas(ls *localSession, ts *termState, focused bool) ui.Element {
 	_ = d.localSessionRunning(ls)
 	canvas := d.terminalCanvasBox(L("本地终端 ")+filepathBase(ls.ShellPath), ts, func(ev ui.InputEvent) { d.localTerminalInput(ls, ts, ev) })
-	canvas.ContextMenu(func(m *ui.Menu) { d.localTerminalMenuFor(m, ls) })
-	return canvas
+	return d.withTerminalMenu(canvas, ts, func(m *ui.Menu) { d.localTerminalMenuFor(m, ls) })
 }
 
 func (d *desk) localToolbar(ls *localSession) {

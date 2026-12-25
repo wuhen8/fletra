@@ -598,13 +598,11 @@ func (d *desk) detachedLocalMenuFor(m *ui.Menu, tab workTab, ls *localSession) {
 func (d *desk) detachedHostCanvas(tab workTab, ts *termState) ui.Element {
 	hostID := tab.HostID
 	canvas := d.terminalCanvasBox(L("主机终端 ")+hostSummaryOr(d, hostID).Name, ts, func(ev ui.InputEvent) { d.terminalInput(ts, ev) })
-	canvas.ContextMenu(func(m *ui.Menu) { d.detachedHostMenuFor(m, tab) })
-	return canvas
+	return d.withTerminalMenu(canvas, ts, func(m *ui.Menu) { d.detachedHostMenuFor(m, tab) })
 }
 
 func (d *desk) detachedLocalCanvas(tab workTab, ls *localSession, ts *termState) ui.Element {
 	_ = d.localSessionRunning(ls)
 	canvas := d.terminalCanvasBox(L("本地终端 ")+filepathBase(ls.ShellPath), ts, func(ev ui.InputEvent) { d.localTerminalInput(ls, ts, ev) })
-	canvas.ContextMenu(func(m *ui.Menu) { d.detachedLocalMenuFor(m, tab, ls) })
-	return canvas
+	return d.withTerminalMenu(canvas, ts, func(m *ui.Menu) { d.detachedLocalMenuFor(m, tab, ls) })
 }

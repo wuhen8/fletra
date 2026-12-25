@@ -372,8 +372,20 @@ func (d *desk) terminalCanvas(hostID, session string, ts *termState, focused boo
 		d.currentSession = session
 		ts.handle.Focus()
 	})
-	canvas.ContextMenu(func(m *ui.Menu) { d.terminalOptionsMenuFor(m, hostID, session) })
-	return canvas
+	return d.withTerminalMenu(canvas, ts, func(m *ui.Menu) { d.terminalOptionsMenuFor(m, hostID, session) })
+}
+
+// withTerminalMenu draws terminal menus inside the window with MyGo's
+// PopoverMenu. System menus run their item clicks outside the window's event
+// loop, where a paste asked for a repaint but the window waited for the next
+// pointer event before showing it. When right-click paste is enabled and the
+// terminal is connected, no menu is attached so the secondary press reaches
+// terminalPointer and pastes directly.
+func (d *desk) withTerminalMenu(canvas ui.Element, ts *termState, build func(*ui.Menu)) ui.Element {
+	if d.settings.RightClickPaste && ts != nil && ts.shellWriter() != nil {
+		return canvas
+	}
+	return canvas.PopoverMenu(build)
 }
 
 func (d *desk) commandInputPanel(activeID string) {

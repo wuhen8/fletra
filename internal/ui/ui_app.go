@@ -177,8 +177,10 @@ type hostExecState struct {
 type desk struct {
 	app *App
 	win *mygo.Window
-	// clipboardWrite is replaced by tests; nil uses the system clipboard.
+	// clipboardWrite and clipboardRead are replaced by tests; nil uses the
+	// system clipboard.
 	clipboardWrite func(string)
+	clipboardRead  func() (string, error)
 	// quitConfirm is replaced by tests; nil shows the in-app confirmation.
 	quitConfirm func(title, message, detail string) bool
 

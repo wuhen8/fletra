@@ -16,7 +16,7 @@ Agent 终端测试：`agent_terminal_test.go` 用假的 MQTT 客户端覆盖 PTY
 
 Telnet 与串口另有专门测试：`host_protocol_test.go` 覆盖协议默认值、串口参数上下界与错误、真实 TCP Telnet 的选项协商/终端类型/NAWS/输入透传/关闭，以及主机编辑器的协议字段切换；`serial_shell_test.go` 在 Linux pty 上验证 termios raw 配置、5/6/7/8 数据位、奇偶校验、软硬流控、`unix.Poll` 读写和关闭，以及 `TestSerialTerminalRoundTrip` 的完整终端路径；`host_protocol_shot_test.go` 生成 Telnet/串口表单与连接页截图。批量与任务目标只允许 SSH 主机，Telnet/串口主机在任务列表中标注「仅终端」，FTP 主机标注「仅文件」。
 
-加密变量终端测试：`terminal_secrets_test.go` 覆盖本地终端直接替换、无临时脚本、命令行回显、跨分块输出掩码和复制脱敏；`secrets_test.go` 覆盖占位符展开、转义字面量和缺失变量报错。`TestTerminalDragSelectsText` 用真实指针事件在偏移画布上拖选，断言选区内容与高亮范围，防止坐标空间回退。`terminal_copy_test.go` 还覆盖无选区复制全部回滚缓冲、`Ctrl/Cmd+A` 全选整个缓冲、指针拖到终端上边缘自动进入回看并扩展选区、拖选时滚轮改变视口后选区端点跟随指针、双宽字符占位格吸附首格、持续输出时冻结视口、复制前刷新回滚边界，以及边缘拖动每进入一次只滚一步。
+加密变量终端测试：`terminal_secrets_test.go` 覆盖本地终端直接替换、无临时脚本、命令行回显、跨分块输出掩码和复制脱敏；`secrets_test.go` 覆盖占位符展开、转义字面量和缺失变量报错。`TestTerminalDragSelectsText` 用真实指针事件在偏移画布上拖选，断言选区内容与高亮范围，防止坐标空间回退。`terminal_copy_test.go` 还覆盖无选区复制全部回滚缓冲、`Ctrl/Cmd+A` 全选整个缓冲、指针拖到终端上边缘自动进入回看并扩展选区、拖选时滚轮改变视口后选区端点跟随指针、双宽字符占位格吸附首格、持续输出时冻结视口、复制前刷新回滚边界、边缘拖动每进入一次只滚一步，以及右键菜单点击「粘贴」立即写入、开启直接粘贴时右键跳过菜单。
 
 退出确认测试：`ui_close_test.go` 覆盖活动连接计数、空闲本地标签直接关闭、前台命令运行中的本地标签弹确认、退出文案分类、取消不执行回调，以及确认回调只执行一次；`local_shell_test.go` 用真实 PTY 验证提示符不忙、`sleep` 运行中忙、命令退出后恢复空闲。
 
