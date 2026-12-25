@@ -1,5 +1,7 @@
 # 更新记录
 
+0.3.70 把 MyGo 从 `v1.0.0-beta.15` 升级到 `v1.0.0-beta.16`。Breaking 变更（`NumberInput`/`DecimalInput` 返回 `*NumberInputElement`、`SplitElement.Label` 返回 `*SplitElement`）均未涉及 Fletra 当前用法，编译无需适配。逐项核对 beta.16：显式 `Width`/`Height` 优先于控件默认上限（主窗口常驻 `DialogBase` 面板显式设置宽度，直接生效）、列表/表格间距与圆角、表格变宽时补出新列、长下拉虚拟化与选中项滚入视野、Enter/Space 激活列表/触发器内按钮、右键表头保持整行选择、`Dynamic` 紧邻 false `When` 仍更新、列表拖动中数据变化刷新与静止时停帧等原生修复直接受益，无需 Fletra 补丁。仍保留的自建逻辑复核：MyGo `Select` 仍每次构建新建展开信号，稳定展开信号继续保留；常驻弹窗宿主、按压期间延迟重建、最小尺寸延后应用均未涉及上游修复；终端自绘与跨窗口标签拖拽仍属产品自有能力。同步更新 `docs/STRUCTURE.md` 与 `docs/MYGO-1.0-PORT.md` 的版本说明。
+
 0.3.69 修正第十一批迁移后的局部刷新空档：主机列表变化改走 `hostStatusVer` 后，总览页的主机卡标题/数量、空状态到表格的切换，以及侧栏主机总数不再留在页面静态文本里，而是跟随 `hostStatusVer` / `navListVer` 局部刷新；主机页和全部终端页的页头状态摘要与标签连接点在连接状态变化时同步刷新。新增 `TestHostListSignalRefreshesOverviewAndSidebarCounts` 验证只递增主机信号也能刷新总览表格、主机数量与侧栏计数而不重建页面。同步更新版本号。
 
 0.3.68 第十一批 MyGo-first 收口，把剩余弹窗声明与后台回调从整页刷新中拆出。加密变量表单迁入主窗口常驻弹窗宿主，打开/关闭只递增 `modalDeclVer`，不再依赖设置页正文声明；提交成功后只刷新设置页内容。退出确认与关闭终端确认改走 `invalidateModals`（混合关闭仍保留静默标签的页签刷新），打开确认框不再重建背后的终端或总览。新增 `updateToast`、`updatePage`、`updatePageAndHeader`：任务结果导出、编排包导出/导入错误、结果另存、终端输入积压、断开连接、交互代码块完成等纯提示回调只排空 Toast；编排/批量选择输入文件只刷新当前页或页头；编辑器加载/保存只刷新编辑器窗口，不再重建主页面；凭据保存、主机/Agent 表单校验错误、SSH 认证失败只刷新已打开弹窗正文与主机状态信号，同步 SSH 配置与重新生成 Agent 密钥只刷新设置页内容；Agent 自动发现改走 `updateHostSignals`，登录后代码块失败只重绘对应终端。新增加密变量弹窗与关闭标签确认的局部刷新回归测试，同步更新移植文档与版本号。
