@@ -604,5 +604,6 @@ func (d *desk) detachedHostCanvas(tab workTab, ts *termState) ui.Element {
 func (d *desk) detachedLocalCanvas(tab workTab, ls *localSession, ts *termState) ui.Element {
 	_ = d.localSessionRunning(ls)
 	canvas := d.terminalCanvasBox(L("本地终端 ")+filepathBase(ls.ShellPath), ts, func(ev ui.InputEvent) { d.localTerminalInput(ls, ts, ev) })
+	d.drawLocalTerminalCanvas(canvas, ls, ts)
 	return d.withTerminalMenu(canvas, ts, func(m *ui.Menu) { d.detachedLocalMenuFor(m, tab, ls) })
 }

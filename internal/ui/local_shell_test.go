@@ -2,7 +2,9 @@ package ui
 
 import (
 	"bytes"
+	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -287,6 +289,63 @@ func TestLocalTerminalSyncsInTiles(t *testing.T) {
 	if hostA.text() != "pwd\r" || hostB.text() != "pwd\r" || localWriter.text() != "pwd\r" {
 		t.Fatalf("local-to-tiled sync: a=%q b=%q local=%q", hostA.text(), hostB.text(), localWriter.text())
 	}
+}
+
+func TestLocalShellStartsAtMeasuredGrid(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses /bin/sh and stty")
+	}
+	d := newTestDesk(t)
+	d.settings.LocalShell = "sh"
+	d.bottomPanel = ""
+	d.openLocalTerminal()
+	ls := d.currentLocalSession()
+	if ls == nil || ls.Term == nil {
+		t.Fatal("openLocalTerminal did not create a local session")
+	}
+	if !ls.WaitLayout || !ls.Starting {
+		t.Fatalf("local shell started before layout: wait=%v starting=%v", ls.WaitLayout, ls.Starting)
+	}
+	if d.localSessionRunning(ls) {
+		t.Fatal("local shell spawned before its terminal was laid out")
+	}
+
+	// A narrow tester window makes the real grid much smaller than the old
+	// fixed 100x32 fallback. The PTY must start at the measured grid instead
+	// of starting at 100 columns and resizing afterwards (which made zsh's
+	// PROMPT_SP marker wrap and leave a stray "%" line at startup).
+	tt := ui.NewTester(d.rootView, 520, 380)
+	frameT(d, tt)
+	cols, rows := ls.Term.geom.cols, ls.Term.geom.rows
+	if cols < 20 || rows < 5 || cols >= termCols {
+		t.Fatalf("measured grid = %dx%d, want a narrow window below %dx%d", cols, rows, termCols, termRows)
+	}
+	deadline := time.Now().Add(4 * time.Second)
+	for !d.localSessionRunning(ls) && time.Now().Before(deadline) {
+		time.Sleep(15 * time.Millisecond)
+	}
+	if !d.localSessionRunning(ls) {
+		t.Fatalf("local shell did not start after layout: err=%q", ls.Err)
+	}
+
+	d.writeTerm(ls.Term, []byte("stty size\n"))
+	want := fmt.Sprintf("%d %d", rows, cols)
+	var screen string
+	deadline = time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		d.uiMu.Lock()
+		screen = ls.Term.emu.String()
+		d.uiMu.Unlock()
+		if strings.Contains(screen, want) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !strings.Contains(screen, want) {
+		d.closeAllLocalTerminals()
+		t.Fatalf("PTY grid did not match measured %dx%d (want stty output %q): %q", cols, rows, want, screen)
+	}
+	d.closeAllLocalTerminals()
 }
 
 func TestLocalShellForegroundBusyTracksCommand(t *testing.T) {

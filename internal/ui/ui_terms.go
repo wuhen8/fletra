@@ -238,6 +238,10 @@ func (d *desk) localTermTile(tab workTab) {
 						d.startLocalSession(ls)
 					})
 				})
+			case ls.Starting && ls.WaitLayout:
+				// The tile is the only canvas that can measure this terminal, so
+				// keep it mounted until the shell starts at the measured grid.
+				d.localTerminalCanvas(ls, ls.Term, false)
 			case ls.Starting:
 				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(6)).Children(func() {
 					ui.Spinner()

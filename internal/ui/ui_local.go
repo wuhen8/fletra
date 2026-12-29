@@ -25,6 +25,12 @@ type localSession struct {
 	ControlErr string
 	Term       *termState
 	Starting   bool
+	// WaitLayout defers launching the PTY until the terminal canvas has been
+	// laid out once, so the shell starts with the real window grid. Starting a
+	// shell at the fixed fallback size and resizing it afterwards made zsh's
+	// PROMPT_SP end-of-line marker wrap and leave a stray "%" line on startup
+	// when the restored window was narrower than the fallback grid.
+	WaitLayout bool
 	Err        string
 	Ended      string
 	ShellPath  string
@@ -151,6 +157,11 @@ func (d *desk) localTerminalPane(ls *localSession) {
 						})
 					})
 				})
+			case ls.Starting && ls.WaitLayout:
+				// Mount the terminal canvas while the shell waits for its first
+				// layout so the paint callback can measure the real grid and
+				// start the PTY at that exact size.
+				d.localTerminalCanvas(ls, ts, false)
 			case ls.Starting:
 				ui.Column().Style(s.Grow(1), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Text(L("正在启动本地 Shell…")).Style(s.FontSize(13), s.FontWeight(s.Bold), s.TextColor(terminalInk))
@@ -185,9 +196,19 @@ func (d *desk) localTerminalPane(ls *localSession) {
 	})
 }
 
+// drawLocalTerminalCanvas paints a local terminal and starts a pending shell
+// once the canvas has measured the real grid.
+func (d *desk) drawLocalTerminalCanvas(canvas ui.Element, ls *localSession, ts *termState) {
+	canvas.Draw(func(p *ui.Painter, r ui.Rect) {
+		d.drawTerminalLocked(p, r, ts, ts.handle.Focused())
+		d.launchLocalSessionAfterLayout(ls)
+	})
+}
+
 func (d *desk) localTerminalCanvas(ls *localSession, ts *termState, focused bool) ui.Element {
 	_ = d.localSessionRunning(ls)
 	canvas := d.terminalCanvasBox(L("本地终端 ")+filepathBase(ls.ShellPath), ts, func(ev ui.InputEvent) { d.localTerminalInput(ls, ts, ev) })
+	d.drawLocalTerminalCanvas(canvas, ls, ts)
 	canvas.OnPointer(func(ev ui.PointerEvent) {
 		if ev.Kind != ui.PointerPress || ev.Button != 0 || ls == nil {
 			return
@@ -294,7 +315,6 @@ func (d *desk) startLocalSession(ls *localSession) {
 	d.ensureLocalTab(ls.ID, ls.Title)
 	ls.InputLine = ""
 	ls.Epoch.Add(1)
-	epoch := ls.Epoch.Load()
 	ls.Starting = true
 	ls.Err = ""
 	ls.Ended = ""
@@ -312,6 +332,33 @@ func (d *desk) startLocalSession(ls *localSession) {
 	if controlErr != nil && runtime.GOOS == "windows" {
 		ls.ControlErr = controlErr.Error()
 	}
+	// Wait until the terminal canvas has been laid out once before spawning
+	// the PTY. Starting at the fixed fallback 100x32 grid and sending
+	// SIGWINCH after zsh already printed its first prompt made zsh's PROMPT_SP
+	// end-of-line marker wrap and leave a stray "%" line when the real window
+	// was narrower than the fallback grid.
+	ls.WaitLayout = true
+	ls.startSettled.Store(true)
+	if d.win != nil && d.ver != nil {
+		d.bumpView()
+	}
+}
+
+// launchLocalSession spawns the PTY at the given grid size. It is called only
+// after the terminal canvas has been laid out (or from a windowless test).
+func (d *desk) launchLocalSession(ls *localSession, epoch uint64, control *localssh.Control, cols, rows int) {
+	if ls == nil || ls.Term == nil {
+		return
+	}
+	if cols < 2 {
+		cols = termCols
+	}
+	if rows < 2 {
+		rows = termRows
+	}
+	ls.WaitLayout = false
+	ls.startSettled.Store(false)
+	ts := ls.Term
 	go func() {
 		defer d.recoverBackground("ui_local")
 		defer ls.startSettled.Store(true)
@@ -319,7 +366,7 @@ func (d *desk) startLocalSession(ls *localSession) {
 		if control != nil {
 			extra = control.Env()
 		}
-		sh, err := localshell.StartLocalShellSpec(ls.ShellSpec, termCols, termRows, extra...)
+		sh, err := localshell.StartLocalShellSpec(ls.ShellSpec, cols, rows, extra...)
 		if err != nil {
 			d.update(func() {
 				defer ls.startSettled.Store(true)
@@ -418,6 +465,21 @@ func (d *desk) startLocalSession(ls *localSession) {
 	}()
 }
 
+// launchLocalSessionAfterLayout starts a pending local shell once the terminal
+// canvas has measured its grid. drawTerminal has already resized the emulator
+// to that grid, so the PTY, the emulator and zsh agree on the column count
+// from the very first byte.
+func (d *desk) launchLocalSessionAfterLayout(ls *localSession) {
+	if ls == nil || !ls.WaitLayout || ls.Term == nil {
+		return
+	}
+	cols, rows := ls.Term.geom.cols, ls.Term.geom.rows
+	if cols < 2 || rows < 2 {
+		return
+	}
+	d.launchLocalSession(ls, ls.Epoch.Load(), ls.Control, cols, rows)
+}
+
 func (d *desk) restartLocalSession(id string) {
 	ls := d.locals[id]
 	if ls == nil {
@@ -438,6 +500,7 @@ func (d *desk) closeLocalSession(id string) {
 		ls.Control.Cleanup()
 		ls.Control = nil
 	}
+	ls.WaitLayout = false
 	ls.Epoch.Add(1)
 	if ts := ls.Term; ts != nil {
 		if sh, ok := ts.shellWriter().(*localshell.LocalShell); ok {
