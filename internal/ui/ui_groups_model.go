@@ -109,7 +109,7 @@ func (d *desk) tabChipPointer(tab workTab, ev ui.PointerEvent, viewW, viewH floa
 		}
 		d.notifyTabDrag()
 		if ev.Kind == ui.PointerCancel {
-			d.scheduleView()
+			d.invalidate()
 			return
 		}
 		if outside {
@@ -126,6 +126,9 @@ func (d *desk) tabChipPointer(tab workTab, ev ui.PointerEvent, viewW, viewH floa
 			return
 		}
 		d.dragTabToPointer(tab.ID, origin+ev.X)
-		d.scheduleView()
+		// Rebuild now that the pointer is up: only marking the view dirty
+		// waited for another frame, so the dropped tab stayed at its old
+		// place until the next click.
+		d.invalidate()
 	}
 }

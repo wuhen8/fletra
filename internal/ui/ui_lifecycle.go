@@ -342,7 +342,22 @@ func (d *desk) afterInput(ev ui.InputEvent) {
 		// Let the element that owns a drag see the release first: rebuilding
 		// here would take it away and leave the drag active forever.
 		if d.tabDrag.active || d.hostDrag.active {
-			d.scheduleView()
+			// The pressed element owns the drag and sees this release after
+			// the capture observer. Rebuild once it has, not only mark the
+			// view dirty: the frame that follows would otherwise consume the
+			// flag inside OnFrame, needing one more frame that no input asked
+			// for, leaving a dropped tab or host at its old place until the
+			// next click.
+			if c := ui.Current(); c != nil {
+				c.Post(func() {
+					if d.shuttingDown.Load() {
+						return
+					}
+					d.bumpView()
+				})
+			} else {
+				d.bumpView()
+			}
 			return
 		}
 		// Rebuild after the event is dispatched, not during it: the element

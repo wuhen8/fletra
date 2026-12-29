@@ -349,7 +349,6 @@ func (d *desk) tabChip(tab workTab) {
 		rowAttrs = append(rowAttrs, s.Background(bg), s.BorderWidth(1), s.BorderColor(edge), ui.Animate(&ui.Transition{Animation: tabSpring, Position: true, Colors: true, Shadow: true, ExitDuration: 150 * time.Millisecond}), s.Enter(tabEnter()), s.Exit(tabExit()))
 	}
 	row := ui.Row().Key(tab.ID).Style(rowAttrs...)
-	row.Tooltip(L("拖动调整标签顺序，拖出窗口可分离为独立窗口"))
 	if !dragging {
 		row.Children(func() {
 			d.tabChipBody(tab, fg, t, true)

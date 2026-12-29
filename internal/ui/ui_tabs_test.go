@@ -704,13 +704,22 @@ func TestTabDragReordersTabs(t *testing.T) {
 	if !d.tabDrag.active {
 		t.Fatalf("drag did not become active: %+v", d.tabDrag)
 	}
+	verBeforeRelease := d.ver.Get()
 	tt.Release(ui.Point{X: g.X + g.W - 2, Y: g.Y + 4})
 	assertOrder("Beta", "Gamma", "Alpha")
+	if d.ver.Get() == verBeforeRelease {
+		t.Fatal("dropping a tab did not rebuild the view")
+	}
 
 	// MyGo 1.0 lays the strip out at once: Beta must land in Alpha's old
-	// slot at the left end, rather than stay where the alpha tab was.
-	tt.Advance(50 * time.Millisecond)
+	// slot at the left end, rather than stay where the alpha tab was, and
+	// it must move without another click or animation frame.
 	b2, _ := tt.Find("Beta")
+	if b2.X >= g.X {
+		t.Fatalf("tab did not settle into the first slot: beta=%v gamma=%v", b2.X, g.X)
+	}
+	tt.Advance(50 * time.Millisecond)
+	b2, _ = tt.Find("Beta")
 	if b2.X >= g.X {
 		t.Fatalf("tab did not settle into the first slot: beta=%v gamma=%v", b2.X, g.X)
 	}
@@ -735,6 +744,33 @@ func TestTabDragReordersTabs(t *testing.T) {
 	tt.MoveTo(ui.Point{X: b.X + 2, Y: b.Y + 4})
 	tt.Release(ui.Point{X: b.X + 2, Y: b.Y + 4})
 	assertOrder("Gamma", "Beta", "Alpha")
+}
+
+func TestTabHoverHasNoHintTooltip(t *testing.T) {
+	d := newTestDesk(t)
+	defer d.closeAllLocalTerminals()
+
+	ls := seedLocalSession(t, d)
+	ls.Title = "Alpha"
+	d.ensureLocalTab(ls.ID, ls.Title)
+	lsB := seedLocalSession(t, d)
+	lsB.Title = "Beta"
+	d.ensureLocalTab(lsB.ID, lsB.Title)
+	d.currentLocal = ls.ID
+
+	tt := ui.NewTester(d.rootView, 1200, 820)
+	frameT(d, tt)
+	a, ok := tt.Find("Alpha")
+	if !ok || a.W <= 0 {
+		t.Fatalf("tab label not laid out: %q", tt.Texts())
+	}
+	tt.MoveTo(ui.Point{X: a.X + a.W/2, Y: a.Y + a.H/2})
+	frameT(d, tt)
+	tt.Advance(800 * time.Millisecond)
+	frameT(d, tt)
+	if tt.HasText("拖动调整标签顺序，拖出窗口可分离为独立窗口") {
+		t.Fatalf("tab hover hint still shown: %q", tt.Texts())
+	}
 }
 
 func tabTitles(tabs []workTab) []string {
